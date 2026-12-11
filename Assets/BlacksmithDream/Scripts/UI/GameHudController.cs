@@ -131,20 +131,30 @@ namespace BlacksmithDream.UI
             if (crateCountText != null)
                 crateCountText.text = $"철제 장비 상자: {ironCrates} (전체 {totalCrates})";
 
-            // Stage 1 Goal tracker
+            // Stage 1-2 Goal tracker (reads live SellPrice from BlackSmith table)
             int goalCount = gm.Config != null ? gm.Config.stage1GoalIronCrateCount : 5;
+            int ironSellPrice = gm.DataRepo != null ? gm.DataRepo.GetSellPrice(ItemIds.IronCrate) : 15;
             bool reached = ironCrates >= goalCount;
 
             if (goalStatusText != null)
             {
-                goalStatusText.text = reached
-                    ? $"1단계 목표 달성! (철제 상자 {ironCrates}/{goalCount})"
-                    : $"1단계 목표: 광산(12시) 채광 → 대장간(9시) 상자 {ironCrates}/{goalCount}";
+                if (ironCrates > 0)
+                {
+                    goalStatusText.text = $"판매소(6시)에서 자동 판매 가능 (개당 {ironSellPrice}G · 보유 {ironCrates}개)";
+                }
+                else if (gm.Inventory.Gold > 0)
+                {
+                    goalStatusText.text = $"판매 완료! 광산(12시) → 대장간(9시) → 판매소(6시) 루프 진행 중";
+                }
+                else
+                {
+                    goalStatusText.text = $"광산(12시) 채광 → 대장간(9시) 상자 제작 → 판매소(6시) 판매 ({ironCrates}/{goalCount})";
+                }
             }
 
             if (goalBannerBg != null)
             {
-                goalBannerBg.color = reached
+                goalBannerBg.color = (reached || gm.Inventory.Gold > 0)
                     ? new Color(0.14f, 0.52f, 0.25f, 0.88f)
                     : new Color(0.12f, 0.16f, 0.24f, 0.82f);
             }

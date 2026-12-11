@@ -20,13 +20,32 @@ namespace BlacksmithDream.EditorTools
             // 1. Build Stage 1 Scene
             BlacksmithSceneBuilder.BuildStage1SceneBatch();
 
-            // 2. Verify Data Tables
+            // 2. Verify ALL Drive Tables (Item, Mining, MiningConfig, Level, ActionConfig, Craft, SellPrice, Donate*)
             var repo = new GameDataRepository();
             Assert(repo.Load(), "GameDataRepository failed to load GameTables.json");
+            Assert(repo.Root.itemList.Count == 11, $"Expected 11 ItemList rows, got {repo.Root.itemList.Count}");
             Assert(Mathf.Approximately(repo.MiningTickSeconds, 0.3f), $"Expected MiningTickSeconds=0.3, got {repo.MiningTickSeconds}");
+            Assert(repo.Root.miningRows.Count == 50, $"Expected 50 Mining rows (10 levels x 5 ores), got {repo.Root.miningRows.Count}");
             Assert(repo.GetActionExp("Mining") == 1, "Mining EXP must be 1");
             Assert(repo.GetActionExp("Craft") == 1, "Craft EXP must be 1");
             Assert(repo.GetActionExp("Donate") == 10, "Donate EXP must be 10");
+            Assert(repo.GetActionExp("Sell") == 0, "Sell EXP must be 0");
+
+            // Verify SellPrice table matches BlackSmith.SellPrice
+            Assert(repo.GetSellPrice(ItemIds.IronCrate) == 15, "IronCrate SellPrice must be 15");
+            Assert(repo.GetSellPrice(ItemIds.CopperCrate) == 60, "CopperCrate SellPrice must be 60");
+            Assert(repo.GetSellPrice(ItemIds.SilverCrate) == 90, "SilverCrate SellPrice must be 90");
+            Assert(repo.GetSellPrice(ItemIds.GoldCrate) == 130, "GoldCrate SellPrice must be 130");
+            Assert(repo.GetSellPrice(ItemIds.MythrilCrate) == 180, "MythrilCrate SellPrice must be 180");
+
+            // Verify Donate tables match BlackSmith.Donate*
+            Assert(repo.DonateConfig.comeBackTime == 5 && repo.DonateConfig.coolTime == 3, "DonateConfig must be ComeBackTime=5, CoolTime=3");
+            Assert(repo.GetDonateList().Count >= 1 && repo.GetDonateList()[0].mercenaryGroupIdx == 1001 && repo.GetDonateList()[0].needItemCnt == 5,
+                "DonateList must include MercenaryGroup 1001 requiring 5 Iron Crates");
+            Assert(Mathf.Approximately(repo.GetDonateSuccessRatePercent(1001), 90f), "Group 1001 Donate success rate must be 90%");
+            Assert(repo.GetDonateReward(1001001).itemCnt == 0 && repo.GetDonateReward(1001002).itemCnt == 100 &&
+                   repo.GetDonateReward(1001003).itemCnt == 250 && repo.GetDonateReward(1001004).itemCnt == 1000,
+                "DonateRewardGroup 1001001..1001004 gold amounts must be 0, 100, 250, 1000");
 
             for (int i = 0; i < 50; i++)
             {
@@ -62,6 +81,16 @@ namespace BlacksmithDream.EditorTools
             Assert(inv.GetCount(ItemIds.IronCrate) == 10, "Iron crate must be 10 after crafting all 10");
             Assert(inv.FindNextCraftableRecipe(repo.GetAllCraftRows()) == null, "No craftable recipe should remain");
             Assert(prog.TotalExp == 20, $"Expected 20 EXP after 10 mine + 10 craft, got {prog.TotalExp}");
+
+            // 4b. Verify Shop Auto-Sell (5 iron crates -> 75 gold, 0 EXP added)
+            for (int i = 0; i < 5; i++)
+            {
+                Assert(inv.TryConsumeItem(ItemIds.IronCrate, 1), $"Sell consume #{i + 1} failed");
+                inv.AddGold(repo.GetSellPrice(ItemIds.IronCrate));
+            }
+            Assert(inv.GetCount(ItemIds.IronCrate) == 5, "5 Iron crates must remain after selling 5 of 10");
+            Assert(inv.Gold == 75, $"Expected 75 gold after selling 5 Iron crates, got {inv.Gold}");
+            Assert(prog.TotalExp == 20, "Selling crates must grant 0 EXP");
 
             // 5. Verify Level-up & Max Level Cap
             prog.AddActionExp("Donate"); // +10 => 30 => Level 2
@@ -103,8 +132,10 @@ namespace BlacksmithDream.EditorTools
 
             var mine = UnityEngine.Object.FindAnyObjectByType<MineStation>();
             var forge = UnityEngine.Object.FindAnyObjectByType<ForgeStation>();
+            var shop = UnityEngine.Object.FindAnyObjectByType<ShopStation>();
             Assert(mine != null, "Missing MineStation in scene");
             Assert(forge != null, "Missing ForgeStation in scene");
+            Assert(shop != null, "Missing ShopStation in scene");
             Assert(mine.IronOrePrefab == ironOrePrefab, "MineStation must reference IronOre_101001001.prefab");
             Assert(forge.IronOrePrefab == ironOrePrefab, "ForgeStation must reference the exact same IronOre_101001001.prefab");
 
@@ -112,6 +143,8 @@ namespace BlacksmithDream.EditorTools
             var ironCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.IronCratePrefabPath);
             Assert(ironCratePrefab != null, $"Missing IronCrate prefab at {BlacksmithSceneBuilder.IronCratePrefabPath}");
             Assert(forge.IronCratePrefab == ironCratePrefab, "ForgeStation must reference IronCrate_201001001.prefab");
+            Assert(shop.IronCratePrefab == ironCratePrefab, "ShopStation must reference IronCrate_201001001.prefab");
+            Assert(UnityEngine.Object.FindAnyObjectByType<ShopProgressBarUI>() != null, "Missing ShopProgressBarUI in scene");
 
             var blacksmithPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.BlacksmithPrefabPath);
             Assert(blacksmithPrefab != null, $"Missing Blacksmith prefab at {BlacksmithSceneBuilder.BlacksmithPrefabPath}");

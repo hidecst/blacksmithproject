@@ -46,6 +46,16 @@ namespace BlacksmithDream.Data
         [Tooltip("상자 보관 한도 (0 이하 = 무제한, 미정 임시값)")]
         public int crateCapacity = 0;
 
+        [Header("Shop / Auto-Sell Rules (Independent from 0.3s Mining/Craft)")]
+        [Tooltip("6시 판매소 발판 진입 후 첫 판매 시작 지연 시간 (초, 미정 임시값)")]
+        public float sellStartDelaySeconds = 0.0f;
+
+        [Tooltip("장비 상자 1개당 자동 판매 간격 (초, 채광/제작 0.3초와 별도 조절)")]
+        public float sellTickSeconds = 0.35f;
+
+        [Tooltip("판매 시 상자가 상점 카운터로 날아가는 포물선 높이 (m)")]
+        public float sellCrateArcHeight = 1.6f;
+
         [Header("Stage 1 Goal & Initial Economy")]
         [Tooltip("초기 골드 (검수 기준: 0)")]
         public int initialGold = 0;
@@ -90,6 +100,9 @@ namespace BlacksmithDream.Data
 
         [Tooltip("9시 대장간 발판 위치 (임시 배치값)")]
         public Vector3 forgePadPosition = new Vector3(-4.2f, 0f, 0f);
+
+        [Tooltip("6시 장비 상점(판매소) 발판 위치 (임시 배치값)")]
+        public Vector3 shopPadPosition = new Vector3(0f, 0f, -4.6f);
 
         [Tooltip("공통 작업 발판 반경 (m)")]
         public float workPadRadius = 1.45f;

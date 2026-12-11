@@ -4,6 +4,15 @@ using UnityEngine;
 
 namespace BlacksmithDream.Data
 {
+    public struct DonateOutcome
+    {
+        public int SuccessType; // 1: 실패, 2: 소박, 3: 중박, 4: 대박
+        public int RewardGroupIdx;
+        public int RewardItemIdx;
+        public int RewardItemCnt;
+        public bool IsSuccess => SuccessType >= 2;
+    }
+
     public class GameDataRepository
     {
         private const string ResourcePath = "TableData/GameTables";
@@ -15,11 +24,15 @@ namespace BlacksmithDream.Data
         private readonly Dictionary<int, LevelRow> _levelsById = new Dictionary<int, LevelRow>();
         private readonly Dictionary<string, int> _actionExp = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<int, CraftRow> _craftByNeedItem = new Dictionary<int, CraftRow>();
-        private readonly Dictionary<int, int> _sellPriceByItem = new Dictionary<int, int>();
+        private readonly Dictionary<int, SellPriceRow> _sellPriceByItem = new Dictionary<int, SellPriceRow>();
+        private readonly Dictionary<int, List<DonateChanceRow>> _donateChancesByGroup = new Dictionary<int, List<DonateChanceRow>>();
+        private readonly Dictionary<int, DonateRewardRow> _donateRewardByGroup = new Dictionary<int, DonateRewardRow>();
 
         public float MiningTickSeconds => Root?.miningConfig != null && Root.miningConfig.tickCnt > 0f
             ? Root.miningConfig.tickCnt
             : 0.3f;
+
+        public DonateConfigRow DonateConfig => Root?.donateConfig ?? new DonateConfigRow();
 
         public bool Load()
         {
@@ -72,7 +85,22 @@ namespace BlacksmithDream.Data
 
             _sellPriceByItem.Clear();
             foreach (var row in Root.sellPrices)
-                _sellPriceByItem[row.itemIdx] = row.goldCnt;
+                _sellPriceByItem[row.itemIdx] = row;
+
+            _donateChancesByGroup.Clear();
+            foreach (var row in Root.donateChances)
+            {
+                if (!_donateChancesByGroup.TryGetValue(row.mercenaryGroupIdx, out var list))
+                {
+                    list = new List<DonateChanceRow>();
+                    _donateChancesByGroup[row.mercenaryGroupIdx] = list;
+                }
+                list.Add(row);
+            }
+
+            _donateRewardByGroup.Clear();
+            foreach (var row in Root.donateRewards)
+                _donateRewardByGroup[row.donateRewardGroupIdx] = row;
         }
 
         public ItemRow GetItem(int itemIdx)
@@ -109,7 +137,78 @@ namespace BlacksmithDream.Data
 
         public int GetSellPrice(int crateItemIdx)
         {
-            return _sellPriceByItem.TryGetValue(crateItemIdx, out var price) ? price : 0;
+            return _sellPriceByItem.TryGetValue(crateItemIdx, out var row) ? row.goldCnt : 0;
+        }
+
+        public IReadOnlyList<SellPriceRow> GetAllSellPrices() => Root.sellPrices;
+
+        public IReadOnlyList<DonateListRow> GetDonateList() => Root.donateList;
+
+        public IReadOnlyList<DonateChanceRow> GetDonateChances(int mercenaryGroupIdx)
+        {
+            return _donateChancesByGroup.TryGetValue(mercenaryGroupIdx, out var list) ? list : null;
+        }
+
+        public DonateRewardRow GetDonateReward(int rewardGroupIdx)
+        {
+            _donateRewardByGroup.TryGetValue(rewardGroupIdx, out var row);
+            return row;
+        }
+
+        public float GetDonateSuccessRatePercent(int mercenaryGroupIdx)
+        {
+            if (!_donateChancesByGroup.TryGetValue(mercenaryGroupIdx, out var rows) || rows.Count == 0)
+                return 0f;
+
+            int total = 0;
+            int success = 0;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].chance <= 0) continue;
+                total += rows[i].chance;
+                if (rows[i].successType >= 2)
+                    success += rows[i].chance;
+            }
+            return total > 0 ? (success * 100f / total) : 0f;
+        }
+
+        public DonateOutcome RollDonateOutcome(int mercenaryGroupIdx)
+        {
+            if (!_donateChancesByGroup.TryGetValue(mercenaryGroupIdx, out var rows) || rows.Count == 0)
+                return new DonateOutcome { SuccessType = 1, RewardItemIdx = ItemIds.Gold, RewardItemCnt = 0 };
+
+            int totalWeight = 0;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].chance > 0)
+                    totalWeight += rows[i].chance;
+            }
+
+            DonateChanceRow picked = rows[0];
+            if (totalWeight > 0)
+            {
+                int roll = UnityEngine.Random.Range(0, totalWeight);
+                int acc = 0;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    if (rows[i].chance <= 0) continue;
+                    acc += rows[i].chance;
+                    if (roll < acc)
+                    {
+                        picked = rows[i];
+                        break;
+                    }
+                }
+            }
+
+            var reward = GetDonateReward(picked.donateRewardGroupIdx);
+            return new DonateOutcome
+            {
+                SuccessType = picked.successType,
+                RewardGroupIdx = picked.donateRewardGroupIdx,
+                RewardItemIdx = reward != null ? reward.itemIdx : ItemIds.Gold,
+                RewardItemCnt = reward != null ? reward.itemCnt : 0
+            };
         }
 
         public MiningRow RollMiningDrop(int mineLevel)

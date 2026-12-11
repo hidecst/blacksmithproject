@@ -11,6 +11,9 @@ namespace BlacksmithDream.Core
         [Header("Configuration")]
         [SerializeField] private PrototypeConfig config;
 
+        [Header("Loaded Table Summary (Read-Only)")]
+        [SerializeField] private string loadedTablesSummary;
+
         public PrototypeConfig Config => config;
         public GameDataRepository DataRepo { get; private set; }
         public InventoryManager Inventory { get; private set; }
@@ -41,7 +44,15 @@ namespace BlacksmithDream.Core
             }
 
             DataRepo = new GameDataRepository();
-            DataRepo.Load();
+            if (DataRepo.Load())
+            {
+                var r = DataRepo.Root;
+                loadedTablesSummary =
+                    $"Item:{r.itemList.Count} | Mining:{r.miningRows.Count}(Tick {DataRepo.MiningTickSeconds}s) | " +
+                    $"Level:{r.levelRows.Count} | Action:{r.actionConfigs.Count} | Craft:{r.craftRows.Count} | " +
+                    $"SellPrice:{r.sellPrices.Count} | DonateList:{r.donateList.Count}/Chance:{r.donateChances.Count}/Reward:{r.donateRewards.Count}";
+                Debug.Log($"[GameManager] Loaded Drive TableData -> {loadedTablesSummary}");
+            }
 
             var save = SaveSystem.Load(config.initialGold, config.initialMineLevel);
             MineLevel = Math.Max(1, save.mineLevel);
@@ -78,6 +89,16 @@ namespace BlacksmithDream.Core
         public float GetEffectiveCraftTickSeconds()
         {
             return config != null && config.craftTickSeconds > 0f ? config.craftTickSeconds : 0.3f;
+        }
+
+        public float GetEffectiveSellStartDelaySeconds()
+        {
+            return config != null && config.sellStartDelaySeconds > 0f ? config.sellStartDelaySeconds : 0f;
+        }
+
+        public float GetEffectiveSellTickSeconds()
+        {
+            return config != null && config.sellTickSeconds > 0f ? config.sellTickSeconds : 0.35f;
         }
 
         public void PersistState()

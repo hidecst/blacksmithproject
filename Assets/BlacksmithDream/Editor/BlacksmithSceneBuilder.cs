@@ -125,13 +125,14 @@ namespace BlacksmithDream.EditorTools
             // 4. Camera (3D Quarter-View Follow)
             BuildCamera(blacksmith.transform, config);
 
-            // 5. Stations (12 o'clock Mine, 9 o'clock Forge)
+            // 5. Stations (12 o'clock Mine, 9 o'clock Forge, 6 o'clock Shop)
             var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab);
             var forgeStation = BuildForgeStation(mats, config, blacksmith, ironOrePrefab, ironCratePrefab);
+            var shopStation = BuildShopStation(mats, config, blacksmith, ironCratePrefab);
 
             // 6. UI Canvas & EventSystem
             BuildEventSystem();
-            BuildUiCanvas(blacksmith, mineStation, forgeStation);
+            BuildUiCanvas(blacksmith, mineStation, forgeStation, shopStation);
 
             // 7. Save Scene & Register in Build Settings
             EditorSceneManager.SaveScene(scene, MainScenePath);
@@ -811,9 +812,9 @@ namespace BlacksmithDream.EditorTools
             CreatePrimNoCol(PrimitiveType.Cylinder, "CenterPlaza", env.transform, new Vector3(0f, 0.01f, 0f), new Vector3(5.6f, 0.02f, 5.6f), mats.Dirt);
             CreatePrimNoCol(PrimitiveType.Cube, "PathNorth", env.transform, new Vector3(0f, 0.015f, config.minePadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, config.minePadPosition.z + 1.0f), mats.Dirt);
             CreatePrimNoCol(PrimitiveType.Cube, "PathWest", env.transform, new Vector3(config.forgePadPosition.x * 0.5f, 0.015f, 0f), new Vector3(Mathf.Abs(config.forgePadPosition.x) + 1.0f, 0.03f, 2.4f), mats.Dirt);
-            // Subtle path hints for Stage 2 stations (3 o'clock Mercenary Office & 6 o'clock Shop)
+            // Subtle path hint for 3 o'clock Mercenary Office + full path to 6 o'clock Shop
             CreatePrimNoCol(PrimitiveType.Cube, "PathEastHint", env.transform, new Vector3(2.2f, 0.012f, 0f), new Vector3(3.2f, 0.024f, 1.8f), mats.Dirt);
-            CreatePrimNoCol(PrimitiveType.Cube, "PathSouthHint", env.transform, new Vector3(0f, 0.012f, -2.2f), new Vector3(1.8f, 0.024f, 3.2f), mats.Dirt);
+            CreatePrimNoCol(PrimitiveType.Cube, "PathSouth", env.transform, new Vector3(0f, 0.015f, config.shopPadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, Mathf.Abs(config.shopPadPosition.z) + 1.0f), mats.Dirt);
 
             // Decorative trees around village perimeter
             Vector3[] treePositions =
@@ -1032,6 +1033,61 @@ namespace BlacksmithDream.EditorTools
             return forge;
         }
 
+        private static ShopStation BuildShopStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironCratePrefab)
+        {
+            var stationGo = new GameObject("ShopStation_6OClock");
+            // Placed south of the 6 o'clock pad with low profile (~1.75m) so it never blocks quarter-view sightline
+            stationGo.transform.position = config.shopPadPosition + new Vector3(0f, 0f, -2.15f);
+
+            // Wooden counter & display base
+            CreatePrimNoCol(PrimitiveType.Cube, "ShopCounterBase", stationGo.transform, new Vector3(0f, 0.48f, 0f), new Vector3(3.2f, 0.96f, 1.25f), mats.Wood);
+            CreatePrimNoCol(PrimitiveType.Cube, "ShopCounterTop", stationGo.transform, new Vector3(0f, 1.0f, 0.06f), new Vector3(3.45f, 0.16f, 1.45f), mats.WoodDark);
+
+            // Corner support posts (compact height for unobstructed camera view)
+            CreatePrimNoCol(PrimitiveType.Cube, "PostLeft", stationGo.transform, new Vector3(-1.42f, 1.2f, -0.45f), new Vector3(0.22f, 1.55f, 0.22f), mats.WoodDark);
+            CreatePrimNoCol(PrimitiveType.Cube, "PostRight", stationGo.transform, new Vector3(1.42f, 1.2f, -0.45f), new Vector3(0.22f, 1.55f, 0.22f), mats.WoodDark);
+
+            // Striped red & brass awning roof slanted gently backward
+            CreatePrimNoCol(PrimitiveType.Cube, "AwningMain", stationGo.transform, new Vector3(0f, 1.85f, -0.35f), new Vector3(3.55f, 0.22f, 1.55f), mats.BannerRed, Quaternion.Euler(14f, 0f, 0f));
+            CreatePrimNoCol(PrimitiveType.Cube, "AwningStripeCenter", stationGo.transform, new Vector3(0f, 1.89f, -0.35f), new Vector3(0.85f, 0.23f, 1.56f), mats.BrassGold, Quaternion.Euler(14f, 0f, 0f));
+
+            // Golden shop coin emblem on front of counter
+            CreatePrimNoCol(PrimitiveType.Cylinder, "GoldShopSign", stationGo.transform, new Vector3(0f, 0.56f, 0.68f), new Vector3(0.62f, 0.08f, 0.62f), mats.BrassGold, Quaternion.Euler(90f, 0f, 0f));
+
+            // Decorative equipment crate display on left side of counter
+            if (ironCratePrefab != null)
+            {
+                var displayCrate = (GameObject)PrefabUtility.InstantiatePrefab(ironCratePrefab, stationGo.transform);
+                displayCrate.name = "DisplayIronCrate";
+                displayCrate.transform.localPosition = new Vector3(-1.05f, 1.08f, 0.05f);
+                displayCrate.transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
+                displayCrate.transform.localScale = Vector3.one * 0.72f;
+            }
+
+            // Gold coin stack props on right side of counter
+            CreatePrimNoCol(PrimitiveType.Cylinder, "CoinStack1", stationGo.transform, new Vector3(0.95f, 1.18f, 0.1f), new Vector3(0.32f, 0.14f, 0.32f), mats.BrassGold);
+            CreatePrimNoCol(PrimitiveType.Cylinder, "CoinStack2", stationGo.transform, new Vector3(1.22f, 1.14f, -0.05f), new Vector3(0.28f, 0.09f, 0.28f), mats.BrassGold);
+
+            var counterReceive = new GameObject("CounterReceivePoint");
+            counterReceive.transform.SetParent(stationGo.transform, false);
+            counterReceive.transform.localPosition = new Vector3(0f, 1.15f, 0.2f);
+
+            var progressAnchor = new GameObject("ProgressBarAnchor");
+            progressAnchor.transform.SetParent(stationGo.transform, false);
+            progressAnchor.transform.localPosition = new Vector3(0f, 0f, 0f);
+
+            var pad = CreateCommonWorkPad(stationGo.transform, "ShopWorkPad", "판매소", config.shopPadPosition, mats, blacksmith, config.workPadRadius);
+
+            var shop = stationGo.AddComponent<ShopStation>();
+            SetPrivateField(shop, "workPad", pad);
+            SetPrivateField(shop, "counterReceivePoint", counterReceive.transform);
+            SetPrivateField(shop, "progressBarAnchor", progressAnchor.transform);
+            SetPrivateField(shop, "ironCratePrefab", ironCratePrefab);
+            SetPrivateField(shop, "goldCoinMaterial", mats.BrassGold);
+
+            return shop;
+        }
+
         private static void BuildEventSystem()
         {
             var esGo = new GameObject("EventSystem");
@@ -1039,7 +1095,7 @@ namespace BlacksmithDream.EditorTools
             esGo.AddComponent<InputSystemUIInputModule>();
         }
 
-        private static void BuildUiCanvas(BlacksmithController blacksmith, MineStation mine, ForgeStation forge)
+        private static void BuildUiCanvas(BlacksmithController blacksmith, MineStation mine, ForgeStation forge, ShopStation shop)
         {
             var canvasGo = new GameObject("GameHUDCanvas");
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -1123,6 +1179,21 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(forgeBarCtrl, "canvasRect", canvasRect);
             SetPrivateField(forgeBarCtrl, "barRoot", forgeBarBg.rectTransform);
             SetPrivateField(forgeBarCtrl, "fillImage", forgeBarFill);
+
+            // --- SHOP WORLD-TRACKED SELL PROGRESS BAR ---
+            var shopBarBg = CreateUiImage("ShopProgressBar", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 30f), new Color(0.12f, 0.12f, 0.14f, 0.92f), whiteRectSprite);
+            var shopBarFill = CreateUiImage("Fill", shopBarBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.98f, 0.80f, 0.18f, 1f), whiteRectSprite);
+            shopBarFill.rectTransform.offsetMin = new Vector2(4f, 4f);
+            shopBarFill.rectTransform.offsetMax = new Vector2(-4f, -4f);
+            shopBarFill.type = Image.Type.Filled;
+            shopBarFill.fillMethod = Image.FillMethod.Horizontal;
+            shopBarFill.fillAmount = 0f;
+
+            var shopBarCtrl = canvasGo.AddComponent<ShopProgressBarUI>();
+            SetPrivateField(shopBarCtrl, "shopStation", shop);
+            SetPrivateField(shopBarCtrl, "canvasRect", canvasRect);
+            SetPrivateField(shopBarCtrl, "barRoot", shopBarBg.rectTransform);
+            SetPrivateField(shopBarCtrl, "fillImage", shopBarFill);
 
             // --- FLOATING DRAG JOYSTICK ---
             var joyRoot = CreateUiRect("DragJoystick", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(180f, 180f));

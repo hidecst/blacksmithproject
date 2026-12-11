@@ -87,6 +87,9 @@ namespace BlacksmithDream.World
         private void Update()
         {
             var gm = GameManager.Instance;
+            if (gm != null && gm.Inventory != null)
+                SyncVisualStackWithInventory(gm.Inventory.GetTotalCrateCount());
+
             if (gm == null || _occupant == null || workPad == null || !workPad.IsOccupied)
             {
                 if (IsCrafting)
@@ -272,6 +275,18 @@ namespace BlacksmithDream.World
                 breastplate.GetComponent<MeshRenderer>().sharedMaterial = crateIronMaterial;
 
             return root;
+        }
+
+        private void SyncVisualStackWithInventory(int ownedCrates)
+        {
+            int targetVisualCount = Mathf.Min(ownedCrates, maxVisibleStackedCrates);
+            while (_visualCrates.Count > targetVisualCount)
+            {
+                int last = _visualCrates.Count - 1;
+                if (_visualCrates[last] != null)
+                    Destroy(_visualCrates[last]);
+                _visualCrates.RemoveAt(last);
+            }
         }
 
         public void ClearVisualCrates()
