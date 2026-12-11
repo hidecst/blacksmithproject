@@ -109,7 +109,7 @@ namespace BlacksmithDream.World
                 if (drop != null && gm.Inventory.TryAddOre(drop.itemIdx, drop.cnt))
                 {
                     gm.Progression.AddActionExp("Mining");
-                    SpawnMinedOreVisual(_occupant.OreSpawnPoint);
+                    SpawnMinedOreVisual(drop.itemIdx, _occupant.OreSpawnPoint);
                 }
 
                 if (gm.Inventory.IsOreBagFull)
@@ -124,7 +124,7 @@ namespace BlacksmithDream.World
             }
         }
 
-        private void SpawnMinedOreVisual(Transform targetBagPoint)
+        private void SpawnMinedOreVisual(int oreItemIdx, Transform targetBagPoint)
         {
             var gm = GameManager.Instance;
             float arcHeight = gm != null && gm.Config != null ? gm.Config.minePickupArcHeight : 1.35f;
@@ -133,11 +133,15 @@ namespace BlacksmithDream.World
             Vector3 startPos = oreOriginPoint != null ? oreOriginPoint.position : transform.position + Vector3.up * 0.8f;
             Vector3 endPos = targetBagPoint != null ? targetBagPoint.position : startPos + Vector3.up;
 
+            GameObject prefab = gm != null ? gm.GetItemVisualPrefab(oreItemIdx) : null;
+            if (prefab == null)
+                prefab = ironOrePrefab;
+
             GameObject go;
-            if (ironOrePrefab != null)
+            if (prefab != null)
             {
-                go = Instantiate(ironOrePrefab, startPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                go.name = "MinedIronOre_Pickup";
+                go = Instantiate(prefab, startPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                go.name = $"MinedOre_{oreItemIdx}_Pickup";
             }
             else
             {

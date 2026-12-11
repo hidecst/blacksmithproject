@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
@@ -27,12 +28,73 @@ namespace BlacksmithDream.EditorTools
         private const string ResourcesDir = RootDir + "/Resources";
         private const string ScenesDir = RootDir + "/Scenes";
         private const string ConfigAssetPath = ResourcesDir + "/PrototypeConfig.asset";
+        public const string VisualCatalogAssetPath = ResourcesDir + "/ItemVisualCatalog.asset";
         private const string MainScenePath = ScenesDir + "/MainGame.unity";
 
-        private const string IronOreFbxPath = RootDir + "/Art/Items/IronOre/IronOre_101001001.fbx";
-        private const string IronOreTexPath = RootDir + "/Art/Items/IronOre/IronOre_101001001_BaseMap.png";
-        private const string IronOreMatPath = MaterialsDir + "/Mat_IronOre_101001001.mat";
+        private struct OreAssetSpec
+        {
+            public int ItemIdx;
+            public string Name;
+            public string FbxPath;
+            public string TexPath;
+            public string MatPath;
+            public string PrefabPath;
+        }
+
+        private static readonly OreAssetSpec[] AllOreSpecs =
+        {
+            new OreAssetSpec
+            {
+                ItemIdx = ItemIds.IronOre,
+                Name = "IronOre",
+                FbxPath = RootDir + "/Art/Items/IronOre/IronOre_101001001.fbx",
+                TexPath = RootDir + "/Art/Items/IronOre/IronOre_101001001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_IronOre_101001001.mat",
+                PrefabPath = PrefabsItemsDir + "/IronOre_101001001.prefab"
+            },
+            new OreAssetSpec
+            {
+                ItemIdx = ItemIds.CopperOre,
+                Name = "CopperOre",
+                FbxPath = RootDir + "/Art/Items/CopperOre/CopperOre_101002001.fbx",
+                TexPath = RootDir + "/Art/Items/CopperOre/CopperOre_101002001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_CopperOre_101002001.mat",
+                PrefabPath = PrefabsItemsDir + "/CopperOre_101002001.prefab"
+            },
+            new OreAssetSpec
+            {
+                ItemIdx = ItemIds.SilverOre,
+                Name = "SilverOre",
+                FbxPath = RootDir + "/Art/Items/SilverOre/SilverOre_101003001.fbx",
+                TexPath = RootDir + "/Art/Items/SilverOre/SilverOre_101003001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_SilverOre_101003001.mat",
+                PrefabPath = PrefabsItemsDir + "/SilverOre_101003001.prefab"
+            },
+            new OreAssetSpec
+            {
+                ItemIdx = ItemIds.GoldOre,
+                Name = "GoldOre",
+                FbxPath = RootDir + "/Art/Items/GoldOre/GoldOre_101004001.fbx",
+                TexPath = RootDir + "/Art/Items/GoldOre/GoldOre_101004001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_GoldOre_101004001.mat",
+                PrefabPath = PrefabsItemsDir + "/GoldOre_101004001.prefab"
+            },
+            new OreAssetSpec
+            {
+                ItemIdx = ItemIds.MythrilOre,
+                Name = "MithrilOre",
+                FbxPath = RootDir + "/Art/Items/MithrilOre/MithrilOre_101005001.fbx",
+                TexPath = RootDir + "/Art/Items/MithrilOre/MithrilOre_101005001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_MithrilOre_101005001.mat",
+                PrefabPath = PrefabsItemsDir + "/MithrilOre_101005001.prefab"
+            }
+        };
+
         public const string IronOrePrefabPath = PrefabsItemsDir + "/IronOre_101001001.prefab";
+        public const string CopperOrePrefabPath = PrefabsItemsDir + "/CopperOre_101002001.prefab";
+        public const string SilverOrePrefabPath = PrefabsItemsDir + "/SilverOre_101003001.prefab";
+        public const string GoldOrePrefabPath = PrefabsItemsDir + "/GoldOre_101004001.prefab";
+        public const string MithrilOrePrefabPath = PrefabsItemsDir + "/MithrilOre_101005001.prefab";
 
         private const string IronCrateFbxPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001.fbx";
         private const string IronCrateTexPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001_BaseMap.png";
@@ -51,12 +113,14 @@ namespace BlacksmithDream.EditorTools
         public const string BlacksmithAnimatorPath = BlacksmithArtDir + "/BlacksmithAnimator.controller";
         public const string BlacksmithPrefabPath = PrefabsCharactersDir + "/Blacksmith.prefab";
 
-        [MenuItem("BlacksmithDream/Build IronOre Prefab (101001001)")]
-        public static void BuildIronOrePrefabMenu()
+        [MenuItem("BlacksmithDream/Build All 5 Ore Prefabs")]
+        public static void BuildAllOrePrefabsMenu()
         {
             EnsureDirectories();
             var config = LoadOrCreateConfig();
-            CreateOrUpdateIronOrePrefab(config);
+            var orePrefabs = CreateOrUpdateAllOrePrefabs(config);
+            var cratePrefab = CreateOrUpdateIronCratePrefab(config);
+            CreateOrUpdateVisualCatalog(orePrefabs, cratePrefab);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
         }
@@ -94,8 +158,10 @@ namespace BlacksmithDream.EditorTools
 
             var config = LoadOrCreateConfig();
             var mats = CreateOrLoadMaterials();
-            var ironOrePrefab = CreateOrUpdateIronOrePrefab(config);
+            var orePrefabs = CreateOrUpdateAllOrePrefabs(config);
+            orePrefabs.TryGetValue(ItemIds.IronOre, out var ironOrePrefab);
             var ironCratePrefab = CreateOrUpdateIronCratePrefab(config);
+            var visualCatalog = CreateOrUpdateVisualCatalog(orePrefabs, ironCratePrefab);
             var blacksmithPrefab = CreateOrUpdateBlacksmithPrefab(config, ironCratePrefab);
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -108,6 +174,7 @@ namespace BlacksmithDream.EditorTools
             var gmGo = new GameObject("GameManager");
             var gm = gmGo.AddComponent<GameManager>();
             SetPrivateField(gm, "config", config);
+            SetPrivateField(gm, "visualCatalog", visualCatalog);
 
             // 3. Blacksmith Player (uses rigged humanoid prefab if available, else stylized placeholder)
             BlacksmithController blacksmith = null;
@@ -154,10 +221,23 @@ namespace BlacksmithDream.EditorTools
             Directory.CreateDirectory(ScenesDir);
         }
 
-        public static GameObject CreateOrUpdateIronOrePrefab(PrototypeConfig config)
+        public static Dictionary<int, GameObject> CreateOrUpdateAllOrePrefabs(PrototypeConfig config)
+        {
+            var result = new Dictionary<int, GameObject>();
+            for (int i = 0; i < AllOreSpecs.Length; i++)
+            {
+                var spec = AllOreSpecs[i];
+                var prefab = CreateOrUpdateOrePrefab(spec, config);
+                if (prefab != null)
+                    result[spec.ItemIdx] = prefab;
+            }
+            return result;
+        }
+
+        private static GameObject CreateOrUpdateOrePrefab(OreAssetSpec spec, PrototypeConfig config)
         {
             // 1. Configure BaseMap texture import settings for mobile URP
-            var texImporter = AssetImporter.GetAtPath(IronOreTexPath) as TextureImporter;
+            var texImporter = AssetImporter.GetAtPath(spec.TexPath) as TextureImporter;
             if (texImporter != null)
             {
                 bool dirty = false;
@@ -169,7 +249,7 @@ namespace BlacksmithDream.EditorTools
             }
 
             // 2. Configure FBX import settings cleanly (static prop, no embedded legacy materials/animations)
-            var modelImporter = AssetImporter.GetAtPath(IronOreFbxPath) as ModelImporter;
+            var modelImporter = AssetImporter.GetAtPath(spec.FbxPath) as ModelImporter;
             if (modelImporter != null)
             {
                 bool dirty = false;
@@ -182,45 +262,25 @@ namespace BlacksmithDream.EditorTools
                 if (dirty) modelImporter.SaveAndReimport();
             }
 
-            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(IronOreFbxPath);
-            if (fbxAsset == null)
+            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(spec.FbxPath);
+            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(spec.TexPath);
+            if (fbxAsset == null || texAsset == null)
             {
-                Debug.LogError($"[BlacksmithSceneBuilder] IronOre FBX not found at {IronOreFbxPath}");
+                Debug.LogWarning($"[BlacksmithSceneBuilder] {spec.Name} FBX/Texture not found at {spec.FbxPath}; skipping.");
                 return null;
             }
 
-            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(IronOreTexPath);
-            if (texAsset == null)
-            {
-                Debug.LogError($"[BlacksmithSceneBuilder] IronOre BaseMap texture not found at {IronOreTexPath}");
-                return null;
-            }
+            // 3. Create/update URP Lit material bound to BaseMap
+            var mat = CreateOrUpdateTexturedUrpMat(spec.MatPath, texAsset, 0.25f, 0.42f);
 
-            // 3. Create/update URP Lit material bound to IronOre_101001001_BaseMap.png
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var existingMat = AssetDatabase.LoadAssetAtPath<Material>(IronOreMatPath);
-            var mat = existingMat != null ? existingMat : new Material(shader);
-            mat.shader = shader;
-            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", texAsset);
-            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", texAsset);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
-            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.25f);
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.42f);
-
-            if (existingMat == null)
-                AssetDatabase.CreateAsset(mat, IronOreMatPath);
-            else
-                EditorUtility.SetDirty(mat);
-
-            // 4. Build normalized prefab centered on geometric bounds and scaled for quarter-view readability
+            // 4. Build normalized prefab centered on geometric bounds and matched to IronOre target world size
             float targetSize = config != null && config.ironOreTargetWorldSize > 0.05f
                 ? config.ironOreTargetWorldSize
                 : 0.46f;
 
-            var root = new GameObject("IronOre_101001001");
+            var root = new GameObject($"{spec.Name}_{spec.ItemIdx}");
             var tag = root.AddComponent<ItemVisualTag>();
-            tag.SetItemIdx(ItemIds.IronOre);
+            tag.SetItemIdx(spec.ItemIdx);
 
             var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
             modelInstance.name = "Model";
@@ -229,46 +289,49 @@ namespace BlacksmithDream.EditorTools
             modelInstance.transform.localRotation = Quaternion.identity;
             modelInstance.transform.localScale = Vector3.one;
 
-            // Strip any colliders & apply URP material + soft shadows
             foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
                 DestroyImmediateSafe(col);
 
-            var renderers = modelInstance.GetComponentsInChildren<MeshRenderer>(true);
-            Bounds rawBounds = default;
-            bool hasBounds = false;
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                var r = renderers[i];
-                var matsArr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
-                for (int m = 0; m < matsArr.Length; m++) matsArr[m] = mat;
-                r.sharedMaterials = matsArr;
-                r.shadowCastingMode = ShadowCastingMode.On;
-                r.receiveShadows = true;
-
-                if (!hasBounds)
-                {
-                    rawBounds = r.bounds;
-                    hasBounds = true;
-                }
-                else
-                {
-                    rawBounds.Encapsulate(r.bounds);
-                }
-            }
-
-            if (hasBounds)
+            if (ApplyMaterialAndComputeBounds(modelInstance, mat, out Bounds rawBounds))
             {
                 float maxDim = Mathf.Max(rawBounds.size.x, Mathf.Max(rawBounds.size.y, rawBounds.size.z));
                 float uniformScale = maxDim > 0.0001f ? (targetSize / maxDim) : 1f;
                 modelInstance.transform.localScale = Vector3.one * uniformScale;
                 modelInstance.transform.localPosition = -rawBounds.center * uniformScale;
 
-                Debug.Log($"[BlacksmithSceneBuilder] IronOre_101001001 rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetMaxDim={targetSize:F2}m");
+                Debug.Log($"[BlacksmithSceneBuilder] {spec.Name}_{spec.ItemIdx} rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetMaxDim={targetSize:F2}m");
             }
 
-            var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, IronOrePrefabPath);
+            var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, spec.PrefabPath);
             Object.DestroyImmediate(root);
             return savedPrefab;
+        }
+
+        public static ItemVisualCatalog CreateOrUpdateVisualCatalog(Dictionary<int, GameObject> orePrefabs, GameObject ironCratePrefab)
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<ItemVisualCatalog>(VisualCatalogAssetPath);
+            if (catalog == null)
+            {
+                catalog = ScriptableObject.CreateInstance<ItemVisualCatalog>();
+                AssetDatabase.CreateAsset(catalog, VisualCatalogAssetPath);
+            }
+
+            var entries = new List<ItemVisualEntry>();
+            if (orePrefabs != null)
+            {
+                foreach (var kv in orePrefabs)
+                {
+                    if (kv.Value != null)
+                        entries.Add(new ItemVisualEntry { itemIdx = kv.Key, prefab = kv.Value });
+                }
+            }
+
+            if (ironCratePrefab != null)
+                entries.Add(new ItemVisualEntry { itemIdx = ItemIds.IronCrate, prefab = ironCratePrefab });
+
+            catalog.SetEntries(entries);
+            EditorUtility.SetDirty(catalog);
+            return catalog;
         }
 
         public static GameObject CreateOrUpdateIronCratePrefab(PrototypeConfig config)

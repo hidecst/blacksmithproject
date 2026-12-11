@@ -101,28 +101,48 @@ namespace BlacksmithDream.EditorTools
             Assert(prog.CurrentLevel == 10 && prog.IsMaxLevel, $"Expected Max Level 10, got Lv.{prog.CurrentLevel} (IsMax={prog.IsMaxLevel})");
             Assert(!prog.AddExp(100), "AddExp at Max Level must return false");
 
-            // 6. Verify Scene Wiring & Shared IronOre Prefab (ItemIdx 101001001)
-            var ironOrePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.IronOrePrefabPath);
-            Assert(ironOrePrefab != null, $"Missing IronOre prefab at {BlacksmithSceneBuilder.IronOrePrefabPath}");
+            // 6. Verify ALL 5 Ore Prefabs (101001001..101005001) & ItemVisualCatalog
+            var visualCatalog = AssetDatabase.LoadAssetAtPath<ItemVisualCatalog>(BlacksmithSceneBuilder.VisualCatalogAssetPath);
+            Assert(visualCatalog != null, $"Missing ItemVisualCatalog at {BlacksmithSceneBuilder.VisualCatalogAssetPath}");
 
-            var tag = ironOrePrefab.GetComponent<ItemVisualTag>();
-            Assert(tag != null && tag.ItemIdx == ItemIds.IronOre, "IronOre prefab must carry ItemVisualTag with ItemIdx=101001001");
-            Assert(ironOrePrefab.GetComponentsInChildren<Collider>(true).Length == 0, "IronOre prefab must not contain physics colliders");
-
-            var tempInst = UnityEngine.Object.Instantiate(ironOrePrefab);
-            var renderers = tempInst.GetComponentsInChildren<MeshRenderer>(true);
-            Assert(renderers.Length > 0, "IronOre prefab must have at least one MeshRenderer");
-            Bounds b = renderers[0].bounds;
-            for (int i = 0; i < renderers.Length; i++)
+            int[] allOreIds = { ItemIds.IronOre, ItemIds.CopperOre, ItemIds.SilverOre, ItemIds.GoldOre, ItemIds.MythrilOre };
+            string[] allOrePaths =
             {
-                var mat = renderers[i].sharedMaterial;
-                Assert(mat != null && mat.GetTexture("_BaseMap") != null, "IronOre prefab material must have _BaseMap texture assigned");
-                b.Encapsulate(renderers[i].bounds);
+                BlacksmithSceneBuilder.IronOrePrefabPath,
+                BlacksmithSceneBuilder.CopperOrePrefabPath,
+                BlacksmithSceneBuilder.SilverOrePrefabPath,
+                BlacksmithSceneBuilder.GoldOrePrefabPath,
+                BlacksmithSceneBuilder.MithrilOrePrefabPath
+            };
+
+            for (int o = 0; o < allOreIds.Length; o++)
+            {
+                int expectedId = allOreIds[o];
+                var orePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(allOrePaths[o]);
+                Assert(orePrefab != null, $"Missing ore prefab at {allOrePaths[o]}");
+                Assert(visualCatalog.GetPrefab(expectedId) == orePrefab, $"ItemVisualCatalog missing or mismatched entry for {expectedId}");
+
+                var tag = orePrefab.GetComponent<ItemVisualTag>();
+                Assert(tag != null && tag.ItemIdx == expectedId, $"Ore prefab {allOrePaths[o]} must carry ItemVisualTag with ItemIdx={expectedId}");
+                Assert(orePrefab.GetComponentsInChildren<Collider>(true).Length == 0, $"Ore prefab {allOrePaths[o]} must not contain colliders");
+
+                var tempInst = UnityEngine.Object.Instantiate(orePrefab);
+                var renderers = tempInst.GetComponentsInChildren<MeshRenderer>(true);
+                Assert(renderers.Length > 0, $"Ore prefab {allOrePaths[o]} must have MeshRenderer");
+                Bounds b = renderers[0].bounds;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var mat = renderers[i].sharedMaterial;
+                    Assert(mat != null && mat.GetTexture("_BaseMap") != null, $"Ore prefab {allOrePaths[o]} material missing _BaseMap");
+                    b.Encapsulate(renderers[i].bounds);
+                }
+                float maxDim = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                Debug.Log($"[Stage1Verifier] Ore {expectedId} verified bounds={b.size} (maxDim={maxDim:F3}m)");
+                UnityEngine.Object.DestroyImmediate(tempInst);
+                Assert(maxDim >= 0.35f && maxDim <= 0.60f, $"Ore {expectedId} maxDim {maxDim:F3}m outside expected range");
             }
-            float maxDim = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-            Debug.Log($"[Stage1Verifier] IronOre_101001001 prefab verified bounds={b.size} (maxDim={maxDim:F3}m)");
-            UnityEngine.Object.DestroyImmediate(tempInst);
-            Assert(maxDim >= 0.35f && maxDim <= 0.60f, $"IronOre prefab maxDim {maxDim:F3}m outside expected quarter-view readable range (0.35~0.60m)");
+
+            var ironOrePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.IronOrePrefabPath);
 
             var scene = EditorSceneManager.OpenScene("Assets/BlacksmithDream/Scenes/MainGame.unity", OpenSceneMode.Single);
             Assert(scene.IsValid(), "MainGame.unity failed to open");

@@ -110,8 +110,8 @@ namespace BlacksmithDream.World
                     return;
                 }
 
-                // Launch visual parabolic ore into forge as this craft tick begins
-                StartCraftTickVisual(gm);
+                // Launch visual parabolic ore matching the active recipe's ore ItemIdx
+                StartCraftTickVisual(gm, _activeRecipe.needItemIdx);
             }
 
             // Verify ore is still available before advancing
@@ -151,7 +151,7 @@ namespace BlacksmithDream.World
                     _activeRecipe = nextRecipe;
                     _tickTimer = Mathf.Min(remainder, craftTick * 0.5f);
                     TickProgress01 = Mathf.Clamp01(_tickTimer / craftTick);
-                    StartCraftTickVisual(gm);
+                    StartCraftTickVisual(gm, _activeRecipe.needItemIdx);
                 }
                 else
                 {
@@ -163,7 +163,7 @@ namespace BlacksmithDream.World
             }
         }
 
-        private void StartCraftTickVisual(GameManager gm)
+        private void StartCraftTickVisual(GameManager gm, int oreItemIdx)
         {
             if (_occupant == null) return;
 
@@ -176,11 +176,15 @@ namespace BlacksmithDream.World
                 ? furnaceMouthPoint.position
                 : transform.position + Vector3.up * 1.1f;
 
+            GameObject prefab = gm != null ? gm.GetItemVisualPrefab(oreItemIdx) : null;
+            if (prefab == null)
+                prefab = ironOrePrefab;
+
             GameObject oreGo;
-            if (ironOrePrefab != null)
+            if (prefab != null)
             {
-                oreGo = Instantiate(ironOrePrefab, startPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                oreGo.name = "IronOre_ToForgeArc";
+                oreGo = Instantiate(prefab, startPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                oreGo.name = $"Ore_{oreItemIdx}_ToForgeArc";
             }
             else
             {

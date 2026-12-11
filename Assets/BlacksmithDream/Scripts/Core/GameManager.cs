@@ -10,11 +10,13 @@ namespace BlacksmithDream.Core
 
         [Header("Configuration")]
         [SerializeField] private PrototypeConfig config;
+        [SerializeField] private ItemVisualCatalog visualCatalog;
 
         [Header("Loaded Table Summary (Read-Only)")]
         [SerializeField] private string loadedTablesSummary;
 
         public PrototypeConfig Config => config;
+        public ItemVisualCatalog VisualCatalog => visualCatalog;
         public GameDataRepository DataRepo { get; private set; }
         public InventoryManager Inventory { get; private set; }
         public ProgressionManager Progression { get; private set; }
@@ -42,6 +44,9 @@ namespace BlacksmithDream.Core
                 if (config == null)
                     config = ScriptableObject.CreateInstance<PrototypeConfig>();
             }
+
+            if (visualCatalog == null)
+                visualCatalog = Resources.Load<ItemVisualCatalog>("ItemVisualCatalog");
 
             DataRepo = new GameDataRepository();
             if (DataRepo.Load())
@@ -99,6 +104,17 @@ namespace BlacksmithDream.Core
         public float GetEffectiveSellTickSeconds()
         {
             return config != null && config.sellTickSeconds > 0f ? config.sellTickSeconds : 0.35f;
+        }
+
+        public GameObject GetItemVisualPrefab(int itemIdx)
+        {
+            return visualCatalog != null ? visualCatalog.GetPrefab(itemIdx) : null;
+        }
+
+        public void SetMineLevelForTesting(int level)
+        {
+            MineLevel = Mathf.Clamp(level, 1, 10);
+            PersistState();
         }
 
         public void PersistState()
