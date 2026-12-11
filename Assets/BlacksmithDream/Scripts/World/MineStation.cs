@@ -10,7 +10,10 @@ namespace BlacksmithDream.World
         [Header("References")]
         [SerializeField] private WorkPad workPad;
         [SerializeField] private Transform oreOriginPoint;
+        [SerializeField] private GameObject ironOrePrefab;
         [SerializeField] private Material oreChunkMaterial;
+
+        public GameObject IronOrePrefab => ironOrePrefab;
 
         public bool IsMining { get; private set; }
         public float TickProgress01 { get; private set; }
@@ -106,7 +109,7 @@ namespace BlacksmithDream.World
                 if (drop != null && gm.Inventory.TryAddOre(drop.itemIdx, drop.cnt))
                 {
                     gm.Progression.AddActionExp("Mining");
-                    SpawnMinedOreVisual(_occupant.OreSpawnPoint.position);
+                    SpawnMinedOreVisual(_occupant.OreSpawnPoint);
                 }
 
                 if (gm.Inventory.IsOreBagFull)
@@ -121,21 +124,35 @@ namespace BlacksmithDream.World
             }
         }
 
-        private void SpawnMinedOreVisual(Vector3 targetPos)
+        private void SpawnMinedOreVisual(Transform targetBagPoint)
         {
-            Vector3 startPos = oreOriginPoint != null ? oreOriginPoint.position : transform.position + Vector3.up * 0.8f;
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "MinedOreFly";
-            var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            var gm = GameManager.Instance;
+            float arcHeight = gm != null && gm.Config != null ? gm.Config.minePickupArcHeight : 1.35f;
+            float duration = gm != null && gm.Config != null ? gm.Config.minePickupDuration : 0.24f;
 
-            go.transform.localScale = Vector3.one * 0.24f;
-            var renderer = go.GetComponent<MeshRenderer>();
-            if (renderer != null && oreChunkMaterial != null)
-                renderer.sharedMaterial = oreChunkMaterial;
+            Vector3 startPos = oreOriginPoint != null ? oreOriginPoint.position : transform.position + Vector3.up * 0.8f;
+            Vector3 endPos = targetBagPoint != null ? targetBagPoint.position : startPos + Vector3.up;
+
+            GameObject go;
+            if (ironOrePrefab != null)
+            {
+                go = Instantiate(ironOrePrefab, startPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                go.name = "MinedIronOre_Pickup";
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "MinedOreFly_Fallback";
+                var col = go.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+                go.transform.localScale = Vector3.one * 0.35f;
+                var renderer = go.GetComponent<MeshRenderer>();
+                if (renderer != null && oreChunkMaterial != null)
+                    renderer.sharedMaterial = oreChunkMaterial;
+            }
 
             var proj = go.AddComponent<ParabolicProjectile>();
-            proj.Launch(startPos, targetPos, 1.1f, 0.2f);
+            proj.Launch(startPos, endPos, arcHeight, duration, dynamicEndTarget: targetBagPoint, endScaleFactor: 0.52f);
         }
     }
 }

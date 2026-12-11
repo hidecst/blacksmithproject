@@ -14,9 +14,14 @@ namespace BlacksmithDream.World
         [SerializeField] private Transform crateSpawnOrigin;
         [SerializeField] private Transform crateOutputStackRoot;
         [SerializeField] private Transform progressBarAnchor;
+        [SerializeField] private GameObject ironOrePrefab;
+        [SerializeField] private GameObject ironCratePrefab;
         [SerializeField] private Material oreChunkMaterial;
         [SerializeField] private Material crateWoodMaterial;
         [SerializeField] private Material crateIronMaterial;
+
+        public GameObject IronOrePrefab => ironOrePrefab;
+        public GameObject IronCratePrefab => ironCratePrefab;
 
         [Header("Visual Stack Limit")]
         [SerializeField] private int maxVisibleStackedCrates = 12;
@@ -168,18 +173,26 @@ namespace BlacksmithDream.World
                 ? furnaceMouthPoint.position
                 : transform.position + Vector3.up * 1.1f;
 
-            var oreGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            oreGo.name = "OreToForgeArc";
-            var col = oreGo.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-
-            oreGo.transform.localScale = Vector3.one * 0.28f;
-            var renderer = oreGo.GetComponent<MeshRenderer>();
-            if (renderer != null && oreChunkMaterial != null)
-                renderer.sharedMaterial = oreChunkMaterial;
+            GameObject oreGo;
+            if (ironOrePrefab != null)
+            {
+                oreGo = Instantiate(ironOrePrefab, startPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                oreGo.name = "IronOre_ToForgeArc";
+            }
+            else
+            {
+                oreGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                oreGo.name = "OreToForgeArc_Fallback";
+                var col = oreGo.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+                oreGo.transform.localScale = Vector3.one * 0.35f;
+                var renderer = oreGo.GetComponent<MeshRenderer>();
+                if (renderer != null && oreChunkMaterial != null)
+                    renderer.sharedMaterial = oreChunkMaterial;
+            }
 
             var proj = oreGo.AddComponent<ParabolicProjectile>();
-            proj.Launch(startPos, endPos, arcHeight, flightDuration);
+            proj.Launch(startPos, endPos, arcHeight, flightDuration, dynamicEndTarget: null, endScaleFactor: 0.58f);
             _activeInFlightOre = oreGo;
         }
 
@@ -208,15 +221,19 @@ namespace BlacksmithDream.World
             int layerIdx = stackIdx / 6;
 
             Vector3 targetPos = baseOut + new Vector3(
-                (colIdx - 1) * 0.72f,
-                0.32f + layerIdx * 0.64f,
-                (rowIdx - 0.5f) * 0.72f
+                (colIdx - 1) * 0.80f,
+                layerIdx * 0.68f,
+                (rowIdx - 0.5f) * 0.80f
             );
 
-            var crate = CreatePlaceholderCrate();
+            GameObject crate = ironCratePrefab != null
+                ? Instantiate(ironCratePrefab)
+                : CreatePlaceholderCrate();
+            crate.name = "CraftedIronCrate";
+
             float popDuration = gm.Config != null ? gm.Config.cratePopDuration : 0.28f;
             var pop = crate.AddComponent<CratePopEffect>();
-            pop.Play(startPos, targetPos, Vector3.one, popDuration);
+            pop.Play(startPos, targetPos, crate.transform.localScale, popDuration);
 
             _visualCrates.Add(crate);
         }

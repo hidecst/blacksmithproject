@@ -53,7 +53,31 @@ namespace BlacksmithDream.Data
         [Tooltip("1단계 첫 플레이 목표 철제 장비 상자 개수")]
         public int stage1GoalIronCrateCount = 5;
 
-        [Header("Visual Timing (Temporary Values)")]
+        [Header("Visual Timing & Item Scale (Temporary Values)")]
+        [Tooltip("대장장이 리깅 모델 목표 키 (m)")]
+        public float blacksmithTargetHeight = 1.90f;
+
+        [Tooltip("대장장이 FBX 정면 보정 Y 회전각 (도)")]
+        public float blacksmithModelYawOffset = 0f;
+
+        [Tooltip("쿼터뷰에서 철광석(101001001) 한 덩이 목표 크기 (m)")]
+        public float ironOreTargetWorldSize = 0.46f;
+
+        [Tooltip("쿼터뷰에서 철제 장비 상자(201001001) 목표 크기 (m)")]
+        public float ironCrateTargetWorldSize = 0.72f;
+
+        [Tooltip("운반 중 가슴 앞 대표 상자 소켓 위치 (대장장이 로컬 좌표)")]
+        public Vector3 carriedCrateLocalOffset = new Vector3(0f, 0.88f, 0.56f);
+
+        [Tooltip("운반 중 가슴 앞 대표 상자 스케일 배율")]
+        public float carriedCrateScale = 0.82f;
+
+        [Tooltip("채광 직후 대장장이에게 주워 담기는 광석 포물선 최고 높이 (m)")]
+        public float minePickupArcHeight = 1.35f;
+
+        [Tooltip("채광 직후 주워 담는 연출 시간 (초)")]
+        public float minePickupDuration = 0.24f;
+
         [Tooltip("포지로 날아가는 광석 포물선 최고 높이 (m)")]
         public float oreArcHeight = 2.0f;
 

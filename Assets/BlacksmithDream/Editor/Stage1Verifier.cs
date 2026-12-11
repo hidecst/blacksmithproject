@@ -5,6 +5,7 @@ using BlacksmithDream.Player;
 using BlacksmithDream.UI;
 using BlacksmithDream.World;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -71,14 +72,63 @@ namespace BlacksmithDream.EditorTools
             Assert(prog.CurrentLevel == 10 && prog.IsMaxLevel, $"Expected Max Level 10, got Lv.{prog.CurrentLevel} (IsMax={prog.IsMaxLevel})");
             Assert(!prog.AddExp(100), "AddExp at Max Level must return false");
 
-            // 6. Verify Scene Wiring
+            // 6. Verify Scene Wiring & Shared IronOre Prefab (ItemIdx 101001001)
+            var ironOrePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.IronOrePrefabPath);
+            Assert(ironOrePrefab != null, $"Missing IronOre prefab at {BlacksmithSceneBuilder.IronOrePrefabPath}");
+
+            var tag = ironOrePrefab.GetComponent<ItemVisualTag>();
+            Assert(tag != null && tag.ItemIdx == ItemIds.IronOre, "IronOre prefab must carry ItemVisualTag with ItemIdx=101001001");
+            Assert(ironOrePrefab.GetComponentsInChildren<Collider>(true).Length == 0, "IronOre prefab must not contain physics colliders");
+
+            var tempInst = UnityEngine.Object.Instantiate(ironOrePrefab);
+            var renderers = tempInst.GetComponentsInChildren<MeshRenderer>(true);
+            Assert(renderers.Length > 0, "IronOre prefab must have at least one MeshRenderer");
+            Bounds b = renderers[0].bounds;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var mat = renderers[i].sharedMaterial;
+                Assert(mat != null && mat.GetTexture("_BaseMap") != null, "IronOre prefab material must have _BaseMap texture assigned");
+                b.Encapsulate(renderers[i].bounds);
+            }
+            float maxDim = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            Debug.Log($"[Stage1Verifier] IronOre_101001001 prefab verified bounds={b.size} (maxDim={maxDim:F3}m)");
+            UnityEngine.Object.DestroyImmediate(tempInst);
+            Assert(maxDim >= 0.35f && maxDim <= 0.60f, $"IronOre prefab maxDim {maxDim:F3}m outside expected quarter-view readable range (0.35~0.60m)");
+
             var scene = EditorSceneManager.OpenScene("Assets/BlacksmithDream/Scenes/MainGame.unity", OpenSceneMode.Single);
             Assert(scene.IsValid(), "MainGame.unity failed to open");
             Assert(UnityEngine.Object.FindAnyObjectByType<GameManager>() != null, "Missing GameManager in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<BlacksmithController>() != null, "Missing BlacksmithController in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<QuarterViewCameraFollow>() != null, "Missing QuarterViewCameraFollow in scene");
-            Assert(UnityEngine.Object.FindAnyObjectByType<MineStation>() != null, "Missing MineStation in scene");
-            Assert(UnityEngine.Object.FindAnyObjectByType<ForgeStation>() != null, "Missing ForgeStation in scene");
+
+            var mine = UnityEngine.Object.FindAnyObjectByType<MineStation>();
+            var forge = UnityEngine.Object.FindAnyObjectByType<ForgeStation>();
+            Assert(mine != null, "Missing MineStation in scene");
+            Assert(forge != null, "Missing ForgeStation in scene");
+            Assert(mine.IronOrePrefab == ironOrePrefab, "MineStation must reference IronOre_101001001.prefab");
+            Assert(forge.IronOrePrefab == ironOrePrefab, "ForgeStation must reference the exact same IronOre_101001001.prefab");
+
+            // 7. Verify Rigged Blacksmith Prefab, Humanoid Avatar, 5 Clips, and IronCrate Prefab
+            var ironCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.IronCratePrefabPath);
+            Assert(ironCratePrefab != null, $"Missing IronCrate prefab at {BlacksmithSceneBuilder.IronCratePrefabPath}");
+            Assert(forge.IronCratePrefab == ironCratePrefab, "ForgeStation must reference IronCrate_201001001.prefab");
+
+            var blacksmithPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.BlacksmithPrefabPath);
+            Assert(blacksmithPrefab != null, $"Missing Blacksmith prefab at {BlacksmithSceneBuilder.BlacksmithPrefabPath}");
+
+            var bsCtrl = UnityEngine.Object.FindAnyObjectByType<BlacksmithController>();
+            Assert(bsCtrl.CharacterAnimator != null, "BlacksmithController must have rigged Animator wired");
+            Assert(!bsCtrl.CharacterAnimator.applyRootMotion, "Blacksmith Animator applyRootMotion must be disabled");
+            Assert(bsCtrl.CharacterAnimator.avatar != null && bsCtrl.CharacterAnimator.avatar.isHuman && bsCtrl.CharacterAnimator.avatar.isValid,
+                "Blacksmith Animator must have a valid Humanoid Avatar");
+
+            var animController = AssetDatabase.LoadAssetAtPath<AnimatorController>(BlacksmithSceneBuilder.BlacksmithAnimatorPath);
+            Assert(animController != null, $"Missing AnimatorController at {BlacksmithSceneBuilder.BlacksmithAnimatorPath}");
+            var states = animController.layers[0].stateMachine.states;
+            Assert(states.Length == 5, $"Expected 5 Animator states (Idle/Run/CarryIdle/CarryRun/Pickup), got {states.Length}");
+            for (int i = 0; i < states.Length; i++)
+                Assert(states[i].state.motion != null, $"Animator state '{states[i].state.name}' has null AnimationClip");
+
             Assert(UnityEngine.Object.FindAnyObjectByType<GameHudController>() != null, "Missing GameHudController in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<ForgeProgressBarUI>() != null, "Missing ForgeProgressBarUI in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<DragJoystickUI>() != null, "Missing DragJoystickUI in scene");

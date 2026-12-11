@@ -107,7 +107,7 @@ namespace BlacksmithDream.UI
             if (expLabelText != null)
                 expLabelText.text = prog.IsMaxLevel
                     ? "Max"
-                    : $"{prog.CurrentLevelExp} / {prog.CurrentLevelNeedExp}";
+                    : $"EXP {prog.CurrentLevelExp} / {prog.CurrentLevelNeedExp}";
 
             // Gold
             if (goldAmountText != null)

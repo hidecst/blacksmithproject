@@ -14,11 +14,17 @@ namespace BlacksmithDream.Player
 
     public class BlacksmithController : MonoBehaviour
     {
+        [Header("Rigged Character Animator")]
+        [SerializeField] private Animator animator;
+        [SerializeField] private Transform carryCrateSocket;
+        [SerializeField] private GameObject carriedCrateVisual;
+
         [Header("Visual References")]
         [SerializeField] private Transform visualRoot;
         [SerializeField] private Transform rightArmPivot;
         [SerializeField] private Transform oreSpawnPoint;
 
+        public Animator CharacterAnimator => animator;
         public Transform OreSpawnPoint => oreSpawnPoint != null ? oreSpawnPoint : transform;
 
         public bool IsDragging { get; private set; }
@@ -26,6 +32,11 @@ namespace BlacksmithDream.Player
         public Vector2 DragCurrentScreen { get; private set; }
         public Vector2 MoveInput { get; private set; }
         public WorkAnimState CurrentWorkState { get; private set; } = WorkAnimState.Idle;
+        public bool IsCarryingCrates { get; private set; }
+
+        private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
+        private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
+        private static readonly int PickupHash = Animator.StringToHash("Pickup");
 
         private bool _pointerDownLastFrame;
         private float _animTimer;
@@ -35,6 +46,12 @@ namespace BlacksmithDream.Player
         {
             if (visualRoot != null)
                 _visualBaseLocalPos = visualRoot.localPosition;
+
+            if (animator != null)
+                animator.applyRootMotion = false;
+
+            if (carriedCrateVisual != null)
+                carriedCrateVisual.SetActive(false);
         }
 
         public void SetWorkState(WorkAnimState state)
@@ -42,11 +59,20 @@ namespace BlacksmithDream.Player
             CurrentWorkState = state;
         }
 
+        /// <summary>
+        /// Plays the one-shot Pickup animation clip when gathering crates from a warehouse/stack.
+        /// </summary>
+        public void TriggerPickupAnimation()
+        {
+            if (animator != null && animator.runtimeAnimatorController != null)
+                animator.SetTrigger(PickupHash);
+        }
+
         private void Update()
         {
             ReadInput();
             ApplyMovement();
-            UpdatePlaceholderAnimation();
+            UpdateCarryingVisualAndAnimator();
         }
 
         private void ReadInput()
@@ -59,7 +85,6 @@ namespace BlacksmithDream.Player
             bool pointerPressed = false;
             Vector2 pointerPos = Vector2.zero;
 
-            // Touch input takes priority on mobile devices; Mouse/Pointer works in Editor & desktop.
             var touch = Touchscreen.current;
             if (touch != null && touch.primaryTouch.press.isPressed)
             {
@@ -104,7 +129,6 @@ namespace BlacksmithDream.Player
 
             _pointerDownLastFrame = pointerPressed;
 
-            // Optional keyboard fallback for fast Editor playtesting
             Vector2 keyMove = Vector2.zero;
             var kb = Keyboard.current;
             if (kb != null)
@@ -172,10 +196,38 @@ namespace BlacksmithDream.Player
             }
         }
 
-        private void UpdatePlaceholderAnimation()
+        private void UpdateCarryingVisualAndAnimator()
+        {
+            bool isMoving = MoveInput.sqrMagnitude > 0.01f;
+            var gm = GameManager.Instance;
+            bool hasCrates = gm != null && gm.Inventory != null && gm.Inventory.GetTotalCrateCount() > 0;
+            IsCarryingCrates = hasCrates;
+
+            // Update carry socket offset from config so designers can tune hand contact live in Play mode
+            if (carryCrateSocket != null && gm != null && gm.Config != null)
+            {
+                carryCrateSocket.localPosition = gm.Config.carriedCrateLocalOffset;
+                carryCrateSocket.localScale = Vector3.one * Mathf.Max(0.1f, gm.Config.carriedCrateScale);
+            }
+
+            if (carriedCrateVisual != null && carriedCrateVisual.activeSelf != hasCrates)
+                carriedCrateVisual.SetActive(hasCrates);
+
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.applyRootMotion = false;
+                animator.SetBool(IsMovingHash, isMoving);
+                animator.SetBool(IsCarryingHash, hasCrates);
+                return;
+            }
+
+            // Fallback animation only when using the temporary non-rigged placeholder
+            UpdatePlaceholderAnimation(isMoving);
+        }
+
+        private void UpdatePlaceholderAnimation(bool isMoving)
         {
             _animTimer += Time.deltaTime;
-            bool isMoving = MoveInput.sqrMagnitude > 0.01f;
 
             if (visualRoot != null)
             {

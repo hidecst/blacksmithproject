@@ -5,6 +5,7 @@ using BlacksmithDream.Player;
 using BlacksmithDream.UI;
 using BlacksmithDream.World;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -21,10 +22,55 @@ namespace BlacksmithDream.EditorTools
         private const string RootDir = "Assets/BlacksmithDream";
         private const string MaterialsDir = RootDir + "/Materials";
         private const string SpritesDir = RootDir + "/Sprites";
+        private const string PrefabsItemsDir = RootDir + "/Prefabs/Items";
+        private const string PrefabsCharactersDir = RootDir + "/Prefabs/Characters";
         private const string ResourcesDir = RootDir + "/Resources";
         private const string ScenesDir = RootDir + "/Scenes";
         private const string ConfigAssetPath = ResourcesDir + "/PrototypeConfig.asset";
         private const string MainScenePath = ScenesDir + "/MainGame.unity";
+
+        private const string IronOreFbxPath = RootDir + "/Art/Items/IronOre/IronOre_101001001.fbx";
+        private const string IronOreTexPath = RootDir + "/Art/Items/IronOre/IronOre_101001001_BaseMap.png";
+        private const string IronOreMatPath = MaterialsDir + "/Mat_IronOre_101001001.mat";
+        public const string IronOrePrefabPath = PrefabsItemsDir + "/IronOre_101001001.prefab";
+
+        private const string IronCrateFbxPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001.fbx";
+        private const string IronCrateTexPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001_BaseMap.png";
+        private const string IronCrateMatPath = MaterialsDir + "/Mat_IronCrate_201001001.mat";
+        public const string IronCratePrefabPath = PrefabsItemsDir + "/IronCrate_201001001.prefab";
+
+        private const string BlacksmithArtDir = RootDir + "/Art/Characters/Blacksmith";
+        private const string BlacksmithRigFbxPath = BlacksmithArtDir + "/Blacksmith-Rig.fbx";
+        private const string BlacksmithTexPath = BlacksmithArtDir + "/Blacksmith-BaseColor.png";
+        private const string BlacksmithIdleFbxPath = BlacksmithArtDir + "/Blacksmith-Idle.fbx";
+        private const string BlacksmithRunFbxPath = BlacksmithArtDir + "/Blacksmith-Run.fbx";
+        private const string BlacksmithCarryIdleFbxPath = BlacksmithArtDir + "/Blacksmith-CarryIdle.fbx";
+        private const string BlacksmithCarryRunFbxPath = BlacksmithArtDir + "/Blacksmith-CarryRun.fbx";
+        private const string BlacksmithPickupFbxPath = BlacksmithArtDir + "/Blacksmith-Pickup.fbx";
+        private const string BlacksmithMatPath = MaterialsDir + "/Mat_Blacksmith.mat";
+        public const string BlacksmithAnimatorPath = BlacksmithArtDir + "/BlacksmithAnimator.controller";
+        public const string BlacksmithPrefabPath = PrefabsCharactersDir + "/Blacksmith.prefab";
+
+        [MenuItem("BlacksmithDream/Build IronOre Prefab (101001001)")]
+        public static void BuildIronOrePrefabMenu()
+        {
+            EnsureDirectories();
+            var config = LoadOrCreateConfig();
+            CreateOrUpdateIronOrePrefab(config);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        [MenuItem("BlacksmithDream/Build Blacksmith Rig & Animator")]
+        public static void BuildBlacksmithRigMenu()
+        {
+            EnsureDirectories();
+            var config = LoadOrCreateConfig();
+            var cratePrefab = CreateOrUpdateIronCratePrefab(config);
+            CreateOrUpdateBlacksmithPrefab(config, cratePrefab);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
 
         [MenuItem("BlacksmithDream/Build Stage 1 Prototype Scene")]
         public static void BuildStage1SceneMenu()
@@ -48,6 +94,9 @@ namespace BlacksmithDream.EditorTools
 
             var config = LoadOrCreateConfig();
             var mats = CreateOrLoadMaterials();
+            var ironOrePrefab = CreateOrUpdateIronOrePrefab(config);
+            var ironCratePrefab = CreateOrUpdateIronCratePrefab(config);
+            var blacksmithPrefab = CreateOrUpdateBlacksmithPrefab(config, ironCratePrefab);
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -60,15 +109,25 @@ namespace BlacksmithDream.EditorTools
             var gm = gmGo.AddComponent<GameManager>();
             SetPrivateField(gm, "config", config);
 
-            // 3. Blacksmith Player
-            var blacksmith = BuildBlacksmith(mats);
+            // 3. Blacksmith Player (uses rigged humanoid prefab if available, else stylized placeholder)
+            BlacksmithController blacksmith = null;
+            if (blacksmithPrefab != null)
+            {
+                var bsInstance = (GameObject)PrefabUtility.InstantiatePrefab(blacksmithPrefab);
+                bsInstance.name = "Blacksmith";
+                bsInstance.transform.position = Vector3.zero;
+                bsInstance.transform.rotation = Quaternion.identity;
+                blacksmith = bsInstance.GetComponent<BlacksmithController>();
+            }
+            if (blacksmith == null)
+                blacksmith = BuildBlacksmith(mats);
 
             // 4. Camera (3D Quarter-View Follow)
             BuildCamera(blacksmith.transform, config);
 
             // 5. Stations (12 o'clock Mine, 9 o'clock Forge)
-            var mineStation = BuildMineStation(mats, config, blacksmith);
-            var forgeStation = BuildForgeStation(mats, config, blacksmith);
+            var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab);
+            var forgeStation = BuildForgeStation(mats, config, blacksmith, ironOrePrefab, ironCratePrefab);
 
             // 6. UI Canvas & EventSystem
             BuildEventSystem();
@@ -88,8 +147,541 @@ namespace BlacksmithDream.EditorTools
         {
             Directory.CreateDirectory(MaterialsDir);
             Directory.CreateDirectory(SpritesDir);
+            Directory.CreateDirectory(PrefabsItemsDir);
+            Directory.CreateDirectory(PrefabsCharactersDir);
             Directory.CreateDirectory(ResourcesDir);
             Directory.CreateDirectory(ScenesDir);
+        }
+
+        public static GameObject CreateOrUpdateIronOrePrefab(PrototypeConfig config)
+        {
+            // 1. Configure BaseMap texture import settings for mobile URP
+            var texImporter = AssetImporter.GetAtPath(IronOreTexPath) as TextureImporter;
+            if (texImporter != null)
+            {
+                bool dirty = false;
+                if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
+                if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
+                if (texImporter.maxTextureSize != 512) { texImporter.maxTextureSize = 512; dirty = true; }
+                if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
+                if (dirty) texImporter.SaveAndReimport();
+            }
+
+            // 2. Configure FBX import settings cleanly (static prop, no embedded legacy materials/animations)
+            var modelImporter = AssetImporter.GetAtPath(IronOreFbxPath) as ModelImporter;
+            if (modelImporter != null)
+            {
+                bool dirty = false;
+                if (modelImporter.importAnimation) { modelImporter.importAnimation = false; dirty = true; }
+                if (modelImporter.materialImportMode != ModelImporterMaterialImportMode.None)
+                {
+                    modelImporter.materialImportMode = ModelImporterMaterialImportMode.None;
+                    dirty = true;
+                }
+                if (dirty) modelImporter.SaveAndReimport();
+            }
+
+            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(IronOreFbxPath);
+            if (fbxAsset == null)
+            {
+                Debug.LogError($"[BlacksmithSceneBuilder] IronOre FBX not found at {IronOreFbxPath}");
+                return null;
+            }
+
+            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(IronOreTexPath);
+            if (texAsset == null)
+            {
+                Debug.LogError($"[BlacksmithSceneBuilder] IronOre BaseMap texture not found at {IronOreTexPath}");
+                return null;
+            }
+
+            // 3. Create/update URP Lit material bound to IronOre_101001001_BaseMap.png
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var existingMat = AssetDatabase.LoadAssetAtPath<Material>(IronOreMatPath);
+            var mat = existingMat != null ? existingMat : new Material(shader);
+            mat.shader = shader;
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", texAsset);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", texAsset);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.25f);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.42f);
+
+            if (existingMat == null)
+                AssetDatabase.CreateAsset(mat, IronOreMatPath);
+            else
+                EditorUtility.SetDirty(mat);
+
+            // 4. Build normalized prefab centered on geometric bounds and scaled for quarter-view readability
+            float targetSize = config != null && config.ironOreTargetWorldSize > 0.05f
+                ? config.ironOreTargetWorldSize
+                : 0.46f;
+
+            var root = new GameObject("IronOre_101001001");
+            var tag = root.AddComponent<ItemVisualTag>();
+            tag.SetItemIdx(ItemIds.IronOre);
+
+            var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+            modelInstance.name = "Model";
+            modelInstance.transform.SetParent(root.transform, false);
+            modelInstance.transform.localPosition = Vector3.zero;
+            modelInstance.transform.localRotation = Quaternion.identity;
+            modelInstance.transform.localScale = Vector3.one;
+
+            // Strip any colliders & apply URP material + soft shadows
+            foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
+                DestroyImmediateSafe(col);
+
+            var renderers = modelInstance.GetComponentsInChildren<MeshRenderer>(true);
+            Bounds rawBounds = default;
+            bool hasBounds = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var r = renderers[i];
+                var matsArr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                for (int m = 0; m < matsArr.Length; m++) matsArr[m] = mat;
+                r.sharedMaterials = matsArr;
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+
+                if (!hasBounds)
+                {
+                    rawBounds = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    rawBounds.Encapsulate(r.bounds);
+                }
+            }
+
+            if (hasBounds)
+            {
+                float maxDim = Mathf.Max(rawBounds.size.x, Mathf.Max(rawBounds.size.y, rawBounds.size.z));
+                float uniformScale = maxDim > 0.0001f ? (targetSize / maxDim) : 1f;
+                modelInstance.transform.localScale = Vector3.one * uniformScale;
+                modelInstance.transform.localPosition = -rawBounds.center * uniformScale;
+
+                Debug.Log($"[BlacksmithSceneBuilder] IronOre_101001001 rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetMaxDim={targetSize:F2}m");
+            }
+
+            var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, IronOrePrefabPath);
+            Object.DestroyImmediate(root);
+            return savedPrefab;
+        }
+
+        public static GameObject CreateOrUpdateIronCratePrefab(PrototypeConfig config)
+        {
+            var texImporter = AssetImporter.GetAtPath(IronCrateTexPath) as TextureImporter;
+            if (texImporter != null)
+            {
+                bool dirty = false;
+                if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
+                if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
+                if (texImporter.maxTextureSize != 512) { texImporter.maxTextureSize = 512; dirty = true; }
+                if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
+                if (dirty) texImporter.SaveAndReimport();
+            }
+
+            var modelImporter = AssetImporter.GetAtPath(IronCrateFbxPath) as ModelImporter;
+            if (modelImporter != null)
+            {
+                bool dirty = false;
+                if (modelImporter.importAnimation) { modelImporter.importAnimation = false; dirty = true; }
+                if (modelImporter.materialImportMode != ModelImporterMaterialImportMode.None)
+                {
+                    modelImporter.materialImportMode = ModelImporterMaterialImportMode.None;
+                    dirty = true;
+                }
+                if (dirty) modelImporter.SaveAndReimport();
+            }
+
+            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(IronCrateFbxPath);
+            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(IronCrateTexPath);
+            if (fbxAsset == null || texAsset == null)
+            {
+                Debug.LogWarning($"[BlacksmithSceneBuilder] IronCrate FBX/Texture not found at {IronCrateFbxPath}; skipping prefab.");
+                return null;
+            }
+
+            var mat = CreateOrUpdateTexturedUrpMat(IronCrateMatPath, texAsset, 0.2f, 0.35f);
+            float targetSize = config != null && config.ironCrateTargetWorldSize > 0.1f
+                ? config.ironCrateTargetWorldSize
+                : 0.72f;
+
+            var root = new GameObject("IronCrate_201001001");
+            var tag = root.AddComponent<ItemVisualTag>();
+            tag.SetItemIdx(ItemIds.IronCrate);
+
+            var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+            modelInstance.name = "Model";
+            modelInstance.transform.SetParent(root.transform, false);
+            modelInstance.transform.localPosition = Vector3.zero;
+            modelInstance.transform.localRotation = Quaternion.identity;
+            modelInstance.transform.localScale = Vector3.one;
+
+            foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
+                DestroyImmediateSafe(col);
+
+            if (ApplyMaterialAndComputeBounds(modelInstance, mat, out Bounds rawBounds))
+            {
+                float maxDim = Mathf.Max(rawBounds.size.x, Mathf.Max(rawBounds.size.y, rawBounds.size.z));
+                float uniformScale = maxDim > 0.0001f ? (targetSize / maxDim) : 1f;
+                modelInstance.transform.localScale = Vector3.one * uniformScale;
+                // Bottom-centered pivot so crates sit flat on ground and stack cleanly
+                modelInstance.transform.localPosition = new Vector3(
+                    -rawBounds.center.x * uniformScale,
+                    -rawBounds.min.y * uniformScale,
+                    -rawBounds.center.z * uniformScale
+                );
+                Debug.Log($"[BlacksmithSceneBuilder] IronCrate_201001001 rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetMaxDim={targetSize:F2}m");
+            }
+
+            var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, IronCratePrefabPath);
+            Object.DestroyImmediate(root);
+            return savedPrefab;
+        }
+
+        public static GameObject CreateOrUpdateBlacksmithPrefab(PrototypeConfig config, GameObject ironCratePrefab)
+        {
+            // 1. Configure Blacksmith base texture (1024px mobile-ready)
+            var texImporter = AssetImporter.GetAtPath(BlacksmithTexPath) as TextureImporter;
+            if (texImporter != null)
+            {
+                bool dirty = false;
+                if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
+                if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
+                if (texImporter.maxTextureSize != 1024) { texImporter.maxTextureSize = 1024; dirty = true; }
+                if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
+                if (dirty) texImporter.SaveAndReimport();
+            }
+
+            // 2. Configure Blacksmith-Rig.fbx as Humanoid (Create From This Model)
+            var rigImporter = AssetImporter.GetAtPath(BlacksmithRigFbxPath) as ModelImporter;
+            if (rigImporter == null)
+            {
+                Debug.LogWarning($"[BlacksmithSceneBuilder] Blacksmith-Rig.fbx not found at {BlacksmithRigFbxPath}");
+                return null;
+            }
+
+            bool rigDirty = false;
+            if (rigImporter.animationType != ModelImporterAnimationType.Human) { rigImporter.animationType = ModelImporterAnimationType.Human; rigDirty = true; }
+            if (rigImporter.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel) { rigImporter.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel; rigDirty = true; }
+            if (rigImporter.importAnimation) { rigImporter.importAnimation = false; rigDirty = true; }
+            if (rigImporter.materialImportMode != ModelImporterMaterialImportMode.None) { rigImporter.materialImportMode = ModelImporterMaterialImportMode.None; rigDirty = true; }
+            if (rigDirty) rigImporter.SaveAndReimport();
+
+            Avatar rigAvatar = LoadAvatarFromAsset(BlacksmithRigFbxPath);
+            if (rigAvatar == null || !rigAvatar.isValid || !rigAvatar.isHuman)
+            {
+                Debug.LogError($"[BlacksmithSceneBuilder] Failed to extract valid Humanoid Avatar from {BlacksmithRigFbxPath}");
+                return null;
+            }
+
+            // 3. Configure all 5 motion FBXs reusing rigAvatar + Loop & Root Bake settings
+            var idleClip = ImportHumanoidClip(BlacksmithIdleFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_Idle");
+            var runClip = ImportHumanoidClip(BlacksmithRunFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_Run");
+            var carryIdleClip = ImportHumanoidClip(BlacksmithCarryIdleFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CarryIdle");
+            var carryRunClip = ImportHumanoidClip(BlacksmithCarryRunFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CarryRun");
+            var pickupClip = ImportHumanoidClip(BlacksmithPickupFbxPath, rigAvatar, isLoop: false, clipName: "Blacksmith_Pickup");
+
+            // 4. Build AnimatorController (Idle / Run / CarryIdle / CarryRun / Pickup)
+            var animController = CreateOrRebuildBlacksmithAnimator(idleClip, runClip, carryIdleClip, carryRunClip, pickupClip);
+
+            // 5. Create URP Lit material with Blacksmith-BaseColor.png
+            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(BlacksmithTexPath);
+            var mat = CreateOrUpdateTexturedUrpMat(BlacksmithMatPath, texAsset, 0.08f, 0.28f);
+
+            var rigPrefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithRigFbxPath);
+            if (rigPrefabAsset == null)
+            {
+                Debug.LogError($"[BlacksmithSceneBuilder] Failed to load GameObject from {BlacksmithRigFbxPath}");
+                return null;
+            }
+
+            // 6. Assemble Blacksmith.prefab
+            float targetHeight = config != null && config.blacksmithTargetHeight > 0.4f
+                ? config.blacksmithTargetHeight
+                : 1.90f;
+            float yawOffset = config != null ? config.blacksmithModelYawOffset : 0f;
+
+            var root = new GameObject("Blacksmith");
+            var controller = root.AddComponent<BlacksmithController>();
+
+            var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(rigPrefabAsset);
+            modelInstance.name = "Model";
+            modelInstance.transform.SetParent(root.transform, false);
+            modelInstance.transform.localPosition = Vector3.zero;
+            modelInstance.transform.localRotation = Quaternion.Euler(0f, yawOffset, 0f);
+            modelInstance.transform.localScale = Vector3.one;
+
+            foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
+                DestroyImmediateSafe(col);
+
+            if (ApplyMaterialAndComputeBounds(modelInstance, mat, out Bounds rawBounds))
+            {
+                float height = rawBounds.size.y > 0.0001f ? rawBounds.size.y : 1f;
+                float uniformScale = targetHeight / height;
+                modelInstance.transform.localScale = Vector3.one * uniformScale;
+                modelInstance.transform.localPosition = new Vector3(
+                    -rawBounds.center.x * uniformScale,
+                    -rawBounds.min.y * uniformScale,
+                    -rawBounds.center.z * uniformScale
+                );
+                Debug.Log($"[BlacksmithSceneBuilder] Blacksmith-Rig rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetHeight={targetHeight:F2}m");
+            }
+
+            var animator = modelInstance.GetComponent<Animator>();
+            if (animator == null)
+                animator = modelInstance.AddComponent<Animator>();
+            animator.avatar = rigAvatar;
+            animator.runtimeAnimatorController = animController;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            // Carry socket in front of chest for representative carried crate
+            var carrySocket = new GameObject("CarryCrateSocket");
+            carrySocket.transform.SetParent(root.transform, false);
+            carrySocket.transform.localPosition = config != null ? config.carriedCrateLocalOffset : new Vector3(0f, 0.88f, 0.56f);
+            carrySocket.transform.localRotation = Quaternion.identity;
+            carrySocket.transform.localScale = Vector3.one * (config != null ? config.carriedCrateScale : 0.82f);
+
+            GameObject carriedCrateVisual = null;
+            if (ironCratePrefab != null)
+            {
+                carriedCrateVisual = (GameObject)PrefabUtility.InstantiatePrefab(ironCratePrefab, carrySocket.transform);
+                carriedCrateVisual.name = "CarriedIronCrateVisual";
+                carriedCrateVisual.transform.localPosition = new Vector3(0f, -0.25f, 0f);
+                carriedCrateVisual.transform.localRotation = Quaternion.identity;
+                carriedCrateVisual.SetActive(false);
+            }
+
+            // Ore spawn point (mining pickup target & forge throw origin)
+            var oreSpawn = new GameObject("OreSpawnPoint");
+            oreSpawn.transform.SetParent(root.transform, false);
+            oreSpawn.transform.localPosition = new Vector3(0f, targetHeight * 0.58f, 0.35f);
+
+            SetPrivateField(controller, "animator", animator);
+            SetPrivateField(controller, "carryCrateSocket", carrySocket.transform);
+            SetPrivateField(controller, "carriedCrateVisual", carriedCrateVisual);
+            SetPrivateField(controller, "visualRoot", modelInstance.transform);
+            SetPrivateField(controller, "oreSpawnPoint", oreSpawn.transform);
+
+            var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, BlacksmithPrefabPath);
+            Object.DestroyImmediate(root);
+            return savedPrefab;
+        }
+
+        private static Avatar LoadAvatarFromAsset(string assetPath)
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
+            for (int i = 0; i < assets.Length; i++)
+            {
+                if (assets[i] is Avatar av)
+                    return av;
+            }
+            return null;
+        }
+
+        private static AnimationClip ImportHumanoidClip(string fbxPath, Avatar sourceAvatar, bool isLoop, string clipName)
+        {
+            var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (importer == null)
+            {
+                Debug.LogWarning($"[BlacksmithSceneBuilder] Motion FBX not found: {fbxPath}");
+                return null;
+            }
+
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+            importer.sourceAvatar = sourceAvatar;
+            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            importer.importAnimation = true;
+
+            var clips = importer.clipAnimations;
+            if (clips == null || clips.Length == 0)
+                clips = importer.defaultClipAnimations;
+
+            if (clips != null && clips.Length > 0)
+            {
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    if (clips.Length == 1 && !string.IsNullOrEmpty(clipName))
+                        clips[i].name = clipName;
+                    clips[i].loopTime = isLoop;
+                    clips[i].loopPose = isLoop;
+                    clips[i].lockRootRotation = true;
+                    clips[i].lockRootHeightY = true;
+                    clips[i].lockRootPositionXZ = true;
+                    clips[i].keepOriginalOrientation = true;
+                    clips[i].keepOriginalPositionY = true;
+                    clips[i].keepOriginalPositionXZ = true;
+                }
+                importer.clipAnimations = clips;
+            }
+
+            importer.SaveAndReimport();
+
+            var subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
+            for (int i = 0; i < subAssets.Length; i++)
+            {
+                if (subAssets[i] is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                    return clip;
+            }
+
+            Debug.LogWarning($"[BlacksmithSceneBuilder] No AnimationClip found inside {fbxPath}");
+            return null;
+        }
+
+        private static AnimatorController CreateOrRebuildBlacksmithAnimator(
+            AnimationClip idleClip,
+            AnimationClip runClip,
+            AnimationClip carryIdleClip,
+            AnimationClip carryRunClip,
+            AnimationClip pickupClip)
+        {
+            if (File.Exists(BlacksmithAnimatorPath))
+                AssetDatabase.DeleteAsset(BlacksmithAnimatorPath);
+
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(BlacksmithAnimatorPath);
+            controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("IsCarrying", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("Pickup", AnimatorControllerParameterType.Trigger);
+
+            var sm = controller.layers[0].stateMachine;
+
+            var idleState = sm.AddState("Idle", new Vector3(260f, 40f, 0f));
+            idleState.motion = idleClip;
+
+            var runState = sm.AddState("Run", new Vector3(540f, 40f, 0f));
+            runState.motion = runClip;
+
+            var carryIdleState = sm.AddState("CarryIdle", new Vector3(260f, 200f, 0f));
+            carryIdleState.motion = carryIdleClip;
+
+            var carryRunState = sm.AddState("CarryRun", new Vector3(540f, 200f, 0f));
+            carryRunState.motion = carryRunClip;
+
+            var pickupState = sm.AddState("Pickup", new Vector3(400f, -110f, 0f));
+            pickupState.motion = pickupClip;
+
+            sm.defaultState = idleState;
+
+            // Fast cross-fade loop transitions without waiting for clip exit (per README)
+            const float blend = 0.12f;
+
+            // From Idle
+            AddLoopTransition(idleState, runState, blend, isMoving: true, isCarrying: false);
+            AddLoopTransition(idleState, carryIdleState, blend, isMoving: false, isCarrying: true);
+            AddLoopTransition(idleState, carryRunState, blend, isMoving: true, isCarrying: true);
+
+            // From Run
+            AddLoopTransition(runState, idleState, blend, isMoving: false, isCarrying: false);
+            AddLoopTransition(runState, carryRunState, blend, isMoving: true, isCarrying: true);
+            AddLoopTransition(runState, carryIdleState, blend, isMoving: false, isCarrying: true);
+
+            // From CarryIdle
+            AddLoopTransition(carryIdleState, carryRunState, blend, isMoving: true, isCarrying: true);
+            AddLoopTransition(carryIdleState, idleState, blend, isMoving: false, isCarrying: false);
+            AddLoopTransition(carryIdleState, runState, blend, isMoving: true, isCarrying: false);
+
+            // From CarryRun
+            AddLoopTransition(carryRunState, carryIdleState, blend, isMoving: false, isCarrying: true);
+            AddLoopTransition(carryRunState, runState, blend, isMoving: true, isCarrying: false);
+            AddLoopTransition(carryRunState, idleState, blend, isMoving: false, isCarrying: false);
+
+            // One-shot Pickup trigger from AnyState
+            var toPickup = sm.AddAnyStateTransition(pickupState);
+            toPickup.canTransitionToSelf = false;
+            toPickup.hasExitTime = false;
+            toPickup.hasFixedDuration = true;
+            toPickup.duration = 0.08f;
+            toPickup.AddCondition(AnimatorConditionMode.If, 0f, "Pickup");
+
+            // Exit from Pickup back into appropriate loop
+            AddPickupExitTransition(pickupState, carryRunState, isMoving: true, isCarrying: true);
+            AddPickupExitTransition(pickupState, carryIdleState, isMoving: false, isCarrying: true);
+            AddPickupExitTransition(pickupState, runState, isMoving: true, isCarrying: false);
+            AddPickupExitTransition(pickupState, idleState, isMoving: false, isCarrying: false);
+
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
+        private static void AddLoopTransition(AnimatorState from, AnimatorState to, float duration, bool isMoving, bool isCarrying)
+        {
+            var t = from.AddTransition(to);
+            t.hasExitTime = false;
+            t.hasFixedDuration = true;
+            t.duration = duration;
+            t.AddCondition(isMoving ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsMoving");
+            t.AddCondition(isCarrying ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsCarrying");
+        }
+
+        private static void AddPickupExitTransition(AnimatorState pickupState, AnimatorState to, bool isMoving, bool isCarrying)
+        {
+            var t = pickupState.AddTransition(to);
+            t.hasExitTime = true;
+            t.exitTime = 0.90f;
+            t.hasFixedDuration = true;
+            t.duration = 0.10f;
+            t.AddCondition(isMoving ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsMoving");
+            t.AddCondition(isCarrying ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsCarrying");
+        }
+
+        private static Material CreateOrUpdateTexturedUrpMat(string matPath, Texture2D baseMap, float metallic, float smoothness)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var existingMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            var mat = existingMat != null ? existingMat : new Material(shader);
+            mat.shader = shader;
+
+            if (baseMap != null)
+            {
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", baseMap);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", baseMap);
+            }
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+
+            if (existingMat == null)
+                AssetDatabase.CreateAsset(mat, matPath);
+            else
+                EditorUtility.SetDirty(mat);
+
+            return mat;
+        }
+
+        private static bool ApplyMaterialAndComputeBounds(GameObject modelRoot, Material mat, out Bounds combinedBounds)
+        {
+            combinedBounds = default;
+            bool hasBounds = false;
+            var renderers = modelRoot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var r = renderers[i];
+                var matsArr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                for (int m = 0; m < matsArr.Length; m++) matsArr[m] = mat;
+                r.sharedMaterials = matsArr;
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+
+                if (r is SkinnedMeshRenderer smr)
+                    smr.updateWhenOffscreen = true;
+
+                if (!hasBounds)
+                {
+                    combinedBounds = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combinedBounds.Encapsulate(r.bounds);
+                }
+            }
+            return hasBounds;
         }
 
         private static void ConfigureProjectSettings()
@@ -333,7 +925,7 @@ namespace BlacksmithDream.EditorTools
             return pad;
         }
 
-        private static MineStation BuildMineStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith)
+        private static MineStation BuildMineStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab)
         {
             var stationGo = new GameObject("MineStation_12OClock");
             stationGo.transform.position = config.minePadPosition + new Vector3(0f, 0f, 2.3f);
@@ -352,8 +944,25 @@ namespace BlacksmithDream.EditorTools
 
             // Wooden ore cart with iron ore chunks
             CreatePrimNoCol(PrimitiveType.Cube, "OreCart", stationGo.transform, new Vector3(-1.8f, 0.45f, -0.9f), new Vector3(1.1f, 0.72f, 0.9f), mats.Wood);
-            CreatePrimNoCol(PrimitiveType.Sphere, "OrePile1", stationGo.transform, new Vector3(-1.95f, 0.9f, -0.9f), new Vector3(0.55f, 0.48f, 0.52f), mats.IronMetal);
-            CreatePrimNoCol(PrimitiveType.Sphere, "OrePile2", stationGo.transform, new Vector3(-1.55f, 0.88f, -0.82f), new Vector3(0.5f, 0.44f, 0.48f), mats.IronMetal);
+            if (ironOrePrefab != null)
+            {
+                var p1 = (GameObject)PrefabUtility.InstantiatePrefab(ironOrePrefab, stationGo.transform);
+                p1.name = "OrePile1";
+                p1.transform.localPosition = new Vector3(-1.95f, 0.95f, -0.92f);
+                p1.transform.localRotation = Quaternion.Euler(0f, 25f, 0f);
+                p1.transform.localScale = Vector3.one * 1.15f;
+
+                var p2 = (GameObject)PrefabUtility.InstantiatePrefab(ironOrePrefab, stationGo.transform);
+                p2.name = "OrePile2";
+                p2.transform.localPosition = new Vector3(-1.55f, 0.93f, -0.82f);
+                p2.transform.localRotation = Quaternion.Euler(0f, 140f, 0f);
+                p2.transform.localScale = Vector3.one * 1.05f;
+            }
+            else
+            {
+                CreatePrimNoCol(PrimitiveType.Sphere, "OrePile1", stationGo.transform, new Vector3(-1.95f, 0.9f, -0.9f), new Vector3(0.55f, 0.48f, 0.52f), mats.IronMetal);
+                CreatePrimNoCol(PrimitiveType.Sphere, "OrePile2", stationGo.transform, new Vector3(-1.55f, 0.88f, -0.82f), new Vector3(0.5f, 0.44f, 0.48f), mats.IronMetal);
+            }
 
             var oreOrigin = new GameObject("OreOriginPoint");
             oreOrigin.transform.SetParent(stationGo.transform, false);
@@ -364,12 +973,13 @@ namespace BlacksmithDream.EditorTools
             var mine = stationGo.AddComponent<MineStation>();
             SetPrivateField(mine, "workPad", pad);
             SetPrivateField(mine, "oreOriginPoint", oreOrigin.transform);
+            SetPrivateField(mine, "ironOrePrefab", ironOrePrefab);
             SetPrivateField(mine, "oreChunkMaterial", mats.IronMetal);
 
             return mine;
         }
 
-        private static ForgeStation BuildForgeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith)
+        private static ForgeStation BuildForgeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab, GameObject ironCratePrefab)
         {
             var stationGo = new GameObject("ForgeStation_9OClock");
             stationGo.transform.position = config.forgePadPosition + new Vector3(-2.3f, 0f, 0f);
@@ -413,6 +1023,8 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(forge, "crateSpawnOrigin", crateSpawn.transform);
             SetPrivateField(forge, "crateOutputStackRoot", stackRoot.transform);
             SetPrivateField(forge, "progressBarAnchor", progressAnchor.transform);
+            SetPrivateField(forge, "ironOrePrefab", ironOrePrefab);
+            SetPrivateField(forge, "ironCratePrefab", ironCratePrefab);
             SetPrivateField(forge, "oreChunkMaterial", mats.IronMetal);
             SetPrivateField(forge, "crateWoodMaterial", mats.Wood);
             SetPrivateField(forge, "crateIronMaterial", mats.IronMetal);
