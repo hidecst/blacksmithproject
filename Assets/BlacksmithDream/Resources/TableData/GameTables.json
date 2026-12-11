@@ -1,0 +1,131 @@
+{
+  "itemList": [
+    { "key": 101001001, "itemIdx": 101001001, "itemName": "철광석", "itemGrade": 1, "itemIcon": "", "itemDsc": "철제 장비 상자 제작 재료" },
+    { "key": 101002001, "itemIdx": 101002001, "itemName": "구리 광석", "itemGrade": 2, "itemIcon": "", "itemDsc": "구리 장비 상자 제작 재료" },
+    { "key": 101003001, "itemIdx": 101003001, "itemName": "은광석", "itemGrade": 3, "itemIcon": "", "itemDsc": "은빛 장비 상자 제작 재료" },
+    { "key": 101004001, "itemIdx": 101004001, "itemName": "금광석", "itemGrade": 4, "itemIcon": "", "itemDsc": "금빛 장비 상자 제작 재료" },
+    { "key": 101005001, "itemIdx": 101005001, "itemName": "미스릴 광석", "itemGrade": 5, "itemIcon": "", "itemDsc": "미스릴 장비 상자 제작 재료" },
+    { "key": 201001001, "itemIdx": 201001001, "itemName": "철제 장비 상자", "itemGrade": 1, "itemIcon": "", "itemDsc": "1등급 장비 상자" },
+    { "key": 201002001, "itemIdx": 201002001, "itemName": "구리 장비 상자", "itemGrade": 2, "itemIcon": "", "itemDsc": "2등급 장비 상자" },
+    { "key": 201003001, "itemIdx": 201003001, "itemName": "은빛 장비 상자", "itemGrade": 3, "itemIcon": "", "itemDsc": "3등급 장비 상자" },
+    { "key": 201004001, "itemIdx": 201004001, "itemName": "금빛 장비 상자", "itemGrade": 4, "itemIcon": "", "itemDsc": "4등급 장비 상자" },
+    { "key": 201005001, "itemIdx": 201005001, "itemName": "미스릴 장비 상자", "itemGrade": 5, "itemIcon": "", "itemDsc": "5등급 장비 상자" },
+    { "key": 301001001, "itemIdx": 301001001, "itemName": "골드", "itemGrade": 1, "itemIcon": "", "itemDsc": "기본 화폐" }
+  ],
+  "miningConfig": {
+    "key": 1,
+    "tickCnt": 0.3
+  },
+  "miningRows": [
+    { "key": 1, "levelGroupIdx": 1, "itemIdx": 101001001, "chance": 100000, "cnt": 1 },
+    { "key": 2, "levelGroupIdx": 1, "itemIdx": 101002001, "chance": 0, "cnt": 1 },
+    { "key": 3, "levelGroupIdx": 1, "itemIdx": 101003001, "chance": 0, "cnt": 1 },
+    { "key": 4, "levelGroupIdx": 1, "itemIdx": 101004001, "chance": 0, "cnt": 1 },
+    { "key": 5, "levelGroupIdx": 1, "itemIdx": 101005001, "chance": 0, "cnt": 1 },
+
+    { "key": 6, "levelGroupIdx": 2, "itemIdx": 101001001, "chance": 80000, "cnt": 1 },
+    { "key": 7, "levelGroupIdx": 2, "itemIdx": 101002001, "chance": 20000, "cnt": 1 },
+    { "key": 8, "levelGroupIdx": 2, "itemIdx": 101003001, "chance": 0, "cnt": 1 },
+    { "key": 9, "levelGroupIdx": 2, "itemIdx": 101004001, "chance": 0, "cnt": 1 },
+    { "key": 10, "levelGroupIdx": 2, "itemIdx": 101005001, "chance": 0, "cnt": 1 },
+
+    { "key": 11, "levelGroupIdx": 3, "itemIdx": 101001001, "chance": 70000, "cnt": 1 },
+    { "key": 12, "levelGroupIdx": 3, "itemIdx": 101002001, "chance": 20000, "cnt": 1 },
+    { "key": 13, "levelGroupIdx": 3, "itemIdx": 101003001, "chance": 10000, "cnt": 1 },
+    { "key": 14, "levelGroupIdx": 3, "itemIdx": 101004001, "chance": 0, "cnt": 1 },
+    { "key": 15, "levelGroupIdx": 3, "itemIdx": 101005001, "chance": 0, "cnt": 1 },
+
+    { "key": 16, "levelGroupIdx": 4, "itemIdx": 101001001, "chance": 65000, "cnt": 1 },
+    { "key": 17, "levelGroupIdx": 4, "itemIdx": 101002001, "chance": 20000, "cnt": 1 },
+    { "key": 18, "levelGroupIdx": 4, "itemIdx": 101003001, "chance": 10000, "cnt": 1 },
+    { "key": 19, "levelGroupIdx": 4, "itemIdx": 101004001, "chance": 5000, "cnt": 1 },
+    { "key": 20, "levelGroupIdx": 4, "itemIdx": 101005001, "chance": 0, "cnt": 1 },
+
+    { "key": 21, "levelGroupIdx": 5, "itemIdx": 101001001, "chance": 50000, "cnt": 1 },
+    { "key": 22, "levelGroupIdx": 5, "itemIdx": 101002001, "chance": 25000, "cnt": 1 },
+    { "key": 23, "levelGroupIdx": 5, "itemIdx": 101003001, "chance": 15000, "cnt": 1 },
+    { "key": 24, "levelGroupIdx": 5, "itemIdx": 101004001, "chance": 10000, "cnt": 1 },
+    { "key": 25, "levelGroupIdx": 5, "itemIdx": 101005001, "chance": 0, "cnt": 1 },
+
+    { "key": 26, "levelGroupIdx": 6, "itemIdx": 101001001, "chance": 30000, "cnt": 1 },
+    { "key": 27, "levelGroupIdx": 6, "itemIdx": 101002001, "chance": 30000, "cnt": 1 },
+    { "key": 28, "levelGroupIdx": 6, "itemIdx": 101003001, "chance": 20000, "cnt": 1 },
+    { "key": 29, "levelGroupIdx": 6, "itemIdx": 101004001, "chance": 15000, "cnt": 1 },
+    { "key": 30, "levelGroupIdx": 6, "itemIdx": 101005001, "chance": 5000, "cnt": 1 },
+
+    { "key": 31, "levelGroupIdx": 7, "itemIdx": 101001001, "chance": 30000, "cnt": 1 },
+    { "key": 32, "levelGroupIdx": 7, "itemIdx": 101002001, "chance": 25000, "cnt": 1 },
+    { "key": 33, "levelGroupIdx": 7, "itemIdx": 101003001, "chance": 20000, "cnt": 1 },
+    { "key": 34, "levelGroupIdx": 7, "itemIdx": 101004001, "chance": 15000, "cnt": 1 },
+    { "key": 35, "levelGroupIdx": 7, "itemIdx": 101005001, "chance": 10000, "cnt": 1 },
+
+    { "key": 36, "levelGroupIdx": 8, "itemIdx": 101001001, "chance": 20000, "cnt": 1 },
+    { "key": 37, "levelGroupIdx": 8, "itemIdx": 101002001, "chance": 20000, "cnt": 1 },
+    { "key": 38, "levelGroupIdx": 8, "itemIdx": 101003001, "chance": 20000, "cnt": 1 },
+    { "key": 39, "levelGroupIdx": 8, "itemIdx": 101004001, "chance": 20000, "cnt": 1 },
+    { "key": 40, "levelGroupIdx": 8, "itemIdx": 101005001, "chance": 20000, "cnt": 1 },
+
+    { "key": 41, "levelGroupIdx": 9, "itemIdx": 101001001, "chance": 15000, "cnt": 1 },
+    { "key": 42, "levelGroupIdx": 9, "itemIdx": 101002001, "chance": 15000, "cnt": 1 },
+    { "key": 43, "levelGroupIdx": 9, "itemIdx": 101003001, "chance": 24500, "cnt": 1 },
+    { "key": 44, "levelGroupIdx": 9, "itemIdx": 101004001, "chance": 23500, "cnt": 1 },
+    { "key": 45, "levelGroupIdx": 9, "itemIdx": 101005001, "chance": 22000, "cnt": 1 },
+
+    { "key": 46, "levelGroupIdx": 10, "itemIdx": 101001001, "chance": 12500, "cnt": 1 },
+    { "key": 47, "levelGroupIdx": 10, "itemIdx": 101002001, "chance": 12500, "cnt": 1 },
+    { "key": 48, "levelGroupIdx": 10, "itemIdx": 101003001, "chance": 25000, "cnt": 1 },
+    { "key": 49, "levelGroupIdx": 10, "itemIdx": 101004001, "chance": 26000, "cnt": 1 },
+    { "key": 50, "levelGroupIdx": 10, "itemIdx": 101005001, "chance": 24000, "cnt": 1 }
+  ],
+  "levelRows": [
+    { "key": 1, "levelIdx": 1, "nextLevel": 2, "needExp": 30, "cumulativeExp": 0 },
+    { "key": 2, "levelIdx": 2, "nextLevel": 3, "needExp": 70, "cumulativeExp": 30 },
+    { "key": 3, "levelIdx": 3, "nextLevel": 4, "needExp": 150, "cumulativeExp": 100 },
+    { "key": 4, "levelIdx": 4, "nextLevel": 5, "needExp": 150, "cumulativeExp": 250 },
+    { "key": 5, "levelIdx": 5, "nextLevel": 6, "needExp": 150, "cumulativeExp": 400 },
+    { "key": 6, "levelIdx": 6, "nextLevel": 7, "needExp": 150, "cumulativeExp": 550 },
+    { "key": 7, "levelIdx": 7, "nextLevel": 8, "needExp": 150, "cumulativeExp": 700 },
+    { "key": 8, "levelIdx": 8, "nextLevel": 9, "needExp": 150, "cumulativeExp": 850 },
+    { "key": 9, "levelIdx": 9, "nextLevel": 10, "needExp": 150, "cumulativeExp": 1000 },
+    { "key": 10, "levelIdx": 10, "nextLevel": -1, "needExp": 150, "cumulativeExp": 1150 }
+  ],
+  "actionConfigs": [
+    { "key": "Mining", "expCnt": 1 },
+    { "key": "Craft", "expCnt": 1 },
+    { "key": "Donate", "expCnt": 10 }
+  ],
+  "craftRows": [
+    { "key": 1, "needItemIdx": 101001001, "needItemCnt": 1, "resultItemIdx": 201001001, "resultItemCnt": 1 },
+    { "key": 2, "needItemIdx": 101002001, "needItemCnt": 1, "resultItemIdx": 201002001, "resultItemCnt": 1 },
+    { "key": 3, "needItemIdx": 101003001, "needItemCnt": 1, "resultItemIdx": 201003001, "resultItemCnt": 1 },
+    { "key": 4, "needItemIdx": 101004001, "needItemCnt": 1, "resultItemIdx": 201004001, "resultItemCnt": 1 },
+    { "key": 5, "needItemIdx": 101005001, "needItemCnt": 1, "resultItemIdx": 201005001, "resultItemCnt": 1 }
+  ],
+  "donateConfig": {
+    "key": 1,
+    "comeBackTime": 5,
+    "coolTime": 3
+  },
+  "donateList": [
+    { "key": 1, "mercenaryGroupIdx": 1001, "mercenaryName": "보통 용병단", "needItemIdx": 201001001, "needItemCnt": 5 }
+  ],
+  "donateChances": [
+    { "key": 1, "mercenaryGroupIdx": 1001, "successType": 1, "chance": 10000, "donateRewardGroupIdx": 1001001 },
+    { "key": 2, "mercenaryGroupIdx": 1001, "successType": 2, "chance": 30000, "donateRewardGroupIdx": 1001002 },
+    { "key": 3, "mercenaryGroupIdx": 1001, "successType": 3, "chance": 30000, "donateRewardGroupIdx": 1001003 },
+    { "key": 4, "mercenaryGroupIdx": 1001, "successType": 4, "chance": 30000, "donateRewardGroupIdx": 1001004 }
+  ],
+  "donateRewards": [
+    { "key": 1, "donateRewardGroupIdx": 1001001, "itemIdx": 301001001, "itemCnt": 0 },
+    { "key": 2, "donateRewardGroupIdx": 1001002, "itemIdx": 301001001, "itemCnt": 100 },
+    { "key": 3, "donateRewardGroupIdx": 1001003, "itemIdx": 301001001, "itemCnt": 250 },
+    { "key": 4, "donateRewardGroupIdx": 1001004, "itemIdx": 301001001, "itemCnt": 1000 }
+  ],
+  "sellPrices": [
+    { "key": 1, "itemIdx": 201001001, "goldCnt": 15 },
+    { "key": 2, "itemIdx": 201002001, "goldCnt": 60 },
+    { "key": 3, "itemIdx": 201003001, "goldCnt": 90 },
+    { "key": 4, "itemIdx": 201004001, "goldCnt": 130 },
+    { "key": 5, "itemIdx": 201005001, "goldCnt": 180 }
+  ]
+}

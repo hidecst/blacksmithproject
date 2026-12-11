@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cab787c938698ee4fb018b3dc8164a3f, type: 3}
+  m_Name: PrototypeConfig
+  m_EditorClassIdentifier: Assembly-CSharp::BlacksmithDream.Data.PrototypeConfig
+  moveSpeed: 5.2
+  turnSpeed: 14
+  dragJoystickRadius: 110
+  dragDeadZone: 0.08
+  arenaBoundsHalfExtent: 8.5
+  cameraOffset: {x: 0, y: 12.5, z: -9.2}
+  cameraLookOffset: {x: 0, y: 0.7, z: 0.6}
+  cameraFollowSmooth: 8
+  initialMineLevel: 1
+  initialOreBagCapacity: 10
+  overrideMiningTickSeconds: -1
+  craftTickSeconds: 0.3
+  resetTickOnPadExit: 1
+  crateCapacity: 0
+  initialGold: 0
+  stage1GoalIronCrateCount: 5
+  oreArcHeight: 2
+  cratePopDuration: 0.28
+  minePadPosition: {x: 0, y: 0, z: 4.6}
+  forgePadPosition: {x: -4.2, y: 0, z: 0}
+  workPadRadius: 1.45

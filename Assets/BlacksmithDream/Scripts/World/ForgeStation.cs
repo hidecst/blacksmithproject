@@ -1,0 +1,270 @@
+using System.Collections.Generic;
+using BlacksmithDream.Core;
+using BlacksmithDream.Data;
+using BlacksmithDream.Player;
+using UnityEngine;
+
+namespace BlacksmithDream.World
+{
+    public class ForgeStation : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private WorkPad workPad;
+        [SerializeField] private Transform furnaceMouthPoint;
+        [SerializeField] private Transform crateSpawnOrigin;
+        [SerializeField] private Transform crateOutputStackRoot;
+        [SerializeField] private Transform progressBarAnchor;
+        [SerializeField] private Material oreChunkMaterial;
+        [SerializeField] private Material crateWoodMaterial;
+        [SerializeField] private Material crateIronMaterial;
+
+        [Header("Visual Stack Limit")]
+        [SerializeField] private int maxVisibleStackedCrates = 12;
+
+        public bool IsCrafting { get; private set; }
+        public float TickProgress01 { get; private set; }
+        public Transform ProgressBarAnchor => progressBarAnchor != null ? progressBarAnchor : transform;
+
+        private BlacksmithController _occupant;
+        private CraftRow _activeRecipe;
+        private float _tickTimer;
+        private GameObject _activeInFlightOre;
+        private readonly List<GameObject> _visualCrates = new List<GameObject>();
+
+        private void OnEnable()
+        {
+            if (workPad != null)
+            {
+                workPad.OnEntered += HandlePadEntered;
+                workPad.OnExited += HandlePadExited;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (workPad != null)
+            {
+                workPad.OnEntered -= HandlePadEntered;
+                workPad.OnExited -= HandlePadExited;
+            }
+        }
+
+        private void HandlePadEntered(BlacksmithController player)
+        {
+            _occupant = player;
+            if (GameManager.Instance != null && GameManager.Instance.Config.resetTickOnPadExit)
+                CancelInProgressTick();
+        }
+
+        private void HandlePadExited(BlacksmithController player)
+        {
+            if (_occupant != null)
+                _occupant.SetWorkState(WorkAnimState.Idle);
+
+            _occupant = null;
+            CancelInProgressTick();
+        }
+
+        private void CancelInProgressTick()
+        {
+            IsCrafting = false;
+            TickProgress01 = 0f;
+            _tickTimer = 0f;
+            _activeRecipe = null;
+
+            if (_activeInFlightOre != null)
+            {
+                Destroy(_activeInFlightOre);
+                _activeInFlightOre = null;
+            }
+        }
+
+        private void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || _occupant == null || workPad == null || !workPad.IsOccupied)
+            {
+                if (IsCrafting)
+                    CancelInProgressTick();
+                return;
+            }
+
+            // Pick a recipe if idle
+            if (_activeRecipe == null)
+            {
+                _activeRecipe = gm.Inventory.FindNextCraftableRecipe(gm.DataRepo.GetAllCraftRows());
+                if (_activeRecipe == null)
+                {
+                    IsCrafting = false;
+                    TickProgress01 = 0f;
+                    _tickTimer = 0f;
+                    _occupant.SetWorkState(WorkAnimState.Idle);
+                    return;
+                }
+
+                // Launch visual parabolic ore into forge as this craft tick begins
+                StartCraftTickVisual(gm);
+            }
+
+            // Verify ore is still available before advancing
+            if (gm.Inventory.GetCount(_activeRecipe.needItemIdx) < _activeRecipe.needItemCnt ||
+                !gm.Inventory.CanAddCrate(_activeRecipe.resultItemCnt))
+            {
+                CancelInProgressTick();
+                _occupant.SetWorkState(WorkAnimState.Idle);
+                return;
+            }
+
+            IsCrafting = true;
+            _occupant.SetWorkState(WorkAnimState.Crafting);
+
+            float craftTick = Mathf.Max(0.05f, gm.GetEffectiveCraftTickSeconds());
+            _tickTimer += Time.deltaTime;
+            TickProgress01 = Mathf.Clamp01(_tickTimer / craftTick);
+
+            if (_tickTimer >= craftTick)
+            {
+                float remainder = _tickTimer - craftTick;
+
+                // Atomic commit: deduct ore + add crate + grant Craft EXP together
+                if (gm.Inventory.TryConsumeAndCraft(_activeRecipe))
+                {
+                    gm.Progression.AddActionExp("Craft");
+                    SpawnCraftedCrateBubble(gm);
+                }
+
+                _activeRecipe = null;
+                _activeInFlightOre = null;
+
+                // Immediately chain next ore if still available on pad
+                var nextRecipe = gm.Inventory.FindNextCraftableRecipe(gm.DataRepo.GetAllCraftRows());
+                if (nextRecipe != null)
+                {
+                    _activeRecipe = nextRecipe;
+                    _tickTimer = Mathf.Min(remainder, craftTick * 0.5f);
+                    TickProgress01 = Mathf.Clamp01(_tickTimer / craftTick);
+                    StartCraftTickVisual(gm);
+                }
+                else
+                {
+                    _tickTimer = 0f;
+                    TickProgress01 = 0f;
+                    IsCrafting = false;
+                    _occupant.SetWorkState(WorkAnimState.Idle);
+                }
+            }
+        }
+
+        private void StartCraftTickVisual(GameManager gm)
+        {
+            if (_occupant == null) return;
+
+            float craftTick = Mathf.Max(0.05f, gm.GetEffectiveCraftTickSeconds());
+            float flightDuration = Mathf.Clamp(craftTick * 0.55f, 0.08f, 0.22f);
+            float arcHeight = gm.Config != null ? gm.Config.oreArcHeight : 2.0f;
+
+            Vector3 startPos = _occupant.OreSpawnPoint.position;
+            Vector3 endPos = furnaceMouthPoint != null
+                ? furnaceMouthPoint.position
+                : transform.position + Vector3.up * 1.1f;
+
+            var oreGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            oreGo.name = "OreToForgeArc";
+            var col = oreGo.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            oreGo.transform.localScale = Vector3.one * 0.28f;
+            var renderer = oreGo.GetComponent<MeshRenderer>();
+            if (renderer != null && oreChunkMaterial != null)
+                renderer.sharedMaterial = oreChunkMaterial;
+
+            var proj = oreGo.AddComponent<ParabolicProjectile>();
+            proj.Launch(startPos, endPos, arcHeight, flightDuration);
+            _activeInFlightOre = oreGo;
+        }
+
+        private void SpawnCraftedCrateBubble(GameManager gm)
+        {
+            Vector3 startPos = crateSpawnOrigin != null
+                ? crateSpawnOrigin.position
+                : transform.position + new Vector3(0.4f, 1.3f, 0f);
+
+            int stackIdx = _visualCrates.Count;
+            if (_visualCrates.Count >= maxVisibleStackedCrates)
+            {
+                // Recycle visual position cleanly without cluttering scene
+                var oldest = _visualCrates[0];
+                _visualCrates.RemoveAt(0);
+                if (oldest != null) Destroy(oldest);
+                stackIdx = _visualCrates.Count;
+            }
+
+            Vector3 baseOut = crateOutputStackRoot != null
+                ? crateOutputStackRoot.position
+                : transform.position + new Vector3(2.1f, 0f, 0.3f);
+
+            int colIdx = stackIdx % 3;
+            int rowIdx = (stackIdx / 3) % 2;
+            int layerIdx = stackIdx / 6;
+
+            Vector3 targetPos = baseOut + new Vector3(
+                (colIdx - 1) * 0.72f,
+                0.32f + layerIdx * 0.64f,
+                (rowIdx - 0.5f) * 0.72f
+            );
+
+            var crate = CreatePlaceholderCrate();
+            float popDuration = gm.Config != null ? gm.Config.cratePopDuration : 0.28f;
+            var pop = crate.AddComponent<CratePopEffect>();
+            pop.Play(startPos, targetPos, Vector3.one, popDuration);
+
+            _visualCrates.Add(crate);
+        }
+
+        private GameObject CreatePlaceholderCrate()
+        {
+            var root = new GameObject("CraftedIronCrate");
+
+            // Wooden crate base
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "WoodBody";
+            box.transform.SetParent(root.transform, false);
+            box.transform.localScale = new Vector3(0.62f, 0.46f, 0.62f);
+            Destroy(box.GetComponent<Collider>());
+            if (crateWoodMaterial != null)
+                box.GetComponent<MeshRenderer>().sharedMaterial = crateWoodMaterial;
+
+            // Iron helmet/armor silhouette peeking out of the crate
+            var helmet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            helmet.name = "IronHelmet";
+            helmet.transform.SetParent(root.transform, false);
+            helmet.transform.localPosition = new Vector3(-0.11f, 0.25f, 0.04f);
+            helmet.transform.localScale = new Vector3(0.28f, 0.28f, 0.28f);
+            Destroy(helmet.GetComponent<Collider>());
+            if (crateIronMaterial != null)
+                helmet.GetComponent<MeshRenderer>().sharedMaterial = crateIronMaterial;
+
+            var breastplate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            breastplate.name = "IronArmor";
+            breastplate.transform.SetParent(root.transform, false);
+            breastplate.transform.localPosition = new Vector3(0.13f, 0.24f, -0.04f);
+            breastplate.transform.localRotation = Quaternion.Euler(0f, 18f, -10f);
+            breastplate.transform.localScale = new Vector3(0.26f, 0.26f, 0.18f);
+            Destroy(breastplate.GetComponent<Collider>());
+            if (crateIronMaterial != null)
+                breastplate.GetComponent<MeshRenderer>().sharedMaterial = crateIronMaterial;
+
+            return root;
+        }
+
+        public void ClearVisualCrates()
+        {
+            for (int i = 0; i < _visualCrates.Count; i++)
+            {
+                if (_visualCrates[i] != null)
+                    Destroy(_visualCrates[i]);
+            }
+            _visualCrates.Clear();
+        }
+    }
+}
