@@ -183,7 +183,7 @@ namespace BlacksmithDream.World
             float flightDuration = Mathf.Clamp(sellTick * 0.65f, 0.10f, 0.28f);
             float arcHeight = gm.Config != null ? gm.Config.sellCrateArcHeight : 1.6f;
 
-            Vector3 startPos = _occupant.OreSpawnPoint.position;
+            Vector3 startPos = _occupant.GetTopCarriedCrateWorldPos();
             Vector3 endPos = counterReceivePoint != null
                 ? counterReceivePoint.position
                 : transform.position + Vector3.up * 1.0f;
@@ -193,7 +193,8 @@ namespace BlacksmithDream.World
             {
                 crateGo = Instantiate(ironCratePrefab, startPos, Quaternion.identity);
                 crateGo.name = "IronCrate_ToShopArc";
-                crateGo.transform.localScale *= 0.78f;
+                float crateScale = gm.Config != null ? Mathf.Max(0.1f, gm.Config.carriedCrateScale) : 0.68f;
+                crateGo.transform.localScale = Vector3.one * crateScale;
             }
             else
             {

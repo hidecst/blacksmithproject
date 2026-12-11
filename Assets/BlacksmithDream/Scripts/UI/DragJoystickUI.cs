@@ -43,9 +43,9 @@ namespace BlacksmithDream.UI
                 ringTransform.anchoredPosition = originLocal;
             }
 
-            float maxVisualRadius = 75f;
+            float maxVisualRadius = 52f;
             if (GameManager.Instance != null && GameManager.Instance.Config != null)
-                maxVisualRadius = Mathf.Clamp(GameManager.Instance.Config.dragJoystickRadius * 0.72f, 45f, 110f);
+                maxVisualRadius = Mathf.Clamp(GameManager.Instance.Config.dragJoystickRadius * 0.72f, 34f, 76f);
 
             knobTransform.anchoredPosition = blacksmith.MoveInput * maxVisualRadius;
         }

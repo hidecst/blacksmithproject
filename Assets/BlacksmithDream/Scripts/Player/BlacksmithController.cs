@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using BlacksmithDream.Core;
+using BlacksmithDream.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -17,7 +19,9 @@ namespace BlacksmithDream.Player
         [Header("Rigged Character Animator")]
         [SerializeField] private Animator animator;
         [SerializeField] private Transform carryCrateSocket;
-        [SerializeField] private GameObject carriedCrateVisual;
+        [SerializeField] private Transform leftHandHandle;
+        [SerializeField] private Transform rightHandHandle;
+        [SerializeField] private GameObject ironCratePrefab;
 
         [Header("Visual References")]
         [SerializeField] private Transform visualRoot;
@@ -25,6 +29,8 @@ namespace BlacksmithDream.Player
         [SerializeField] private Transform oreSpawnPoint;
 
         public Animator CharacterAnimator => animator;
+        public Transform CarryCrateSocket => carryCrateSocket;
+        public GameObject IronCratePrefab => ironCratePrefab;
         public Transform OreSpawnPoint => oreSpawnPoint != null ? oreSpawnPoint : transform;
 
         public bool IsDragging { get; private set; }
@@ -33,30 +39,57 @@ namespace BlacksmithDream.Player
         public Vector2 MoveInput { get; private set; }
         public WorkAnimState CurrentWorkState { get; private set; } = WorkAnimState.Idle;
         public bool IsCarryingCrates { get; private set; }
+        public int VisibleCarriedCrateCount => _carriedStack.Count;
 
         private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
         private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
         private static readonly int PickupHash = Animator.StringToHash("Pickup");
 
+        private readonly List<Transform> _carriedStack = new List<Transform>();
+        private readonly List<float> _cratePopTimers = new List<float>();
+
         private bool _pointerDownLastFrame;
+        private bool _hasSimulatedInput;
+        private Vector2 _simulatedInput;
         private float _animTimer;
+        private float _runBobPhase;
+        private float _currentBobY;
+        private float _swayPhase;
         private Vector3 _visualBaseLocalPos;
+
+        // Runtime ground-floor guard using rendered mesh bounds so boots never sink below Y=0
+        private Renderer[] _characterRenderers;
+        private float _currentFootLiftY;
 
         private void Awake()
         {
             if (visualRoot != null)
+            {
                 _visualBaseLocalPos = visualRoot.localPosition;
+                _characterRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            }
 
             if (animator != null)
                 animator.applyRootMotion = false;
-
-            if (carriedCrateVisual != null)
-                carriedCrateVisual.SetActive(false);
         }
 
         public void SetWorkState(WorkAnimState state)
         {
             CurrentWorkState = state;
+        }
+
+        public void SetSimulatedMoveInput(Vector2? input)
+        {
+            if (input.HasValue)
+            {
+                _hasSimulatedInput = true;
+                _simulatedInput = input.Value;
+            }
+            else
+            {
+                _hasSimulatedInput = false;
+                _simulatedInput = Vector2.zero;
+            }
         }
 
         /// <summary>
@@ -68,11 +101,41 @@ namespace BlacksmithDream.Player
                 animator.SetTrigger(PickupHash);
         }
 
+        /// <summary>
+        /// Returns world position of the top slot of the blacksmith's carried crate tower
+        /// so ForgeStation pops new crates onto it and ShopStation sells from the top.
+        /// </summary>
+        public Vector3 GetTopCarriedCrateWorldPos()
+        {
+            if (carryCrateSocket == null)
+                return OreSpawnPoint.position;
+
+            var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
+            float stepY = cfg != null ? cfg.carriedCrateStackStepY : 0.40f;
+            int idx = Mathf.Max(0, _carriedStack.Count - 1);
+            return carryCrateSocket.TransformPoint(new Vector3(0f, idx * stepY + 0.15f, 0f));
+        }
+
         private void Update()
         {
             ReadInput();
             ApplyMovement();
-            UpdateCarryingVisualAndAnimator();
+            UpdateCarryingStackAndAnimator();
+        }
+
+        private void LateUpdate()
+        {
+            PreventFootSinkingBelowGround();
+        }
+
+        private void PreventFootSinkingBelowGround()
+        {
+            // Keep visualRoot strictly anchored at its calibrated ground base position
+            // (Humanoid heightFromFeet + OnAnimatorIK bodyPosition.y clamp handle vertical height cleanly without SMR bounds drift)
+            if (visualRoot != null)
+            {
+                visualRoot.localPosition = _visualBaseLocalPos;
+            }
         }
 
         private void ReadInput()
@@ -112,7 +175,7 @@ namespace BlacksmithDream.Player
                 {
                     DragCurrentScreen = pointerPos;
                     Vector2 delta = DragCurrentScreen - DragOriginScreen;
-                    float scaleFactor = Mathf.Max(0.5f, Screen.width / 1080f);
+                    float scaleFactor = Mathf.Max(0.5f, Screen.width / 720f);
                     float scaledRadius = Mathf.Max(20f, maxRadius * scaleFactor);
                     Vector2 norm = delta / scaledRadius;
                     if (norm.magnitude > 1f)
@@ -140,7 +203,9 @@ namespace BlacksmithDream.Player
                 if (keyMove.sqrMagnitude > 1f) keyMove.Normalize();
             }
 
-            MoveInput = dragMove.sqrMagnitude > 0.0001f ? dragMove : keyMove;
+            MoveInput = _hasSimulatedInput
+                ? _simulatedInput
+                : (dragMove.sqrMagnitude > 0.0001f ? dragMove : keyMove);
         }
 
         private bool IsPointerOverUI()
@@ -196,22 +261,15 @@ namespace BlacksmithDream.Player
             }
         }
 
-        private void UpdateCarryingVisualAndAnimator()
+        private void UpdateCarryingStackAndAnimator()
         {
             bool isMoving = MoveInput.sqrMagnitude > 0.01f;
             var gm = GameManager.Instance;
-            bool hasCrates = gm != null && gm.Inventory != null && gm.Inventory.GetTotalCrateCount() > 0;
+            int totalCrates = gm != null && gm.Inventory != null ? gm.Inventory.GetTotalCrateCount() : 0;
+            bool hasCrates = totalCrates > 0;
             IsCarryingCrates = hasCrates;
 
-            // Update carry socket offset from config so designers can tune hand contact live in Play mode
-            if (carryCrateSocket != null && gm != null && gm.Config != null)
-            {
-                carryCrateSocket.localPosition = gm.Config.carriedCrateLocalOffset;
-                carryCrateSocket.localScale = Vector3.one * Mathf.Max(0.1f, gm.Config.carriedCrateScale);
-            }
-
-            if (carriedCrateVisual != null && carriedCrateVisual.activeSelf != hasCrates)
-                carriedCrateVisual.SetActive(hasCrates);
+            UpdateCarriedCrateStackVisuals(gm, totalCrates, isMoving);
 
             if (animator != null && animator.runtimeAnimatorController != null)
             {
@@ -221,8 +279,125 @@ namespace BlacksmithDream.Player
                 return;
             }
 
-            // Fallback animation only when using the temporary non-rigged placeholder
             UpdatePlaceholderAnimation(isMoving);
+        }
+
+        private void UpdateCarriedCrateStackVisuals(GameManager gm, int totalCrates, bool isMoving)
+        {
+            if (carryCrateSocket == null) return;
+
+            var cfg = gm != null ? gm.Config : null;
+            int maxStack = cfg != null && cfg.carriedCrateMaxVisualStack > 0 ? cfg.carriedCrateMaxVisualStack : 10;
+            float crateScale = cfg != null ? Mathf.Max(0.1f, cfg.carriedCrateScale) : 0.68f;
+            float stepY = cfg != null ? Mathf.Max(0.1f, cfg.carriedCrateStackStepY) : 0.40f;
+            float bobAmp = cfg != null ? Mathf.Max(0f, cfg.carriedCrateRunBobAmplitude) : 0.045f;
+            float bobSpeed = cfg != null ? Mathf.Max(1f, cfg.carriedCrateRunBobSpeed) : 12f;
+            float swayAmp = cfg != null ? Mathf.Max(0f, cfg.carriedCrateStackSway) : 0.03f;
+
+            // Keep socket attached at fixed chest-front anchor under root, fixed yaw, small vertical-only bob when running
+            Vector3 baseOffset = cfg != null ? cfg.carriedCrateLocalOffset : new Vector3(0f, 0.84f, 0.54f);
+            if (isMoving && totalCrates > 0)
+            {
+                _runBobPhase += Time.deltaTime * bobSpeed;
+                float targetBob = Mathf.Abs(Mathf.Sin(_runBobPhase)) * bobAmp;
+                _currentBobY = Mathf.Lerp(_currentBobY, targetBob, 18f * Time.deltaTime);
+            }
+            else
+            {
+                _currentBobY = Mathf.Lerp(_currentBobY, 0f, 14f * Time.deltaTime);
+            }
+
+            carryCrateSocket.localPosition = baseOffset + new Vector3(0f, _currentBobY, 0f);
+            carryCrateSocket.localRotation = Quaternion.identity;
+
+            // Keep both bottom-side hand handle points & palm-up rotations synced with tunable config
+            if (cfg != null)
+            {
+                if (leftHandHandle != null)
+                {
+                    leftHandHandle.localPosition = cfg.leftHandHandleLocalOffset;
+                    leftHandHandle.localRotation = Quaternion.Euler(cfg.leftHandHandleLocalEuler);
+                }
+                if (rightHandHandle != null)
+                {
+                    rightHandHandle.localPosition = cfg.rightHandHandleLocalOffset;
+                    rightHandHandle.localRotation = Quaternion.Euler(cfg.rightHandHandleLocalEuler);
+                }
+            }
+
+            int desiredCount = Mathf.Clamp(totalCrates, 0, maxStack);
+
+            // Spawn newly added crates onto the top of the carried stack
+            while (_carriedStack.Count < desiredCount)
+            {
+                GameObject prefab = ironCratePrefab;
+                if (prefab == null && gm != null)
+                    prefab = gm.GetItemVisualPrefab(ItemIds.IronCrate);
+
+                GameObject go;
+                if (prefab != null)
+                {
+                    go = Instantiate(prefab, carryCrateSocket);
+                }
+                else
+                {
+                    go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.transform.SetParent(carryCrateSocket, false);
+                    var col = go.GetComponent<Collider>();
+                    if (col != null) Destroy(col);
+                }
+
+                int layerIndex = _carriedStack.Count;
+                go.name = $"CarriedCrate_{layerIndex + 1}";
+                go.transform.localPosition = new Vector3(0f, layerIndex * stepY, 0f);
+                go.transform.localRotation = Quaternion.identity; // Fixed yaw/horizontal rotation
+                go.transform.localScale = Vector3.one * (crateScale * 0.25f);
+
+                _carriedStack.Add(go.transform);
+                _cratePopTimers.Add(0f);
+            }
+
+            // Pop off excess crates from the top when sold/donated/reset
+            while (_carriedStack.Count > desiredCount)
+            {
+                int last = _carriedStack.Count - 1;
+                if (_carriedStack[last] != null)
+                    Destroy(_carriedStack[last].gameObject);
+                _carriedStack.RemoveAt(last);
+                _cratePopTimers.RemoveAt(last);
+            }
+
+            // Animate pop-in bounce + keep layer 0 locked to hand handles + preserve upper-stack sway when running
+            if (isMoving)
+                _swayPhase += Time.deltaTime * 10f;
+
+            for (int i = 0; i < _carriedStack.Count; i++)
+            {
+                var tr = _carriedStack[i];
+                if (tr == null) continue;
+
+                float popT = Mathf.Clamp01(_cratePopTimers[i] + Time.deltaTime * 6.5f);
+                _cratePopTimers[i] = popT;
+
+                float punch = popT < 1f ? (1f + Mathf.Sin(popT * Mathf.PI) * 0.22f) : 1f;
+                tr.localScale = Vector3.one * (crateScale * Mathf.Lerp(0.35f, 1f, popT) * punch);
+                tr.localRotation = Quaternion.identity; // Keep yaw/horizontal rotation strictly fixed
+
+                if (i == 0)
+                {
+                    // Bottom crate stays locked at socket origin so Left/Right hand IK never detaches
+                    tr.localPosition = Vector3.zero;
+                }
+                else
+                {
+                    float heightFactor = i * i * 0.08f; // Upper crates sway smoothly while moving
+                    float swayX = isMoving ? Mathf.Sin(_swayPhase) * swayAmp * heightFactor : 0f;
+                    float swayZ = isMoving ? -Mathf.Abs(swayAmp) * heightFactor * 0.65f : 0f;
+
+                    Vector3 targetPos = new Vector3(swayX, i * stepY, swayZ);
+                    tr.localPosition = Vector3.Lerp(tr.localPosition, targetPos, 14f * Time.deltaTime);
+                }
+            }
         }
 
         private void UpdatePlaceholderAnimation(bool isMoving)

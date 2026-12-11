@@ -286,7 +286,8 @@ namespace BlacksmithDream.EditorTools
             modelInstance.name = "Model";
             modelInstance.transform.SetParent(root.transform, false);
             modelInstance.transform.localPosition = Vector3.zero;
-            modelInstance.transform.localRotation = Quaternion.identity;
+            // IronCrate FBX is exported Z-up; rotate -90 on X so wooden crate sits flat and helmet faces UP (+Y)
+            modelInstance.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             modelInstance.transform.localScale = Vector3.one;
 
             foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
@@ -381,7 +382,8 @@ namespace BlacksmithDream.EditorTools
             modelInstance.name = "Model";
             modelInstance.transform.SetParent(root.transform, false);
             modelInstance.transform.localPosition = Vector3.zero;
-            modelInstance.transform.localRotation = Quaternion.identity;
+            // IronCrate FBX is exported Z-up; rotate -90 on X so wooden crate sits flat and helmet faces UP (+Y)
+            modelInstance.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             modelInstance.transform.localScale = Vector3.one;
 
             foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
@@ -450,7 +452,10 @@ namespace BlacksmithDream.EditorTools
             var pickupClip = ImportHumanoidClip(BlacksmithPickupFbxPath, rigAvatar, isLoop: false, clipName: "Blacksmith_Pickup");
 
             // 4. Build AnimatorController (Idle / Run / CarryIdle / CarryRun / Pickup)
-            var animController = CreateOrRebuildBlacksmithAnimator(idleClip, runClip, carryIdleClip, carryRunClip, pickupClip);
+            var effectiveCarryRunClip = (config != null && config.useCleanRunClipForCarryRun && runClip != null)
+                ? runClip
+                : carryRunClip;
+            var animController = CreateOrRebuildBlacksmithAnimator(idleClip, runClip, carryIdleClip, effectiveCarryRunClip, pickupClip);
 
             // 5. Create URP Lit material with Blacksmith-BaseColor.png
             var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(BlacksmithTexPath);
@@ -487,12 +492,13 @@ namespace BlacksmithDream.EditorTools
                 float height = rawBounds.size.y > 0.0001f ? rawBounds.size.y : 1f;
                 float uniformScale = targetHeight / height;
                 modelInstance.transform.localScale = Vector3.one * uniformScale;
+                // Because Humanoid clips use heightFromFeet=true, feet rest near local Y=0 (~0.11m lower than raw T-pose bounds)
                 modelInstance.transform.localPosition = new Vector3(
                     -rawBounds.center.x * uniformScale,
-                    -rawBounds.min.y * uniformScale,
+                    Mathf.Max(0f, -rawBounds.min.y * uniformScale - 0.11f),
                     -rawBounds.center.z * uniformScale
                 );
-                Debug.Log($"[BlacksmithSceneBuilder] Blacksmith-Rig rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetHeight={targetHeight:F2}m");
+                Debug.Log($"[BlacksmithSceneBuilder] Blacksmith-Rig rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetHeight={targetHeight:F2}m, modelLocalY={modelInstance.transform.localPosition.y:F3}");
             }
 
             var animator = modelInstance.GetComponent<Animator>();
@@ -503,22 +509,42 @@ namespace BlacksmithDream.EditorTools
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-            // Carry socket in front of chest for representative carried crate
+            // Carry socket directly under Blacksmith root at fixed chest-front anchor
             var carrySocket = new GameObject("CarryCrateSocket");
             carrySocket.transform.SetParent(root.transform, false);
-            carrySocket.transform.localPosition = config != null ? config.carriedCrateLocalOffset : new Vector3(0f, 0.88f, 0.56f);
+            carrySocket.transform.localPosition = config != null ? config.carriedCrateLocalOffset : new Vector3(0f, 0.84f, 0.54f);
             carrySocket.transform.localRotation = Quaternion.identity;
-            carrySocket.transform.localScale = Vector3.one * (config != null ? config.carriedCrateScale : 0.82f);
+            carrySocket.transform.localScale = Vector3.one;
 
-            GameObject carriedCrateVisual = null;
-            if (ironCratePrefab != null)
-            {
-                carriedCrateVisual = (GameObject)PrefabUtility.InstantiatePrefab(ironCratePrefab, carrySocket.transform);
-                carriedCrateVisual.name = "CarriedIronCrateVisual";
-                carriedCrateVisual.transform.localPosition = new Vector3(0f, -0.25f, 0f);
-                carriedCrateVisual.transform.localRotation = Quaternion.identity;
-                carriedCrateVisual.SetActive(false);
-            }
+            // Left & Right bottom-side handle anchors on the carried crate for palm-up Two-Hand IK
+            var leftHandle = new GameObject("LeftHandHandle");
+            leftHandle.transform.SetParent(carrySocket.transform, false);
+            leftHandle.transform.localPosition = config != null ? config.leftHandHandleLocalOffset : new Vector3(-0.24f, 0.10f, -0.04f);
+            leftHandle.transform.localRotation = Quaternion.Euler(config != null ? config.leftHandHandleLocalEuler : new Vector3(165f, 80f, 0f));
+
+            var rightHandle = new GameObject("RightHandHandle");
+            rightHandle.transform.SetParent(carrySocket.transform, false);
+            rightHandle.transform.localPosition = config != null ? config.rightHandHandleLocalOffset : new Vector3(0.24f, 0.10f, -0.04f);
+            rightHandle.transform.localRotation = Quaternion.Euler(config != null ? config.rightHandHandleLocalEuler : new Vector3(165f, -80f, 0f));
+
+            // Soft elbow hints to keep arms bending naturally outward while holding crates
+            var leftElbowHint = new GameObject("LeftElbowHint");
+            leftElbowHint.transform.SetParent(root.transform, false);
+            leftElbowHint.transform.localPosition = new Vector3(-0.78f, 0.78f, 0.15f);
+
+            var rightElbowHint = new GameObject("RightElbowHint");
+            rightElbowHint.transform.SetParent(root.transform, false);
+            rightElbowHint.transform.localPosition = new Vector3(0.78f, 0.78f, 0.15f);
+
+            // Attach Two-Hand IK directly on the Animator GameObject (required by Unity OnAnimatorIK)
+            var handIk = modelInstance.GetComponent<BlacksmithCarryHandIK>();
+            if (handIk == null)
+                handIk = modelInstance.AddComponent<BlacksmithCarryHandIK>();
+            SetPrivateField(handIk, "controller", controller);
+            SetPrivateField(handIk, "leftHandHandle", leftHandle.transform);
+            SetPrivateField(handIk, "rightHandHandle", rightHandle.transform);
+            SetPrivateField(handIk, "leftElbowHint", leftElbowHint.transform);
+            SetPrivateField(handIk, "rightElbowHint", rightElbowHint.transform);
 
             // Ore spawn point (mining pickup target & forge throw origin)
             var oreSpawn = new GameObject("OreSpawnPoint");
@@ -527,7 +553,9 @@ namespace BlacksmithDream.EditorTools
 
             SetPrivateField(controller, "animator", animator);
             SetPrivateField(controller, "carryCrateSocket", carrySocket.transform);
-            SetPrivateField(controller, "carriedCrateVisual", carriedCrateVisual);
+            SetPrivateField(controller, "leftHandHandle", leftHandle.transform);
+            SetPrivateField(controller, "rightHandHandle", rightHandle.transform);
+            SetPrivateField(controller, "ironCratePrefab", ironCratePrefab);
             SetPrivateField(controller, "visualRoot", modelInstance.transform);
             SetPrivateField(controller, "oreSpawnPoint", oreSpawn.transform);
 
@@ -578,8 +606,11 @@ namespace BlacksmithDream.EditorTools
                     clips[i].lockRootHeightY = true;
                     clips[i].lockRootPositionXZ = true;
                     clips[i].keepOriginalOrientation = true;
-                    clips[i].keepOriginalPositionY = true;
-                    clips[i].keepOriginalPositionXZ = true;
+                    // Anchor Root Transform Position (Y) to Feet so CarryRun/Run never sink below Y=0
+                    clips[i].keepOriginalPositionY = false;
+                    clips[i].heightFromFeet = true;
+                    clips[i].heightOffset = 0f;
+                    clips[i].keepOriginalPositionXZ = false;
                 }
                 importer.clipAnimations = clips;
             }
@@ -611,6 +642,11 @@ namespace BlacksmithDream.EditorTools
             controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
             controller.AddParameter("IsCarrying", AnimatorControllerParameterType.Bool);
             controller.AddParameter("Pickup", AnimatorControllerParameterType.Trigger);
+
+            // Enable IK Pass on Base Layer so OnAnimatorIK runs for Two-Hand Crate Carry IK
+            var layers = controller.layers;
+            layers[0].iKPass = true;
+            controller.layers = layers;
 
             var sm = controller.layers[0].stateMachine;
 
@@ -752,6 +788,9 @@ namespace BlacksmithDream.EditorTools
         {
             PlayerSettings.companyName = "BlacksmithStudio";
             PlayerSettings.productName = "BlacksmithDream";
+            PlayerSettings.defaultScreenWidth = 720;
+            PlayerSettings.defaultScreenHeight = 1280;
+            PlayerSettings.defaultIsNativeResolution = false;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -1167,7 +1206,7 @@ namespace BlacksmithDream.EditorTools
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.referenceResolution = new Vector2(720f, 1280f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
 
@@ -1179,60 +1218,60 @@ namespace BlacksmithDream.EditorTools
             var whiteRectSprite = CreateOrLoadRectSprite();
             var circleSprite = CreateOrLoadCircleSprite();
 
-            // --- TOP-LEFT: Level Badge + Cyan XP Bar ---
-            var levelPanel = CreateUiRect("TopLeft_LevelPanel", canvasRect, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -48f), new Vector2(430f, 96f));
-            var badgeBg = CreateUiImage("LevelBadge", levelPanel, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(92f, 92f), new Color(0.12f, 0.44f, 0.92f, 1f), whiteRectSprite);
-            var levelNumText = CreateUiText("LevelText", badgeBg.rectTransform, "1", 44, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
+            // --- TOP-LEFT: Level Badge + Cyan XP Bar (720x1280 Portrait Reference) ---
+            var levelPanel = CreateUiRect("TopLeft_LevelPanel", canvasRect, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -32f), new Vector2(290f, 64f));
+            var badgeBg = CreateUiImage("LevelBadge", levelPanel, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(62f, 62f), new Color(0.12f, 0.44f, 0.92f, 1f), whiteRectSprite);
+            var levelNumText = CreateUiText("LevelText", badgeBg.rectTransform, "1", 30, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
             StretchFull(levelNumText.rectTransform);
 
-            var xpBg = CreateUiImage("ExpBarBg", levelPanel, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(104f, 0f), new Vector2(310f, 46f), new Color(0.10f, 0.14f, 0.22f, 0.92f), whiteRectSprite);
+            var xpBg = CreateUiImage("ExpBarBg", levelPanel, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(70f, 0f), new Vector2(210f, 32f), new Color(0.10f, 0.14f, 0.22f, 0.92f), whiteRectSprite);
             var xpFill = CreateUiImage("ExpBarFill", xpBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.16f, 0.80f, 0.96f, 1f), whiteRectSprite);
-            xpFill.rectTransform.offsetMin = new Vector2(5f, 5f);
-            xpFill.rectTransform.offsetMax = new Vector2(-5f, -5f);
+            xpFill.rectTransform.offsetMin = new Vector2(4f, 4f);
+            xpFill.rectTransform.offsetMax = new Vector2(-4f, -4f);
             xpFill.type = Image.Type.Filled;
             xpFill.fillMethod = Image.FillMethod.Horizontal;
             xpFill.fillAmount = 0f;
 
-            var xpLabel = CreateUiText("ExpLabel", xpBg.rectTransform, "0 / 30", 24, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
+            var xpLabel = CreateUiText("ExpLabel", xpBg.rectTransform, "EXP 0 / 30", 16, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
             StretchFull(xpLabel.rectTransform);
 
             // --- TOP-RIGHT: Gold Counter ---
-            var goldBg = CreateUiImage("TopRight_GoldPanel", canvasRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -56f), new Vector2(270f, 80f), new Color(0.10f, 0.14f, 0.22f, 0.92f), whiteRectSprite);
-            var coinIcon = CreateUiImage("CoinIcon", goldBg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(56f, 56f), new Color(0.98f, 0.78f, 0.16f, 1f), circleSprite);
-            var coinMark = CreateUiText("CoinMark", coinIcon.rectTransform, "G", 30, TextAnchor.MiddleCenter, new Color(0.45f, 0.25f, 0.02f, 1f), defaultFont, true);
+            var goldBg = CreateUiImage("TopRight_GoldPanel", canvasRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -36f), new Vector2(184f, 54f), new Color(0.10f, 0.14f, 0.22f, 0.92f), whiteRectSprite);
+            var coinIcon = CreateUiImage("CoinIcon", goldBg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(38f, 38f), new Color(0.98f, 0.78f, 0.16f, 1f), circleSprite);
+            var coinMark = CreateUiText("CoinMark", coinIcon.rectTransform, "G", 20, TextAnchor.MiddleCenter, new Color(0.45f, 0.25f, 0.02f, 1f), defaultFont, true);
             StretchFull(coinMark.rectTransform);
 
-            var goldText = CreateUiText("GoldAmountText", goldBg.rectTransform, "0", 38, TextAnchor.MiddleRight, Color.white, defaultFont, true);
+            var goldText = CreateUiText("GoldAmountText", goldBg.rectTransform, "0", 26, TextAnchor.MiddleRight, Color.white, defaultFont, true);
             goldText.rectTransform.anchorMin = Vector2.zero;
             goldText.rectTransform.anchorMax = Vector2.one;
-            goldText.rectTransform.offsetMin = new Vector2(82f, 0f);
-            goldText.rectTransform.offsetMax = new Vector2(-22f, 0f);
+            goldText.rectTransform.offsetMin = new Vector2(56f, 0f);
+            goldText.rectTransform.offsetMax = new Vector2(-16f, 0f);
 
-            // --- TOP-CENTER STATUS & STAGE 1 GOAL ---
-            var statusBg = CreateUiImage("TopCenter_StatusPanel", canvasRect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -165f), new Vector2(980f, 134f), new Color(0.12f, 0.16f, 0.24f, 0.84f), whiteRectSprite);
-            var oreText = CreateUiText("OreCountText", statusBg.rectTransform, "광석 주머니: 0 / 10", 30, TextAnchor.MiddleLeft, Color.white, defaultFont, true);
+            // --- TOP-CENTER STATUS & STAGE 1-2 GOAL ---
+            var statusBg = CreateUiImage("TopCenter_StatusPanel", canvasRect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(672f, 92f), new Color(0.12f, 0.16f, 0.24f, 0.84f), whiteRectSprite);
+            var oreText = CreateUiText("OreCountText", statusBg.rectTransform, "광석 주머니: 0 / 10", 20, TextAnchor.MiddleLeft, Color.white, defaultFont, true);
             oreText.rectTransform.anchorMin = new Vector2(0f, 0.5f);
             oreText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            oreText.rectTransform.offsetMin = new Vector2(28f, 4f);
-            oreText.rectTransform.offsetMax = new Vector2(-10f, -8f);
+            oreText.rectTransform.offsetMin = new Vector2(18f, 2f);
+            oreText.rectTransform.offsetMax = new Vector2(-8f, -6f);
 
-            var crateText = CreateUiText("CrateCountText", statusBg.rectTransform, "철제 장비 상자: 0", 30, TextAnchor.MiddleRight, new Color(0.88f, 0.94f, 1f, 1f), defaultFont, true);
+            var crateText = CreateUiText("CrateCountText", statusBg.rectTransform, "장비 상자: 0 / 10", 20, TextAnchor.MiddleRight, new Color(0.88f, 0.94f, 1f, 1f), defaultFont, true);
             crateText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             crateText.rectTransform.anchorMax = new Vector2(1f, 1f);
-            crateText.rectTransform.offsetMin = new Vector2(10f, 4f);
-            crateText.rectTransform.offsetMax = new Vector2(-28f, -8f);
+            crateText.rectTransform.offsetMin = new Vector2(8f, 2f);
+            crateText.rectTransform.offsetMax = new Vector2(-18f, -6f);
 
-            var goalText = CreateUiText("GoalStatusText", statusBg.rectTransform, "1단계 목표: 광산(12시) 채광 → 대장간(9시) 상자 0/5", 26, TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.62f, 1f), defaultFont, true);
+            var goalText = CreateUiText("GoalStatusText", statusBg.rectTransform, "광산(12시) 채광 → 대장간(9시) 제작 → 판매소(6시) 판매", 17, TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.62f, 1f), defaultFont, true);
             goalText.rectTransform.anchorMin = new Vector2(0f, 0f);
             goalText.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-            goalText.rectTransform.offsetMin = new Vector2(20f, 8f);
-            goalText.rectTransform.offsetMax = new Vector2(-20f, -4f);
+            goalText.rectTransform.offsetMin = new Vector2(14f, 6f);
+            goalText.rectTransform.offsetMax = new Vector2(-14f, -2f);
 
             // --- FORGE WORLD-TRACKED PROGRESS BAR ---
-            var forgeBarBg = CreateUiImage("ForgeProgressBar", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220f, 34f), new Color(0.12f, 0.12f, 0.14f, 0.92f), whiteRectSprite);
+            var forgeBarBg = CreateUiImage("ForgeProgressBar", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150f, 24f), new Color(0.12f, 0.12f, 0.14f, 0.92f), whiteRectSprite);
             var forgeBarFill = CreateUiImage("Fill", forgeBarBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.98f, 0.58f, 0.12f, 1f), whiteRectSprite);
-            forgeBarFill.rectTransform.offsetMin = new Vector2(4f, 4f);
-            forgeBarFill.rectTransform.offsetMax = new Vector2(-4f, -4f);
+            forgeBarFill.rectTransform.offsetMin = new Vector2(3f, 3f);
+            forgeBarFill.rectTransform.offsetMax = new Vector2(-3f, -3f);
             forgeBarFill.type = Image.Type.Filled;
             forgeBarFill.fillMethod = Image.FillMethod.Horizontal;
             forgeBarFill.fillAmount = 0f;
@@ -1244,10 +1283,10 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(forgeBarCtrl, "fillImage", forgeBarFill);
 
             // --- SHOP WORLD-TRACKED SELL PROGRESS BAR ---
-            var shopBarBg = CreateUiImage("ShopProgressBar", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 30f), new Color(0.12f, 0.12f, 0.14f, 0.92f), whiteRectSprite);
+            var shopBarBg = CreateUiImage("ShopProgressBar", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140f, 22f), new Color(0.12f, 0.12f, 0.14f, 0.92f), whiteRectSprite);
             var shopBarFill = CreateUiImage("Fill", shopBarBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.98f, 0.80f, 0.18f, 1f), whiteRectSprite);
-            shopBarFill.rectTransform.offsetMin = new Vector2(4f, 4f);
-            shopBarFill.rectTransform.offsetMax = new Vector2(-4f, -4f);
+            shopBarFill.rectTransform.offsetMin = new Vector2(3f, 3f);
+            shopBarFill.rectTransform.offsetMax = new Vector2(-3f, -3f);
             shopBarFill.type = Image.Type.Filled;
             shopBarFill.fillMethod = Image.FillMethod.Horizontal;
             shopBarFill.fillAmount = 0f;
@@ -1259,14 +1298,14 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(shopBarCtrl, "fillImage", shopBarFill);
 
             // --- FLOATING DRAG JOYSTICK ---
-            var joyRoot = CreateUiRect("DragJoystick", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(180f, 180f));
+            var joyRoot = CreateUiRect("DragJoystick", canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(124f, 124f));
             var joyGroup = joyRoot.gameObject.AddComponent<CanvasGroup>();
             joyGroup.blocksRaycasts = false;
             joyGroup.interactable = false;
 
-            var joyRing = CreateUiImage("Ring", joyRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(180f, 180f), new Color(1f, 1f, 1f, 0.24f), circleSprite);
+            var joyRing = CreateUiImage("Ring", joyRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(124f, 124f), new Color(1f, 1f, 1f, 0.24f), circleSprite);
             joyRing.raycastTarget = false;
-            var joyKnob = CreateUiImage("Knob", joyRing.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(76f, 76f), new Color(1f, 0.94f, 0.72f, 0.78f), circleSprite);
+            var joyKnob = CreateUiImage("Knob", joyRing.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52f, 52f), new Color(1f, 0.94f, 0.72f, 0.78f), circleSprite);
             joyKnob.raycastTarget = false;
 
             var joyCtrl = canvasGo.AddComponent<DragJoystickUI>();
@@ -1277,9 +1316,9 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(joyCtrl, "canvasGroup", joyGroup);
 
             // --- BOTTOM-LEFT RESET QA BUTTON ---
-            var resetBg = CreateUiImage("ResetTestButton", canvasRect, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 44f), new Vector2(190f, 68f), new Color(0.24f, 0.28f, 0.36f, 0.88f), whiteRectSprite);
+            var resetBg = CreateUiImage("ResetTestButton", canvasRect, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 30f), new Vector2(134f, 46f), new Color(0.24f, 0.28f, 0.36f, 0.88f), whiteRectSprite);
             var resetBtn = resetBg.gameObject.AddComponent<Button>();
-            var resetTxt = CreateUiText("Label", resetBg.rectTransform, "테스트 초기화", 24, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
+            var resetTxt = CreateUiText("Label", resetBg.rectTransform, "테스트 초기화", 16, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
             StretchFull(resetTxt.rectTransform);
 
             // --- HUD CONTROLLER WIRING ---

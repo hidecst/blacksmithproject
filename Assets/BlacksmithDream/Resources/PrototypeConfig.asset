@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BlacksmithDream.Data.PrototypeConfig
   moveSpeed: 5.2
   turnSpeed: 14
-  dragJoystickRadius: 110
+  dragJoystickRadius: 74
   dragDeadZone: 0.08
   arenaBoundsHalfExtent: 8.5
   cameraOffset: {x: 0, y: 12.5, z: -9.2}
@@ -25,11 +25,38 @@ MonoBehaviour:
   overrideMiningTickSeconds: -1
   craftTickSeconds: 0.3
   resetTickOnPadExit: 1
-  crateCapacity: 0
+  crateCapacity: 10
+  sellStartDelaySeconds: 0
+  sellTickSeconds: 0.35
+  sellCrateArcHeight: 1.6
   initialGold: 0
   stage1GoalIronCrateCount: 5
+  blacksmithTargetHeight: 1.9
+  blacksmithModelYawOffset: 0
+  ironOreTargetWorldSize: 0.46
+  ironCrateTargetWorldSize: 0.72
+  carriedCrateLocalOffset: {x: 0, y: 0.78, z: 0.42}
+  carriedCrateScale: 0.64
+  carriedCrateMaxVisualStack: 10
+  carriedCrateStackStepY: 0.36
+  carriedCrateRunBobAmplitude: 0.035
+  carriedCrateRunBobSpeed: 12
+  carriedCrateStackSway: 0.03
+  leftHandHandleLocalOffset: {x: -0.21, y: 0.02, z: -0.06}
+  rightHandHandleLocalOffset: {x: 0.21, y: 0.02, z: -0.06}
+  leftHandHandleLocalEuler: {x: 0, y: 0, z: 180}
+  rightHandHandleLocalEuler: {x: 0, y: 0, z: 180}
+  carryHandIkPositionWeight: 1
+  carryHandIkRotationWeight: 1
+  lockBodyHeightDuringMotion: 1
+  maxAllowedBodyDipY: 0.03
+  maxAllowedBodyRiseY: 0.1
+  useCleanRunClipForCarryRun: 1
+  minePickupArcHeight: 1.35
+  minePickupDuration: 0.24
   oreArcHeight: 2
   cratePopDuration: 0.28
   minePadPosition: {x: 0, y: 0, z: 4.6}
   forgePadPosition: {x: -4.2, y: 0, z: 0}
+  shopPadPosition: {x: 0, y: 0, z: -4.6}
   workPadRadius: 1.45

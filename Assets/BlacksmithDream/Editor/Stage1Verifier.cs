@@ -54,8 +54,8 @@ namespace BlacksmithDream.EditorTools
                     "Mine Level 1 must always drop 1 Iron Ore");
             }
 
-            // 3. Verify Ore Bag Cap (10) + Mining EXP (+10)
-            var inv = new InventoryManager(10, 0, 0);
+            // 3. Verify Ore Bag Cap (10) + Crate Capacity Cap (10) + Mining EXP (+10)
+            var inv = new InventoryManager(10, 10, 0);
             var prog = new ProgressionManager(repo, 0);
 
             for (int i = 0; i < 10; i++)
@@ -79,7 +79,10 @@ namespace BlacksmithDream.EditorTools
             }
             Assert(inv.GetCount(ItemIds.IronOre) == 0, "Iron ore must be 0 after crafting all 10");
             Assert(inv.GetCount(ItemIds.IronCrate) == 10, "Iron crate must be 10 after crafting all 10");
-            Assert(inv.FindNextCraftableRecipe(repo.GetAllCraftRows()) == null, "No craftable recipe should remain");
+            Assert(!inv.CanAddCrate(1), "11th crate must be rejected when CrateCapacity is 10");
+            Assert(inv.TryAddOre(ItemIds.IronOre, 1), "Adding 1 test ore should succeed");
+            Assert(inv.FindNextCraftableRecipe(repo.GetAllCraftRows()) == null, "Craft must pause when crate stack is full (10/10)");
+            Assert(inv.TryConsumeItem(ItemIds.IronOre, 1), "Cleanup test ore");
             Assert(prog.TotalExp == 20, $"Expected 20 EXP after 10 mine + 10 craft, got {prog.TotalExp}");
 
             // 4b. Verify Shop Auto-Sell (5 iron crates -> 75 gold, 0 EXP added)
@@ -171,16 +174,27 @@ namespace BlacksmithDream.EditorTools
 
             var bsCtrl = UnityEngine.Object.FindAnyObjectByType<BlacksmithController>();
             Assert(bsCtrl.CharacterAnimator != null, "BlacksmithController must have rigged Animator wired");
+            Assert(bsCtrl.CarryCrateSocket != null && bsCtrl.IronCratePrefab == ironCratePrefab,
+                "BlacksmithController must have CarryCrateSocket and IronCratePrefab wired for 10-crate vertical stack");
             Assert(!bsCtrl.CharacterAnimator.applyRootMotion, "Blacksmith Animator applyRootMotion must be disabled");
             Assert(bsCtrl.CharacterAnimator.avatar != null && bsCtrl.CharacterAnimator.avatar.isHuman && bsCtrl.CharacterAnimator.avatar.isValid,
                 "Blacksmith Animator must have a valid Humanoid Avatar");
 
             var animController = AssetDatabase.LoadAssetAtPath<AnimatorController>(BlacksmithSceneBuilder.BlacksmithAnimatorPath);
             Assert(animController != null, $"Missing AnimatorController at {BlacksmithSceneBuilder.BlacksmithAnimatorPath}");
+            Assert(animController.layers.Length > 0 && animController.layers[0].iKPass,
+                "BlacksmithAnimator Base Layer must have IK Pass enabled for Two-Hand Carry IK");
             var states = animController.layers[0].stateMachine.states;
             Assert(states.Length == 5, $"Expected 5 Animator states (Idle/Run/CarryIdle/CarryRun/Pickup), got {states.Length}");
             for (int i = 0; i < states.Length; i++)
                 Assert(states[i].state.motion != null, $"Animator state '{states[i].state.name}' has null AnimationClip");
+
+            var handIk = bsCtrl.CharacterAnimator.GetComponent<BlacksmithCarryHandIK>();
+            Assert(handIk != null, "BlacksmithCarryHandIK must be attached directly on the Animator GameObject");
+            Assert(handIk.LeftHandHandle != null && handIk.RightHandHandle != null,
+                "BlacksmithCarryHandIK must have both LeftHandHandle and RightHandHandle wired");
+            Assert(handIk.LeftHandHandle.parent == bsCtrl.CarryCrateSocket && handIk.RightHandHandle.parent == bsCtrl.CarryCrateSocket,
+                "Hand handles must be children of CarryCrateSocket so hands never detach during bob/stop");
 
             Assert(UnityEngine.Object.FindAnyObjectByType<GameHudController>() != null, "Missing GameHudController in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<ForgeProgressBarUI>() != null, "Missing ForgeProgressBarUI in scene");

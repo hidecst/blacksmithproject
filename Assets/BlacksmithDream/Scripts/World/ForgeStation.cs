@@ -209,40 +209,26 @@ namespace BlacksmithDream.World
                 ? crateSpawnOrigin.position
                 : transform.position + new Vector3(0.4f, 1.3f, 0f);
 
-            int stackIdx = _visualCrates.Count;
-            if (_visualCrates.Count >= maxVisibleStackedCrates)
-            {
-                // Recycle visual position cleanly without cluttering scene
-                var oldest = _visualCrates[0];
-                _visualCrates.RemoveAt(0);
-                if (oldest != null) Destroy(oldest);
-                stackIdx = _visualCrates.Count;
-            }
+            // Fly crafted crate from forge directly onto the top of the blacksmith's carried stack
+            Transform targetParent = _occupant != null && _occupant.CarryCrateSocket != null
+                ? _occupant.CarryCrateSocket
+                : (_occupant != null ? _occupant.transform : null);
 
-            Vector3 baseOut = crateOutputStackRoot != null
-                ? crateOutputStackRoot.position
-                : transform.position + new Vector3(2.1f, 0f, 0.3f);
-
-            int colIdx = stackIdx % 3;
-            int rowIdx = (stackIdx / 3) % 2;
-            int layerIdx = stackIdx / 6;
-
-            Vector3 targetPos = baseOut + new Vector3(
-                (colIdx - 1) * 0.80f,
-                layerIdx * 0.68f,
-                (rowIdx - 0.5f) * 0.80f
-            );
+            Vector3 targetPos = _occupant != null
+                ? _occupant.GetTopCarriedCrateWorldPos()
+                : startPos + Vector3.up;
 
             GameObject crate = ironCratePrefab != null
-                ? Instantiate(ironCratePrefab)
+                ? Instantiate(ironCratePrefab, startPos, Quaternion.identity)
                 : CreatePlaceholderCrate();
-            crate.name = "CraftedIronCrate";
+            crate.name = "CraftedIronCrate_ToStack";
 
-            float popDuration = gm.Config != null ? gm.Config.cratePopDuration : 0.28f;
-            var pop = crate.AddComponent<CratePopEffect>();
-            pop.Play(startPos, targetPos, crate.transform.localScale, popDuration);
+            float crateScale = gm.Config != null ? Mathf.Max(0.1f, gm.Config.carriedCrateScale) : 0.68f;
+            crate.transform.localScale = Vector3.one * crateScale;
 
-            _visualCrates.Add(crate);
+            float popDuration = gm.Config != null ? Mathf.Clamp(gm.Config.cratePopDuration, 0.12f, 0.28f) : 0.22f;
+            var proj = crate.AddComponent<ParabolicProjectile>();
+            proj.Launch(startPos, targetPos, 1.15f, popDuration, dynamicEndTarget: targetParent, endScaleFactor: 0.9f);
         }
 
         private GameObject CreatePlaceholderCrate()

@@ -129,7 +129,23 @@ namespace BlacksmithDream.UI
             }
 
             if (crateCountText != null)
-                crateCountText.text = $"철제 장비 상자: {ironCrates} (전체 {totalCrates})";
+            {
+                int crateCap = gm.Inventory.CrateCapacity;
+                if (crateCap > 0)
+                {
+                    bool crateFull = totalCrates >= crateCap;
+                    string crateFullTag = crateFull ? " (FULL)" : "";
+                    crateCountText.text = $"장비 상자: {totalCrates} / {crateCap}{crateFullTag}";
+                    crateCountText.color = crateFull
+                        ? new Color(1f, 0.78f, 0.25f, 1f)
+                        : new Color(0.88f, 0.94f, 1f, 1f);
+                }
+                else
+                {
+                    crateCountText.text = $"장비 상자: {totalCrates}";
+                    crateCountText.color = new Color(0.88f, 0.94f, 1f, 1f);
+                }
+            }
 
             // Stage 1-2 Goal tracker (reads live SellPrice from BlackSmith table)
             int goalCount = gm.Config != null ? gm.Config.stage1GoalIronCrateCount : 5;
