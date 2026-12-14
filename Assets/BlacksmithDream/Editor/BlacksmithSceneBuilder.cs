@@ -316,15 +316,24 @@ namespace BlacksmithDream.EditorTools
             BuildCamera(blacksmith.transform, config);
 
             // 5. Stations (12 o'clock Mine, 9 o'clock Forge, 6 o'clock Shop, 3 o'clock Mercenary Office)
+            var uiPalette = FantasyUiBuilder.CreateOrUpdateUiStylePalette();
             var ringSprite = CreateOrLoadRingSprite();
             var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab, mineLv01Prefab);
             var forgeStation = BuildForgeStation(mats, config, blacksmith, ironOrePrefab, ironCratePrefab, forgeLv01Prefab);
             var shopStation = BuildShopStation(mats, config, blacksmith, ironCratePrefab, shopLv01Prefab);
-            var mercenaryStation = BuildMercenaryOfficeStation(mats, config, blacksmith, ringSprite, mercenaryLv01Prefab);
+            var mercenaryStation = BuildMercenaryOfficeStation(mats, config, blacksmith, ringSprite, mercenaryLv01Prefab, uiPalette);
 
-            // 6. UI Canvas & EventSystem
+            // 6. UI Canvas & EventSystem (Figma Casual Fantasy UI + TextMeshPro Outlines)
             BuildEventSystem();
-            BuildUiCanvas(blacksmith, mineStation, forgeStation, shopStation, mercenaryStation);
+            FantasyUiBuilder.BuildFullFantasyUiCanvas(
+                uiPalette,
+                blacksmith,
+                mineStation,
+                forgeStation,
+                shopStation,
+                mercenaryStation,
+                CreateOrLoadRectSprite(),
+                CreateOrLoadCircleSprite());
 
             // 7. Save Scene & Register in Build Settings
             EditorSceneManager.SaveScene(scene, MainScenePath);
@@ -1624,7 +1633,7 @@ namespace BlacksmithDream.EditorTools
             return shop;
         }
 
-        private static MercenaryOfficeStation BuildMercenaryOfficeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, Sprite ringSprite, GameObject mercenaryLv01Prefab)
+        private static MercenaryOfficeStation BuildMercenaryOfficeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, Sprite ringSprite, GameObject mercenaryLv01Prefab, UiStylePalette uiPalette)
         {
             var stationGo = new GameObject("MercenaryOfficeStation_3OClock");
             // Placed north-east of the 3 o'clock pad & angled South-West (-145 deg) so doorway, lantern & banner show full 3/4 front to camera & pad
@@ -1641,8 +1650,7 @@ namespace BlacksmithDream.EditorTools
             // Common WorkPad at 3 o'clock (preserved unchanged)
             var pad = CreateCommonWorkPad(stationGo.transform, "MercenaryWorkPad", "용병소", config.mercenaryPadPosition, mats, blacksmith, config.workPadRadius);
 
-            // World-Space Radial Progress Gauge & Status Label on top of the pad (above InnerStone top y=0.135)
-            var defaultFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            // World-Space Radial Progress Gauge & TMP Outlined Status Label on top of the pad (above InnerStone top y=0.135)
             var padCanvasGo = new GameObject("MercenaryPadGaugeCanvas");
             padCanvasGo.transform.SetParent(pad.transform, false);
             padCanvasGo.transform.localPosition = new Vector3(0f, 0.148f, 0f);
@@ -1651,7 +1659,6 @@ namespace BlacksmithDream.EditorTools
             var padCanvas = padCanvasGo.AddComponent<Canvas>();
             padCanvas.renderMode = RenderMode.WorldSpace;
             padCanvas.sortingOrder = 5;
-            padCanvasGo.AddComponent<UiFontInitializer>();
 
             var padCanvasRect = padCanvasGo.GetComponent<RectTransform>();
             padCanvasRect.sizeDelta = new Vector2(320f, 320f);
@@ -1670,17 +1677,14 @@ namespace BlacksmithDream.EditorTools
             radialFill.fillAmount = 0f;
             radialBg.gameObject.SetActive(false);
 
-            var padStatusText = CreateUiText("PadWorldStatusText", padCanvasRect, "후원", 48, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
+            var padStatusText = FantasyUiBuilder.CreateTmpText("PadWorldStatusText", padCanvasRect, "후원", 50f, TMPro.TextAlignmentOptions.Center, Color.white, uiPalette.fontBold, uiPalette.tmpOutlineMediumLight);
             padStatusText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             padStatusText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             padStatusText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             padStatusText.rectTransform.anchoredPosition = new Vector2(0f, -172f);
-            padStatusText.rectTransform.sizeDelta = new Vector2(320f, 70f);
-            var statusOutline = padStatusText.gameObject.AddComponent<Outline>();
-            statusOutline.effectColor = new Color(0.06f, 0.08f, 0.07f, 0.95f);
-            statusOutline.effectDistance = new Vector2(3f, -3f);
+            padStatusText.rectTransform.sizeDelta = new Vector2(340f, 74f);
 
-            // Overhead building title sign floating cleanly centered above the Lv01 roof
+            // Overhead building title sign floating cleanly centered above the Lv01 roof (Fantasy navy plate + TMP outline)
             var signCanvasGo = new GameObject("OfficeTitleCanvas");
             signCanvasGo.transform.SetParent(stationGo.transform, false);
             signCanvasGo.transform.localPosition = new Vector3(0f, 3.85f, 0f);
@@ -1688,14 +1692,14 @@ namespace BlacksmithDream.EditorTools
             var signCanvas = signCanvasGo.AddComponent<Canvas>();
             signCanvas.renderMode = RenderMode.WorldSpace;
             signCanvas.sortingOrder = 6;
-            signCanvasGo.AddComponent<UiFontInitializer>();
             var signRect = signCanvasGo.GetComponent<RectTransform>();
             signRect.sizeDelta = new Vector2(260f, 64f);
             signRect.localScale = Vector3.one * 0.0095f;
 
-            var signBgImg = CreateUiImage("SignPlate", signRect, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.20f, 0.16f, 0.13f, 0.92f), CreateOrLoadRectSprite());
+            var signBgImg = CreateUiImage("SignPlate", signRect, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, FantasyUiBuilder.Hex("#102640", 0.94f), uiPalette.rounded12Sprite);
+            signBgImg.type = Image.Type.Sliced;
             signBgImg.raycastTarget = false;
-            var signText = CreateUiText("SignText", signBgImg.rectTransform, "용병 사무소", 32, TextAnchor.MiddleCenter, new Color(0.98f, 0.89f, 0.71f, 1f), defaultFont, true);
+            var signText = FantasyUiBuilder.CreateTmpText("SignText", signBgImg.rectTransform, "용병 사무소", 32f, TMPro.TextAlignmentOptions.Center, FantasyUiBuilder.Hex("#FFE5A6"), uiPalette.fontBold, uiPalette.tmpOutlineSmallLight);
             StretchFull(signText.rectTransform);
 
             var mercenary = stationGo.AddComponent<MercenaryOfficeStation>();

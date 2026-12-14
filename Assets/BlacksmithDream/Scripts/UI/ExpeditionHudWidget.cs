@@ -1,36 +1,41 @@
 using BlacksmithDream.Core;
 using BlacksmithDream.World;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace BlacksmithDream.UI
 {
     /// <summary>
-    /// Bottom-right HUD expedition tracker that mirrors the 3 o'clock Mercenary Office timer.
-    /// Hidden while Idle; displays red expedition icon + filling progress bar during Running,
-    /// pulses bright green when Ready (directing player back to 3 o'clock), and shows cooldown timer.
+    /// Bottom-right HUD expedition tracker matching Figma node 12:133 ("원정 현재 시간" 207x86 navy pill).
+    /// Displays elapsed/total seconds ("3.0 / 5초") with golden bar during Running,
+    /// pulses bright green when Ready ("결과 확인!"), and shows cooldown timer.
     /// </summary>
     public class ExpeditionHudWidget : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private MercenaryOfficeStation station;
         [SerializeField] private GameObject widgetRoot;
-        [SerializeField] private Image badgeCircleImage;
-        [SerializeField] private Text badgeIconText;
         [SerializeField] private Image progressFillImage;
-        [SerializeField] private Text statusLabelText;
+        [SerializeField] private RectTransform progressFillRect;
+        [SerializeField] private UiVerticalGradient progressFillGradient;
+        [SerializeField] private TMP_Text statusLabelText;
 
-        [Header("Colors")]
-        [SerializeField] private Color runningBadgeColor = new Color(0.80f, 0.22f, 0.20f, 1f);
-        [SerializeField] private Color runningBarColor = new Color(0.91f, 0.74f, 0.29f, 1f);
-        [SerializeField] private Color readyBrightColor = new Color(0.42f, 1.0f, 0.46f, 1f);
-        [SerializeField] private Color readyDimColor = new Color(0.18f, 0.62f, 0.24f, 1f);
-        [SerializeField] private Color cooldownColor = new Color(0.46f, 0.50f, 0.56f, 1f);
+        private static readonly Color RunningTop = new Color(1f, 0.898f, 0.467f, 1f);        // #FFE577
+        private static readonly Color RunningBottom = new Color(0.898f, 0.631f, 0.161f, 1f); // #E5A129
+        private static readonly Color RunningText = new Color(1f, 0.898f, 0.651f, 1f);       // #FFE5A6
+
+        private static readonly Color ReadyBright = new Color(0.427f, 0.945f, 0.467f, 1f);
+        private static readonly Color ReadyDim = new Color(0.196f, 0.620f, 0.212f, 1f);
+
+        private static readonly Color CooldownTop = new Color(0.56f, 0.64f, 0.74f, 1f);
+        private static readonly Color CooldownBottom = new Color(0.32f, 0.39f, 0.48f, 1f);
 
         private bool _subscribed;
+        private float _currentFill;
 
         public bool IsWidgetVisible => widgetRoot != null && widgetRoot.activeSelf;
-        public float DisplayedFillAmount => progressFillImage != null ? progressFillImage.fillAmount : 0f;
+        public float DisplayedFillAmount => _currentFill;
         public string StatusText => statusLabelText != null ? statusLabelText.text : string.Empty;
 
         private void OnEnable()
@@ -70,10 +75,7 @@ namespace BlacksmithDream.UI
             _subscribed = false;
         }
 
-        private void HandlePhaseChanged(MercenaryPhase _)
-        {
-            UpdateVisual();
-        }
+        private void HandlePhaseChanged(MercenaryPhase _) => UpdateVisual();
 
         private void Update()
         {
@@ -107,34 +109,24 @@ namespace BlacksmithDream.UI
 
             if (phase == MercenaryPhase.Running)
             {
-                if (badgeCircleImage != null) badgeCircleImage.color = runningBadgeColor;
-                if (badgeIconText != null) badgeIconText.text = "원정";
-                if (progressFillImage != null)
-                {
-                    progressFillImage.fillAmount = station.ExpeditionProgress01;
-                    progressFillImage.color = runningBarColor;
-                }
+                _currentFill = station.ExpeditionProgress01;
+                ApplyFill(_currentFill, RunningTop, RunningBottom);
                 if (statusLabelText != null)
                 {
-                    statusLabelText.text = $"원정 {station.ExpeditionRemainingSeconds:F1}초";
-                    statusLabelText.color = Color.white;
+                    statusLabelText.text = $"{station.ExpeditionElapsed:F1} / {station.ExpeditionDuration:F0}초";
+                    statusLabelText.color = RunningText;
                 }
             }
             else if (phase == MercenaryPhase.Ready)
             {
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f);
-                Color c = Color.Lerp(readyDimColor, readyBrightColor, pulse);
-                if (badgeCircleImage != null) badgeCircleImage.color = c;
-                if (badgeIconText != null) badgeIconText.text = "완료";
-                if (progressFillImage != null)
-                {
-                    progressFillImage.fillAmount = 1f;
-                    progressFillImage.color = c;
-                }
+                Color c = Color.Lerp(ReadyDim, ReadyBright, pulse);
+                _currentFill = 1f;
+                ApplyFill(1f, c, ReadyDim);
                 if (statusLabelText != null)
                 {
-                    statusLabelText.text = "원정 완료! (3시)";
-                    statusLabelText.color = readyBrightColor;
+                    statusLabelText.text = "결과 확인!";
+                    statusLabelText.color = ReadyBright;
                 }
             }
             else if (phase == MercenaryPhase.Cooldown)
@@ -143,20 +135,36 @@ namespace BlacksmithDream.UI
                     ? GameManager.Instance.GetEffectiveExpeditionCooldownSeconds()
                     : 3f);
                 float remain = station.CooldownRemainingSeconds;
-                float fill = Mathf.Clamp01(1f - remain / coolTotal);
-
-                if (badgeCircleImage != null) badgeCircleImage.color = cooldownColor;
-                if (badgeIconText != null) badgeIconText.text = "대기";
-                if (progressFillImage != null)
-                {
-                    progressFillImage.fillAmount = fill;
-                    progressFillImage.color = cooldownColor;
-                }
+                _currentFill = Mathf.Clamp01(1f - remain / coolTotal);
+                ApplyFill(_currentFill, CooldownTop, CooldownBottom);
                 if (statusLabelText != null)
                 {
                     statusLabelText.text = $"재정비 {remain:F1}초";
-                    statusLabelText.color = new Color(0.84f, 0.87f, 0.90f, 1f);
+                    statusLabelText.color = new Color(0.84f, 0.90f, 0.96f, 1f);
                 }
+            }
+        }
+
+        private void ApplyFill(float fill01, Color top, Color bottom)
+        {
+            if (progressFillGradient != null)
+                progressFillGradient.SetGradient(top, bottom);
+
+            float clamped = Mathf.Clamp01(fill01);
+            if (progressFillRect != null)
+            {
+                bool show = clamped > 0.005f;
+                if (progressFillRect.gameObject.activeSelf != show)
+                    progressFillRect.gameObject.SetActive(show);
+                progressFillRect.anchorMin = Vector2.zero;
+                progressFillRect.anchorMax = new Vector2(Mathf.Max(0.05f, clamped), 1f);
+                progressFillRect.offsetMin = Vector2.zero;
+                progressFillRect.offsetMax = Vector2.zero;
+            }
+            else if (progressFillImage != null)
+            {
+                progressFillImage.fillAmount = clamped;
+                progressFillImage.color = top;
             }
         }
     }

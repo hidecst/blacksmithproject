@@ -239,8 +239,21 @@ namespace BlacksmithDream.EditorTools
 
             var mercUi = UnityEngine.Object.FindAnyObjectByType<MercenaryOfficeUI>();
             var expHud = UnityEngine.Object.FindAnyObjectByType<ExpeditionHudWidget>();
+            var levelUpUi = UnityEngine.Object.FindAnyObjectByType<LevelUpPopupUI>();
             Assert(mercUi != null && !mercUi.IsOverlayVisible, "Missing MercenaryOfficeUI or overlay should start hidden");
             Assert(expHud != null && !expHud.IsWidgetVisible, "Missing ExpeditionHudWidget or widget should start hidden");
+            Assert(levelUpUi != null && !levelUpUi.IsOpen, "Missing LevelUpPopupUI or popup should start closed");
+
+            // Verify reusable UiStylePalette (TMP NotoSansKR SDF, 5 outline materials, 3 button prefabs)
+            var palette = AssetDatabase.LoadAssetAtPath<UiStylePalette>(FantasyUiBuilder.PaletteAssetPath);
+            Assert(palette != null && palette.fontBold != null, "Missing UiStylePalette or NotoSansKR TMP_FontAsset");
+            Assert(palette.tmpOutlineLargeLight != null && palette.tmpOutlineMediumLight != null &&
+                   palette.tmpOutlineSmallLight != null && palette.tmpOutlineMediumDark != null &&
+                   palette.tmpOutlineConfirmDark != null,
+                "UiStylePalette missing one or more reusable TMP outline materials");
+            Assert(palette.primaryGreenButtonPrefab != null && palette.secondaryBlueButtonPrefab != null &&
+                   palette.confirmGoldButtonPrefab != null,
+                "UiStylePalette missing one or more reusable FantasyButton prefabs");
 
             var cfg = AssetDatabase.LoadAssetAtPath<PrototypeConfig>("Assets/BlacksmithDream/Resources/PrototypeConfig.asset");
             Assert(cfg != null && cfg.initialMineLevel == 1, "PrototypeConfig.initialMineLevel must be 1 for Iron Ore / Mercenary inspection");

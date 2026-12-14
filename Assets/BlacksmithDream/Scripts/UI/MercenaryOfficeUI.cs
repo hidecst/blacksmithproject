@@ -1,89 +1,102 @@
-using BlacksmithDream.Core;
 using BlacksmithDream.World;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace BlacksmithDream.UI
 {
     /// <summary>
-    /// Modal UI controller for the 3 o'clock Mercenary Office (용병 사무소).
-    /// Handles:
-    /// 1) Dimmed fullscreen overlay + Offer panel (party name, success rate, iron crate count, reward range, [후원하기]/[닫기])
-    /// 2) 3-second black-box shake reveal using Time.unscaledTime (hides result & confirm button until reveal ends)
-    /// 3) Confirmed result display (tier title + color, gold coin & amount, [확인] claim-once button)
+    /// Casual Fantasy Modal UI controller for the 3 o'clock Mercenary Office (용병 사무소),
+    /// styled after UI-Art-Guide.md & Figma node 12:42 (01 Sponsor / 04 3s Black Box Reveal / 05-08 Tier Results).
+    /// Preserves all state rules, unscaled 3s shake, spam-proof sponsorship/claiming, and test hooks.
     /// </summary>
     public class MercenaryOfficeUI : MonoBehaviour
     {
         [Header("Station Reference")]
         [SerializeField] private MercenaryOfficeStation station;
 
-        [Header("Dimmed Overlay")]
+        [Header("Dimmed Overlay (#070E20 66%)")]
         [SerializeField] private GameObject dimOverlayRoot;
 
-        [Header("Offer Panel")]
+        [Header("01 - Sponsor Offer Panel (Figma 12:85)")]
         [SerializeField] private GameObject offerPanelRoot;
-        [SerializeField] private Text partyTitleText;
-        [SerializeField] private Text successRateValueText;
-        [SerializeField] private Text requiredCrateValueText;
-        [SerializeField] private Text rewardRangeValueText;
-        [SerializeField] private Button sponsorButton;
-        [SerializeField] private Image sponsorButtonImage;
-        [SerializeField] private Text sponsorButtonText;
-        [SerializeField] private Button closeButton;
+        [SerializeField] private TMP_Text partyTitleText;
+        [SerializeField] private TMP_Text successRateValueText;
+        [SerializeField] private TMP_Text requiredCrateValueText;
+        [SerializeField] private TMP_Text helperNoteText;
+        [SerializeField] private FantasyButton sponsorButton;
+        [SerializeField] private FantasyButton closeButton;
 
-        [Header("Result / Reveal Black Box Panel")]
+        [Header("04 - 3s Shake Reveal Black Box (Figma 12:198)")]
+        [SerializeField] private GameObject revealBoxRoot;
+        [SerializeField] private RectTransform revealBoxRect;
+
+        [Header("05~08 - Confirmed Result Modal (Figma 12:228..12:347)")]
         [SerializeField] private GameObject resultPanelRoot;
-        [SerializeField] private RectTransform resultBoxRect;
-        [SerializeField] private GameObject resultContentGroup;
-        [SerializeField] private Text resultTitleText;
-        [SerializeField] private GameObject resultGoldRow;
-        [SerializeField] private Text resultGoldText;
-        [SerializeField] private Button confirmButton;
+        [SerializeField] private Image resultInnerBorderImage;
+        [SerializeField] private UiVerticalGradient resultRibbonGradient;
+        [SerializeField] private Image resultDividerImage;
+        [SerializeField] private TMP_Text resultTitleText;
+        [SerializeField] private TMP_Text resultGoldText;
+        [SerializeField] private FantasyButton confirmButton;
 
         [Header("Shake Settings")]
-        [SerializeField] private float shakePositionAmplitude = 6.5f;
-        [SerializeField] private float shakeRotationAmplitude = 1.6f;
+        [SerializeField] private float shakePositionAmplitude = 7.0f;
+        [SerializeField] private float shakeRotationAmplitude = 1.8f;
 
-        private static readonly Color SponsorEnabledBg = new Color(0.757f, 0.604f, 0.298f, 1f);  // #C19A4C
-        private static readonly Color SponsorDisabledBg = new Color(0.757f, 0.604f, 0.298f, 0.36f);
-        private static readonly Color SponsorEnabledText = new Color(0.090f, 0.086f, 0.059f, 1f); // #17160F
-        private static readonly Color SponsorDisabledText = new Color(0.70f, 0.68f, 0.64f, 0.72f);
-        private static readonly Color CrateEnoughColor = Color.white;
-        private static readonly Color CrateShortColor = new Color(1f, 0.48f, 0.48f, 1f);
+        // Exact Figma color tokens
+        private static readonly Color CrateEnoughColor = new Color(0.580f, 0.329f, 0.114f, 1f); // #94541D
+        private static readonly Color CrateShortColor = new Color(0.761f, 0.188f, 0.188f, 1f);  // #C23030
 
-        private Vector2 _resultBoxBaseAnchoredPos;
+        private static readonly Color FailTop = new Color(0.678f, 0.725f, 0.796f, 1f);          // #ADB9CB
+        private static readonly Color FailBottom = new Color(0.392f, 0.467f, 0.553f, 1f);       // #64778D
+        private static readonly Color FailTitle = new Color(0.851f, 0.890f, 0.937f, 1f);        // #D9E3EF
+
+        private static readonly Color SmallTop = new Color(0.412f, 0.835f, 0.961f, 1f);         // #69D5F5
+        private static readonly Color SmallBottom = new Color(0.129f, 0.533f, 0.765f, 1f);      // #2188C3
+        private static readonly Color SmallTitle = new Color(0.835f, 0.965f, 1f, 1f);           // #D5F6FF
+
+        private static readonly Color MidTop = new Color(0.741f, 0.576f, 0.980f, 1f);           // #BD93FA
+        private static readonly Color MidBottom = new Color(0.439f, 0.278f, 0.745f, 1f);        // #7047BE
+        private static readonly Color MidTitle = new Color(0.941f, 0.875f, 1f, 1f);             // #F0DFFF
+
+        private static readonly Color BigTop = new Color(1f, 0.878f, 0.427f, 1f);               // #FFE06D
+        private static readonly Color BigBottom = new Color(0.765f, 0.525f, 0.129f, 1f);        // #C38621
+        private static readonly Color BigTitle = new Color(1f, 0.945f, 0.694f, 1f);             // #FFF1B1
+
+        private Vector2 _revealBoxBaseAnchoredPos;
         private bool _basePosCaptured;
         private bool _subscribed;
 
-        // Public state inspectors for automated PlayMode tests
+        // Public state inspectors preserved for automated PlayMode tests
         public bool IsOverlayVisible => dimOverlayRoot != null && dimOverlayRoot.activeSelf;
         public bool IsOfferPanelVisible => offerPanelRoot != null && offerPanelRoot.activeSelf;
-        public bool IsResultPanelVisible => resultPanelRoot != null && resultPanelRoot.activeSelf;
-        public bool IsResultContentVisible => resultContentGroup != null && resultContentGroup.activeSelf;
-        public bool IsConfirmButtonVisible => confirmButton != null && confirmButton.gameObject.activeInHierarchy && confirmButton.interactable;
-        public bool IsSponsorButtonInteractable => sponsorButton != null && sponsorButton.interactable;
+        public bool IsResultPanelVisible => (revealBoxRoot != null && revealBoxRoot.activeSelf) || (resultPanelRoot != null && resultPanelRoot.activeSelf);
+        public bool IsResultContentVisible => resultPanelRoot != null && resultPanelRoot.activeSelf;
+        public bool IsConfirmButtonVisible => confirmButton != null && confirmButton.gameObject.activeInHierarchy && confirmButton.Button != null && confirmButton.Button.interactable;
+        public bool IsSponsorButtonInteractable => sponsorButton != null && sponsorButton.Button != null && sponsorButton.Button.interactable;
         public string OfferPartyTitle => partyTitleText != null ? partyTitleText.text : string.Empty;
-        public string OfferRewardRangeText => rewardRangeValueText != null ? rewardRangeValueText.text : string.Empty;
+        public string OfferRewardRangeText => helperNoteText != null ? helperNoteText.text : string.Empty;
         public string ResultTitle => resultTitleText != null ? resultTitleText.text : string.Empty;
         public string ResultGoldDisplay => resultGoldText != null ? resultGoldText.text : string.Empty;
 
         private void Awake()
         {
-            if (resultBoxRect != null)
+            if (revealBoxRect != null)
             {
-                _resultBoxBaseAnchoredPos = resultBoxRect.anchoredPosition;
+                _revealBoxBaseAnchoredPos = revealBoxRect.anchoredPosition;
                 _basePosCaptured = true;
             }
         }
 
         private void OnEnable()
         {
-            if (sponsorButton != null)
-                sponsorButton.onClick.AddListener(HandleSponsorClicked);
-            if (closeButton != null)
-                closeButton.onClick.AddListener(HandleCloseClicked);
-            if (confirmButton != null)
-                confirmButton.onClick.AddListener(HandleConfirmClicked);
+            if (sponsorButton != null && sponsorButton.Button != null)
+                sponsorButton.Button.onClick.AddListener(HandleSponsorClicked);
+            if (closeButton != null && closeButton.Button != null)
+                closeButton.Button.onClick.AddListener(HandleCloseClicked);
+            if (confirmButton != null && confirmButton.Button != null)
+                confirmButton.Button.onClick.AddListener(HandleConfirmClicked);
 
             TryBindStation();
             RefreshView();
@@ -91,12 +104,12 @@ namespace BlacksmithDream.UI
 
         private void OnDisable()
         {
-            if (sponsorButton != null)
-                sponsorButton.onClick.RemoveListener(HandleSponsorClicked);
-            if (closeButton != null)
-                closeButton.onClick.RemoveListener(HandleCloseClicked);
-            if (confirmButton != null)
-                confirmButton.onClick.RemoveListener(HandleConfirmClicked);
+            if (sponsorButton != null && sponsorButton.Button != null)
+                sponsorButton.Button.onClick.RemoveListener(HandleSponsorClicked);
+            if (closeButton != null && closeButton.Button != null)
+                closeButton.Button.onClick.RemoveListener(HandleCloseClicked);
+            if (confirmButton != null && confirmButton.Button != null)
+                confirmButton.Button.onClick.RemoveListener(HandleConfirmClicked);
 
             UnbindStation();
         }
@@ -127,25 +140,10 @@ namespace BlacksmithDream.UI
             _subscribed = false;
         }
 
-        private void HandlePhaseChanged(MercenaryPhase _)
-        {
-            RefreshView();
-        }
-
-        private void HandleSponsorClicked()
-        {
-            station?.TrySponsor();
-        }
-
-        private void HandleCloseClicked()
-        {
-            station?.CloseOfferUi();
-        }
-
-        private void HandleConfirmClicked()
-        {
-            station?.ConfirmAndClaimResult();
-        }
+        private void HandlePhaseChanged(MercenaryPhase _) => RefreshView();
+        private void HandleSponsorClicked() => station?.TrySponsor();
+        private void HandleCloseClicked() => station?.CloseOfferUi();
+        private void HandleConfirmClicked() => station?.ConfirmAndClaimResult();
 
         private void Update()
         {
@@ -156,32 +154,32 @@ namespace BlacksmithDream.UI
                     RefreshView();
             }
 
-            if (station == null || resultBoxRect == null)
+            if (station == null || revealBoxRect == null)
                 return;
 
             if (station.Phase == MercenaryPhase.Revealing)
             {
                 if (!_basePosCaptured)
                 {
-                    _resultBoxBaseAnchoredPos = resultBoxRect.anchoredPosition;
+                    _revealBoxBaseAnchoredPos = revealBoxRect.anchoredPosition;
                     _basePosCaptured = true;
                 }
 
-                // Rapid 0.14s-style box shake driven by unscaled time so Time.timeScale == 0 never freezes it
+                // Rapid 3-second shake driven by Time.unscaledTime so Time.timeScale == 0 never freezes it
                 float t = Time.unscaledTime * 44f;
                 float ox = Mathf.Sin(t * 1.13f) * shakePositionAmplitude;
                 float oy = Mathf.Cos(t * 1.47f) * (shakePositionAmplitude * 0.55f);
                 float rotZ = Mathf.Sin(t * 0.95f) * shakeRotationAmplitude;
 
-                resultBoxRect.anchoredPosition = _resultBoxBaseAnchoredPos + new Vector2(ox, oy);
-                resultBoxRect.localRotation = Quaternion.Euler(0f, 0f, rotZ);
+                revealBoxRect.anchoredPosition = _revealBoxBaseAnchoredPos + new Vector2(ox, oy);
+                revealBoxRect.localRotation = Quaternion.Euler(0f, 0f, rotZ);
             }
             else if (_basePosCaptured)
             {
-                if (resultBoxRect.anchoredPosition != _resultBoxBaseAnchoredPos)
-                    resultBoxRect.anchoredPosition = _resultBoxBaseAnchoredPos;
-                if (resultBoxRect.localRotation != Quaternion.identity)
-                    resultBoxRect.localRotation = Quaternion.identity;
+                if (revealBoxRect.anchoredPosition != _revealBoxBaseAnchoredPos)
+                    revealBoxRect.anchoredPosition = _revealBoxBaseAnchoredPos;
+                if (revealBoxRect.localRotation != Quaternion.identity)
+                    revealBoxRect.localRotation = Quaternion.identity;
             }
         }
 
@@ -191,6 +189,7 @@ namespace BlacksmithDream.UI
             {
                 SetActiveSafe(dimOverlayRoot, false);
                 SetActiveSafe(offerPanelRoot, false);
+                SetActiveSafe(revealBoxRoot, false);
                 SetActiveSafe(resultPanelRoot, false);
                 return;
             }
@@ -202,7 +201,8 @@ namespace BlacksmithDream.UI
 
             SetActiveSafe(dimOverlayRoot, showOverlay);
             SetActiveSafe(offerPanelRoot, phase == MercenaryPhase.OfferOpen);
-            SetActiveSafe(resultPanelRoot, phase == MercenaryPhase.Revealing || phase == MercenaryPhase.ResultOpen);
+            SetActiveSafe(revealBoxRoot, phase == MercenaryPhase.Revealing);
+            SetActiveSafe(resultPanelRoot, phase == MercenaryPhase.ResultOpen);
 
             if (phase == MercenaryPhase.OfferOpen)
             {
@@ -210,21 +210,16 @@ namespace BlacksmithDream.UI
             }
             else if (phase == MercenaryPhase.Revealing)
             {
-                // Strictly hide outcome title, gold amount, and [확인] button during the 3-second shake
-                SetActiveSafe(resultContentGroup, false);
-                SetActiveSafe(resultGoldRow, false);
+                // Strictly hide confirmed result modal & confirm button during the 3-second black box shake
                 if (confirmButton != null)
-                {
-                    confirmButton.interactable = false;
-                    confirmButton.gameObject.SetActive(false);
-                }
+                    confirmButton.SetInteractable(false);
             }
             else if (phase == MercenaryPhase.ResultOpen)
             {
-                if (_basePosCaptured && resultBoxRect != null)
+                if (_basePosCaptured && revealBoxRect != null)
                 {
-                    resultBoxRect.anchoredPosition = _resultBoxBaseAnchoredPos;
-                    resultBoxRect.localRotation = Quaternion.identity;
+                    revealBoxRect.anchoredPosition = _revealBoxBaseAnchoredPos;
+                    revealBoxRect.localRotation = Quaternion.identity;
                 }
                 PopulateResultPanel();
             }
@@ -250,44 +245,68 @@ namespace BlacksmithDream.UI
 
             if (requiredCrateValueText != null)
             {
-                requiredCrateValueText.text = $"철제 상자 {ownedCount} / {needCount}";
+                requiredCrateValueText.text = $"{ownedCount} / {needCount}";
                 requiredCrateValueText.color = canAfford ? CrateEnoughColor : CrateShortColor;
             }
 
-            if (rewardRangeValueText != null)
-                rewardRangeValueText.text = $"성공 시 {minGold:N0}~{maxGold:N0} G";
+            if (helperNoteText != null)
+                helperNoteText.text = $"철제 장비 상자 {needCount}개 필요 · 성공 시 {minGold:N0}~{maxGold:N0} G";
 
             if (sponsorButton != null)
-                sponsorButton.interactable = canAfford;
-
-            if (sponsorButtonImage != null)
-                sponsorButtonImage.color = canAfford ? SponsorEnabledBg : SponsorDisabledBg;
-
-            if (sponsorButtonText != null)
-                sponsorButtonText.color = canAfford ? SponsorEnabledText : SponsorDisabledText;
+                sponsorButton.SetInteractable(canAfford);
         }
 
         private void PopulateResultPanel()
         {
             var outcome = station.PendingOutcome;
 
-            SetActiveSafe(resultContentGroup, true);
-            SetActiveSafe(resultGoldRow, true);
+            Color tierTop;
+            Color tierBottom;
+            Color titleColor;
+            switch (outcome.SuccessType)
+            {
+                case 2: // 소박
+                    tierTop = SmallTop;
+                    tierBottom = SmallBottom;
+                    titleColor = SmallTitle;
+                    break;
+                case 3: // 중박
+                    tierTop = MidTop;
+                    tierBottom = MidBottom;
+                    titleColor = MidTitle;
+                    break;
+                case 4: // 대박
+                    tierTop = BigTop;
+                    tierBottom = BigBottom;
+                    titleColor = BigTitle;
+                    break;
+                default: // 원정 실패
+                    tierTop = FailTop;
+                    tierBottom = FailBottom;
+                    titleColor = FailTitle;
+                    break;
+            }
+
+            if (resultInnerBorderImage != null)
+                resultInnerBorderImage.color = tierTop;
+
+            if (resultRibbonGradient != null)
+                resultRibbonGradient.SetGradient(tierTop, tierBottom);
+
+            if (resultDividerImage != null)
+                resultDividerImage.color = new Color(tierTop.r, tierTop.g, tierTop.b, 0.72f);
 
             if (resultTitleText != null)
             {
                 resultTitleText.text = MercenaryOfficeStation.GetResultTitle(outcome.SuccessType);
-                resultTitleText.color = MercenaryOfficeStation.GetResultColor(outcome.SuccessType);
+                resultTitleText.color = titleColor;
             }
 
             if (resultGoldText != null)
                 resultGoldText.text = $"{outcome.RewardItemCnt:N0} G";
 
             if (confirmButton != null)
-            {
-                confirmButton.gameObject.SetActive(true);
-                confirmButton.interactable = true;
-            }
+                confirmButton.SetInteractable(true);
         }
 
         private static void SetActiveSafe(GameObject go, bool active)

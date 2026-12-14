@@ -17,8 +17,13 @@ namespace BlacksmithDream.Core
             ? 1f
             : (CurrentLevelNeedExp > 0 ? (float)CurrentLevelExp / CurrentLevelNeedExp : 1f);
 
+        public int RemainingExpToNextLevel => IsMaxLevel
+            ? 0
+            : Math.Max(0, CurrentLevelNeedExp - CurrentLevelExp);
+
         public event Action OnProgressionChanged;
         public event Action<int> OnLevelUp;
+        public event Action<int, int> OnLevelUpDetailed;
 
         public ProgressionManager(GameDataRepository repo, int initialTotalExp)
         {
@@ -47,7 +52,10 @@ namespace BlacksmithDream.Core
             SetTotalExpInternal(TotalExp + amount, fireLevelUp: true);
 
             if (CurrentLevel > previousLevel)
+            {
                 OnLevelUp?.Invoke(CurrentLevel);
+                OnLevelUpDetailed?.Invoke(previousLevel, CurrentLevel);
+            }
 
             OnProgressionChanged?.Invoke();
             return true;

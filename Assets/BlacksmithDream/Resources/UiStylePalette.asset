@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40aa8a170023d544f99d6dac5997bd8e, type: 3}
+  m_Name: UiStylePalette
+  m_EditorClassIdentifier: Assembly-CSharp::BlacksmithDream.UI.UiStylePalette
+  fontBold: {fileID: 11400000, guid: 970de360225fbd846800ca2f0c837300, type: 2}
+  fontBlack: {fileID: 11400000, guid: 970de360225fbd846800ca2f0c837300, type: 2}
+  tmpOutlineLargeLight: {fileID: 2100000, guid: 6f7b49937f62b62479ec250f52810af0, type: 2}
+  tmpOutlineMediumLight: {fileID: 2100000, guid: 1c2d01639dd5d9f4abb67998dcd0bcdc, type: 2}
+  tmpOutlineSmallLight: {fileID: 2100000, guid: 56be1f8cd918738428afdaebb818989c, type: 2}
+  tmpOutlineMediumDark: {fileID: 2100000, guid: 463794d18e4f3f4459372f8fdf105243, type: 2}
+  tmpOutlineConfirmDark: {fileID: 2100000, guid: 8c71320a1b18128449d6f088afdfbebb, type: 2}
+  rounded24Sprite: {fileID: 21300000, guid: 6b6f51f6e04af6648ab66eb8a218c3df, type: 3}
+  rounded16Sprite: {fileID: 21300000, guid: bd1b5eb060856f841b78802e45523ff4, type: 3}
+  rounded12Sprite: {fileID: 21300000, guid: 59756bca5c641ef4b90f513cfb18e1fb, type: 3}
+  rounded8Sprite: {fileID: 21300000, guid: 332ee558c627d524e8cebeafc1154a50, type: 3}
+  primaryGreenButtonPrefab: {fileID: 1742113394993414649, guid: 70cdd15d45aa0194c80f89d680e5599c, type: 3}
+  secondaryBlueButtonPrefab: {fileID: 4002746115273920999, guid: edda977ccbd9a6443a0f90e776dd2f9e, type: 3}
+  confirmGoldButtonPrefab: {fileID: 6092593207391842676, guid: 33916e879cadea348aca913781033be4, type: 3}

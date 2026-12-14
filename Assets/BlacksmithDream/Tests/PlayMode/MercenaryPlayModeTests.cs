@@ -26,18 +26,24 @@ namespace BlacksmithDream.Tests
             var mercType = Type.GetType("BlacksmithDream.World.MercenaryOfficeStation, Assembly-CSharp");
             var mercUiType = Type.GetType("BlacksmithDream.UI.MercenaryOfficeUI, Assembly-CSharp");
             var hudWidgetType = Type.GetType("BlacksmithDream.UI.ExpeditionHudWidget, Assembly-CSharp");
+            var levelUpType = Type.GetType("BlacksmithDream.UI.LevelUpPopupUI, Assembly-CSharp");
+            var hudType = Type.GetType("BlacksmithDream.UI.GameHudController, Assembly-CSharp");
 
             var gm = UnityEngine.Object.FindAnyObjectByType(gmType) as MonoBehaviour;
             var bs = UnityEngine.Object.FindAnyObjectByType(bsType) as MonoBehaviour;
             var merc = UnityEngine.Object.FindAnyObjectByType(mercType) as MonoBehaviour;
             var mercUi = UnityEngine.Object.FindAnyObjectByType(mercUiType) as MonoBehaviour;
             var hudWidget = UnityEngine.Object.FindAnyObjectByType(hudWidgetType) as MonoBehaviour;
+            var levelUpUi = UnityEngine.Object.FindAnyObjectByType(levelUpType) as MonoBehaviour;
+            var hud = UnityEngine.Object.FindAnyObjectByType(hudType) as MonoBehaviour;
 
             Assert.IsNotNull(gm, "GameManager missing");
             Assert.IsNotNull(bs, "BlacksmithController missing");
             Assert.IsNotNull(merc, "MercenaryOfficeStation missing");
             Assert.IsNotNull(mercUi, "MercenaryOfficeUI missing");
             Assert.IsNotNull(hudWidget, "ExpeditionHudWidget missing");
+            Assert.IsNotNull(levelUpUi, "LevelUpPopupUI missing");
+            Assert.IsNotNull(hud, "GameHudController missing");
 
             // Ensure clean fresh state (0 gold, 0 ores, 0 crates, 0 EXP, MineLevel 1)
             gmType.GetMethod("ResetAllProgressForTesting").Invoke(gm, null);
@@ -116,13 +122,29 @@ namespace BlacksmithDream.Tests
             Assert.IsTrue((bool)mercType.GetMethod("TrySponsor").Invoke(merc, null), "First TrySponsor must succeed");
             Assert.IsFalse((bool)mercType.GetMethod("TrySponsor").Invoke(merc, null), "Duplicate TrySponsor must be rejected");
             yield return null;
+            yield return null;
 
             Assert.AreEqual("Running", mercType.GetProperty("Phase").GetValue(merc).ToString());
-            Assert.AreEqual(1f, Time.timeScale, 0.001f);
+            Assert.AreEqual(1f, Time.timeScale, 0.001f, "Expedition timer must keep running even when Level-Up popup opens");
             Assert.AreEqual(5, (int)inv.GetType().GetMethod("GetCount").Invoke(inv, new object[] { 201001001 }), "Exactly 5 Iron Crates must remain");
             Assert.AreEqual(30, (int)prog.GetType().GetProperty("TotalExp").GetValue(prog), "Total EXP must be 30 (20 + 10 Donate)");
             Assert.AreEqual(2, (int)prog.GetType().GetProperty("CurrentLevel").GetValue(prog), "Player must level up to Lv.2 at 30 EXP");
             Assert.IsTrue((bool)hudWidgetType.GetProperty("IsWidgetVisible").GetValue(hudWidget), "Bottom-right ExpeditionHudWidget must show while Running");
+
+            // 6b. Verify Level-Up Popup opened cleanly AFTER Offer UI closed (never overlapping!) & keeps expedition timer running
+            Assert.IsTrue((bool)levelUpType.GetProperty("IsOpen").GetValue(levelUpUi), "Level-Up popup must open after reaching Lv.2");
+            Assert.IsTrue((bool)gmType.GetProperty("IsGameplayInputBlocked").GetValue(gm), "Character drag input must be blocked while Level-Up popup is open");
+            Assert.AreEqual("Lv. 1", (string)levelUpType.GetProperty("BeforeLevelDisplay").GetValue(levelUpUi));
+            Assert.AreEqual("Lv. 2", (string)levelUpType.GetProperty("NewLevelDisplay").GetValue(levelUpUi));
+            StringAssert.Contains("70 EXP", (string)levelUpType.GetProperty("NextExpDisplay").GetValue(levelUpUi));
+            for (int f = 0; f < 10; f++) yield return null;
+            yield return CaptureShot("05_levelup_ui.png");
+
+            // Confirm Level-Up popup -> restores gameplay input while expedition continues
+            levelUpType.GetMethod("ConfirmClose").Invoke(levelUpUi, null);
+            yield return null;
+            Assert.IsFalse((bool)levelUpType.GetProperty("IsOpen").GetValue(levelUpUi));
+            Assert.IsFalse((bool)gmType.GetProperty("IsGameplayInputBlocked").GetValue(gm), "Drag input must recover after closing Level-Up popup");
 
             // 7. Re-entering pad during Running must NOT open any UI; sell remaining 5 crates (+75 G, 0 EXP)
             bs.transform.position = outsidePos;
@@ -215,9 +237,21 @@ namespace BlacksmithDream.Tests
             yield return null;
             Assert.AreEqual("OfferOpen", mercType.GetProperty("Phase").GetValue(merc).ToString(), "Re-entering pad after cooldown must open Offer UI again");
 
-            // Cleanup pause state before test exit
+            // Cleanup pause state and verify Lv.10 MAX HUD state + coalesced multi-level popup!
             mercType.GetMethod("CloseOfferUi").Invoke(merc, null);
             yield return null;
+
+            prog.GetType().GetMethod("AddExp").Invoke(prog, new object[] { 2000 });
+            yield return null;
+            yield return null;
+            Assert.AreEqual(10, (int)prog.GetType().GetProperty("CurrentLevel").GetValue(prog));
+            Assert.AreEqual("MAX", (string)hudType.GetProperty("DisplayedExpLabel").GetValue(hud));
+            Assert.IsTrue((bool)levelUpType.GetProperty("IsOpen").GetValue(levelUpUi), "Coalesced multi-level jump to MAX must open Level-Up popup");
+            Assert.AreEqual("Lv. 2", (string)levelUpType.GetProperty("BeforeLevelDisplay").GetValue(levelUpUi));
+            Assert.AreEqual("Lv. 10", (string)levelUpType.GetProperty("NewLevelDisplay").GetValue(levelUpUi));
+            levelUpType.GetMethod("ConfirmClose").Invoke(levelUpUi, null);
+            yield return null;
+            yield return CaptureShot("06_max_level_hud.png");
         }
 
         private static IEnumerator CaptureShot(string fileName)

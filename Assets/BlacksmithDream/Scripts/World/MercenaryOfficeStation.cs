@@ -2,6 +2,7 @@ using System;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
 using BlacksmithDream.Player;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -31,7 +32,7 @@ namespace BlacksmithDream.World
         [SerializeField] private WorkPad workPad;
         [SerializeField] private Image padRadialFillImage;
         [SerializeField] private Image padRadialBgImage;
-        [SerializeField] private Text padWorldStatusText;
+        [SerializeField] private TMP_Text padWorldStatusText;
 
         [Header("Pad Visual Colors")]
         [SerializeField] private Color runningGaugeColor = new Color(0.91f, 0.74f, 0.29f, 1f);

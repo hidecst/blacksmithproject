@@ -23,7 +23,9 @@ namespace BlacksmithDream.Core
 
         public int MineLevel { get; private set; } = 1;
         public bool IsStage1GoalReached => Inventory != null && Inventory.GetCount(ItemIds.IronCrate) >= config.stage1GoalIronCrateCount;
-        public bool IsGameplayInputBlocked { get; private set; }
+        public bool IsMercenaryModalOpen { get; private set; }
+        public bool IsLevelUpModalOpen { get; private set; }
+        public bool IsGameplayInputBlocked => IsMercenaryModalOpen || IsLevelUpModalOpen;
 
         public event Action OnInitialized;
         public event Action OnStage1GoalReached;
@@ -151,8 +153,23 @@ namespace BlacksmithDream.Core
 
         public void SetModalUiOpen(bool open)
         {
-            IsGameplayInputBlocked = open;
-            if (open && config != null && config.pauseGameWhileMercenaryUiOpen)
+            IsMercenaryModalOpen = open;
+            RefreshModalTimeScale();
+        }
+
+        /// <summary>
+        /// Blocks character drag movement while Level-Up popup is open, while keeping Time.timeScale = 1
+        /// so running expeditions continue smoothly per LevelUp-UI.md.
+        /// </summary>
+        public void SetLevelUpModalOpen(bool open)
+        {
+            IsLevelUpModalOpen = open;
+            RefreshModalTimeScale();
+        }
+
+        private void RefreshModalTimeScale()
+        {
+            if (IsMercenaryModalOpen && config != null && config.pauseGameWhileMercenaryUiOpen)
                 Time.timeScale = 0f;
             else
                 Time.timeScale = 1f;
@@ -183,7 +200,9 @@ namespace BlacksmithDream.Core
 
         public void ResetAllProgressForTesting()
         {
-            SetModalUiOpen(false);
+            IsMercenaryModalOpen = false;
+            IsLevelUpModalOpen = false;
+            RefreshModalTimeScale();
             _stage1GoalNotified = false;
             SaveSystem.DeleteSave();
             MineLevel = config.initialMineLevel;
