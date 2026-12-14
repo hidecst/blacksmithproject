@@ -20,7 +20,7 @@ namespace BlacksmithDream.Data
         public float dragDeadZone = 0.08f;
 
         [Tooltip("이동 가능한 플레이 영역 반경 (m)")]
-        public float arenaBoundsHalfExtent = 12.0f;
+        public float arenaBoundsHalfExtent = 12.5f;
 
         [Header("Camera (3D Quarter-View Follow)")]
         public Vector3 cameraOffset = new Vector3(0f, 12.5f, -9.2f);
@@ -58,7 +58,7 @@ namespace BlacksmithDream.Data
 
         [Header("Mercenary Office / Expedition Rules")]
         [Tooltip("3시 용병 사무소 발판 위치 (임시 배치값)")]
-        public Vector3 mercenaryPadPosition = new Vector3(6.2f, 0f, 0f);
+        public Vector3 mercenaryPadPosition = new Vector3(6.5f, 0f, 0f);
 
         [Tooltip("결과 공개 검은 박스 쉐이킹 연출 시간 (초, unscaledDeltaTime)")]
         public float mercenaryRevealShakeSeconds = 3.0f;
@@ -161,13 +161,13 @@ namespace BlacksmithDream.Data
 
         [Header("Station Layout (Temporary Distances)")]
         [Tooltip("12시 광산 발판 위치 (임시 배치값)")]
-        public Vector3 minePadPosition = new Vector3(0f, 0f, 6.2f);
+        public Vector3 minePadPosition = new Vector3(0f, 0f, 6.5f);
 
         [Tooltip("9시 대장간 발판 위치 (임시 배치값)")]
-        public Vector3 forgePadPosition = new Vector3(-6.2f, 0f, 0f);
+        public Vector3 forgePadPosition = new Vector3(-6.5f, 0f, 0f);
 
         [Tooltip("6시 장비 상점(판매소) 발판 위치 (임시 배치값)")]
-        public Vector3 shopPadPosition = new Vector3(0f, 0f, -6.2f);
+        public Vector3 shopPadPosition = new Vector3(0f, 0f, -8.4f);
 
         [Tooltip("공통 작업 발판 반경 (m)")]
         public float workPadRadius = 1.45f;
@@ -185,10 +185,10 @@ namespace BlacksmithDream.Data
         [Tooltip("3시 용병 사무소 Lv01 목표 높이 (m)")]
         public float mercenaryLv01TargetHeight = 3.45f;
 
-        [Tooltip("각 시설 Lv01 모델 Y 회전 보정각 (도) — 쿼터뷰 카메라 + 작업 발판을 동시에 향하는 정면/3/4 정면 정렬")]
+        [Tooltip("각 시설 Lv01 모델 Y 회전 보정각 (도) — 모든 시설이 각 발판의 12시(+Z)에 서서 남쪽(-Z, 카메라 정면)을 향함")]
         public float mineLv01Yaw = 180f;
-        public float forgeLv01Yaw = 145f;
-        public float shopLv01Yaw = -145f;
-        public float mercenaryLv01Yaw = -145f;
+        public float forgeLv01Yaw = 180f;
+        public float shopLv01Yaw = 180f;
+        public float mercenaryLv01Yaw = 180f;
     }
 }
