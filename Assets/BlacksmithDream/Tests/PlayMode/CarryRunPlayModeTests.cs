@@ -33,7 +33,7 @@ namespace BlacksmithDream.Tests
             Assert.IsNotNull(lHandle);
             Assert.IsNotNull(rHandle);
 
-            bs.transform.position = new Vector3(-2.0f, 0f, 0f);
+            bs.transform.position = new Vector3(-2.5f, 0f, 2.2f);
             bs.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
 
             for (int f = 0; f < 10; f++) yield return null;

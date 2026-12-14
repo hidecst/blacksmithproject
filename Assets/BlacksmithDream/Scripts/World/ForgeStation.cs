@@ -138,7 +138,7 @@ namespace BlacksmithDream.World
                 if (gm.Inventory.TryConsumeAndCraft(_activeRecipe))
                 {
                     gm.Progression.AddActionExp("Craft");
-                    SpawnCraftedCrateBubble(gm);
+                    SpawnCraftedCrateBubble(gm, _activeRecipe.resultItemIdx);
                 }
 
                 _activeRecipe = null;
@@ -203,7 +203,7 @@ namespace BlacksmithDream.World
             _activeInFlightOre = oreGo;
         }
 
-        private void SpawnCraftedCrateBubble(GameManager gm)
+        private void SpawnCraftedCrateBubble(GameManager gm, int crateItemIdx)
         {
             Vector3 startPos = crateSpawnOrigin != null
                 ? crateSpawnOrigin.position
@@ -218,10 +218,14 @@ namespace BlacksmithDream.World
                 ? _occupant.GetTopCarriedCrateWorldPos()
                 : startPos + Vector3.up;
 
-            GameObject crate = ironCratePrefab != null
-                ? Instantiate(ironCratePrefab, startPos, Quaternion.identity)
+            GameObject prefab = gm != null ? gm.GetItemVisualPrefab(crateItemIdx) : null;
+            if (prefab == null)
+                prefab = ironCratePrefab;
+
+            GameObject crate = prefab != null
+                ? Instantiate(prefab, startPos, Quaternion.identity)
                 : CreatePlaceholderCrate();
-            crate.name = "CraftedIronCrate_ToStack";
+            crate.name = $"CraftedCrate_{crateItemIdx}_ToStack";
 
             float crateScale = gm.Config != null ? Mathf.Max(0.1f, gm.Config.carriedCrateScale) : 0.68f;
             crate.transform.localScale = Vector3.one * crateScale;

@@ -23,11 +23,14 @@ namespace BlacksmithDream.Core
 
         public int MineLevel { get; private set; } = 1;
         public bool IsStage1GoalReached => Inventory != null && Inventory.GetCount(ItemIds.IronCrate) >= config.stage1GoalIronCrateCount;
+        public bool IsGameplayInputBlocked { get; private set; }
 
         public event Action OnInitialized;
         public event Action OnStage1GoalReached;
+        public event Action OnResetForTesting;
 
         private bool _stage1GoalNotified;
+        private int _lastConfiguredInitialMineLevel;
 
         private void Awake()
         {
@@ -60,7 +63,9 @@ namespace BlacksmithDream.Core
             }
 
             var save = SaveSystem.Load(config.initialGold, config.initialMineLevel);
-            MineLevel = Math.Max(1, save.mineLevel);
+            _lastConfiguredInitialMineLevel = Mathf.Clamp(config.initialMineLevel, 1, 10);
+            // Respect PrototypeConfig.initialMineLevel when testing higher mine levels in Editor
+            MineLevel = _lastConfiguredInitialMineLevel;
 
             Inventory = new InventoryManager(config.initialOreBagCapacity, config.crateCapacity, save.gold);
             Progression = new ProgressionManager(DataRepo, save.totalExp);
@@ -73,6 +78,19 @@ namespace BlacksmithDream.Core
             Screen.orientation = ScreenOrientation.Portrait;
 
             OnInitialized?.Invoke();
+        }
+
+        private void Update()
+        {
+            if (config != null)
+            {
+                int cfgLevel = Mathf.Clamp(config.initialMineLevel, 1, 10);
+                if (cfgLevel != _lastConfiguredInitialMineLevel)
+                {
+                    _lastConfiguredInitialMineLevel = cfgLevel;
+                    MineLevel = cfgLevel;
+                }
+            }
         }
 
         private void HandleInventoryChanged()
@@ -106,6 +124,40 @@ namespace BlacksmithDream.Core
             return config != null && config.sellTickSeconds > 0f ? config.sellTickSeconds : 0.35f;
         }
 
+        public float GetEffectiveExpeditionSeconds()
+        {
+            if (config != null && config.overrideExpeditionSeconds > 0f)
+                return config.overrideExpeditionSeconds;
+            return DataRepo != null && DataRepo.DonateConfig != null && DataRepo.DonateConfig.comeBackTime > 0
+                ? DataRepo.DonateConfig.comeBackTime
+                : 5f;
+        }
+
+        public float GetEffectiveExpeditionCooldownSeconds()
+        {
+            if (config != null && config.overrideExpeditionCooldownSeconds > 0f)
+                return config.overrideExpeditionCooldownSeconds;
+            return DataRepo != null && DataRepo.DonateConfig != null && DataRepo.DonateConfig.coolTime > 0
+                ? DataRepo.DonateConfig.coolTime
+                : 3f;
+        }
+
+        public float GetEffectiveRevealShakeSeconds()
+        {
+            return config != null && config.mercenaryRevealShakeSeconds > 0f
+                ? config.mercenaryRevealShakeSeconds
+                : 3f;
+        }
+
+        public void SetModalUiOpen(bool open)
+        {
+            IsGameplayInputBlocked = open;
+            if (open && config != null && config.pauseGameWhileMercenaryUiOpen)
+                Time.timeScale = 0f;
+            else
+                Time.timeScale = 1f;
+        }
+
         public GameObject GetItemVisualPrefab(int itemIdx)
         {
             return visualCatalog != null ? visualCatalog.GetPrefab(itemIdx) : null;
@@ -131,12 +183,20 @@ namespace BlacksmithDream.Core
 
         public void ResetAllProgressForTesting()
         {
+            SetModalUiOpen(false);
             _stage1GoalNotified = false;
             SaveSystem.DeleteSave();
             MineLevel = config.initialMineLevel;
             Inventory.ResetItemsForTesting(config.initialGold);
             Progression.ResetExp();
             PersistState();
+            OnResetForTesting?.Invoke();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Time.timeScale = 1f;
         }
 
         private void OnApplicationPause(bool pauseStatus)

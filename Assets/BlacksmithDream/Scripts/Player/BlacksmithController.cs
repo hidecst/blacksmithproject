@@ -46,6 +46,7 @@ namespace BlacksmithDream.Player
         private static readonly int PickupHash = Animator.StringToHash("Pickup");
 
         private readonly List<Transform> _carriedStack = new List<Transform>();
+        private readonly List<int> _carriedStackItemIds = new List<int>();
         private readonly List<float> _cratePopTimers = new List<float>();
 
         private bool _pointerDownLastFrame;
@@ -140,7 +141,16 @@ namespace BlacksmithDream.Player
 
         private void ReadInput()
         {
-            var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
+            var gm = GameManager.Instance;
+            if (gm != null && gm.IsGameplayInputBlocked)
+            {
+                IsDragging = false;
+                MoveInput = Vector2.zero;
+                _pointerDownLastFrame = false;
+                return;
+            }
+
+            var cfg = gm != null ? gm.Config : null;
             float maxRadius = cfg != null ? cfg.dragJoystickRadius : 110f;
             float deadZone = cfg != null ? cfg.dragDeadZone : 0.08f;
 
@@ -326,36 +336,7 @@ namespace BlacksmithDream.Player
             }
 
             int desiredCount = Mathf.Clamp(totalCrates, 0, maxStack);
-
-            // Spawn newly added crates onto the top of the carried stack
-            while (_carriedStack.Count < desiredCount)
-            {
-                GameObject prefab = ironCratePrefab;
-                if (prefab == null && gm != null)
-                    prefab = gm.GetItemVisualPrefab(ItemIds.IronCrate);
-
-                GameObject go;
-                if (prefab != null)
-                {
-                    go = Instantiate(prefab, carryCrateSocket);
-                }
-                else
-                {
-                    go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    go.transform.SetParent(carryCrateSocket, false);
-                    var col = go.GetComponent<Collider>();
-                    if (col != null) Destroy(col);
-                }
-
-                int layerIndex = _carriedStack.Count;
-                go.name = $"CarriedCrate_{layerIndex + 1}";
-                go.transform.localPosition = new Vector3(0f, layerIndex * stepY, 0f);
-                go.transform.localRotation = Quaternion.identity; // Fixed yaw/horizontal rotation
-                go.transform.localScale = Vector3.one * (crateScale * 0.25f);
-
-                _carriedStack.Add(go.transform);
-                _cratePopTimers.Add(0f);
-            }
+            var crateOrder = gm != null && gm.Inventory != null ? gm.Inventory.CarriedCrateOrder : null;
 
             // Pop off excess crates from the top when sold/donated/reset
             while (_carriedStack.Count > desiredCount)
@@ -364,7 +345,36 @@ namespace BlacksmithDream.Player
                 if (_carriedStack[last] != null)
                     Destroy(_carriedStack[last].gameObject);
                 _carriedStack.RemoveAt(last);
+                _carriedStackItemIds.RemoveAt(last);
                 _cratePopTimers.RemoveAt(last);
+            }
+
+            // Ensure each existing layer matches the exact grade ItemIdx in CarriedCrateOrder
+            for (int i = 0; i < _carriedStack.Count; i++)
+            {
+                int desiredItemIdx = (crateOrder != null && i < crateOrder.Count) ? crateOrder[i] : ItemIds.IronCrate;
+                if (_carriedStackItemIds[i] != desiredItemIdx)
+                {
+                    if (_carriedStack[i] != null)
+                        Destroy(_carriedStack[i].gameObject);
+
+                    var replacement = SpawnCarriedCrateVisual(gm, desiredItemIdx, i, stepY, crateScale, startFullScale: true);
+                    _carriedStack[i] = replacement;
+                    _carriedStackItemIds[i] = desiredItemIdx;
+                    _cratePopTimers[i] = 1f;
+                }
+            }
+
+            // Spawn newly added crates onto the top of the carried stack with their exact grade prefab
+            while (_carriedStack.Count < desiredCount)
+            {
+                int layerIndex = _carriedStack.Count;
+                int desiredItemIdx = (crateOrder != null && layerIndex < crateOrder.Count) ? crateOrder[layerIndex] : ItemIds.IronCrate;
+                var spawned = SpawnCarriedCrateVisual(gm, desiredItemIdx, layerIndex, stepY, crateScale, startFullScale: false);
+
+                _carriedStack.Add(spawned);
+                _carriedStackItemIds.Add(desiredItemIdx);
+                _cratePopTimers.Add(0f);
             }
 
             // Animate pop-in bounce + keep layer 0 locked to hand handles + preserve upper-stack sway when running
@@ -398,6 +408,32 @@ namespace BlacksmithDream.Player
                     tr.localPosition = Vector3.Lerp(tr.localPosition, targetPos, 14f * Time.deltaTime);
                 }
             }
+        }
+
+        private Transform SpawnCarriedCrateVisual(GameManager gm, int crateItemIdx, int layerIndex, float stepY, float crateScale, bool startFullScale)
+        {
+            GameObject prefab = gm != null ? gm.GetItemVisualPrefab(crateItemIdx) : null;
+            if (prefab == null)
+                prefab = ironCratePrefab;
+
+            GameObject go;
+            if (prefab != null)
+            {
+                go = Instantiate(prefab, carryCrateSocket);
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.transform.SetParent(carryCrateSocket, false);
+                var col = go.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+            }
+
+            go.name = $"CarriedCrate_{layerIndex + 1}_{crateItemIdx}";
+            go.transform.localPosition = new Vector3(0f, layerIndex * stepY, 0f);
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one * (startFullScale ? crateScale : crateScale * 0.25f);
+            return go.transform;
         }
 
         private void UpdatePlaceholderAnimation(bool isMoving)

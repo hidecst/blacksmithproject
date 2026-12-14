@@ -172,6 +172,26 @@ namespace BlacksmithDream.Data
             return total > 0 ? (success * 100f / total) : 0f;
         }
 
+        public void GetDonateSuccessRewardRange(int mercenaryGroupIdx, out int minGold, out int maxGold)
+        {
+            minGold = int.MaxValue;
+            maxGold = 0;
+
+            if (_donateChancesByGroup.TryGetValue(mercenaryGroupIdx, out var rows))
+            {
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    if (rows[i].successType < 2 || rows[i].chance <= 0) continue;
+                    var reward = GetDonateReward(rows[i].donateRewardGroupIdx);
+                    if (reward == null) continue;
+                    if (reward.itemCnt < minGold) minGold = reward.itemCnt;
+                    if (reward.itemCnt > maxGold) maxGold = reward.itemCnt;
+                }
+            }
+
+            if (minGold == int.MaxValue) minGold = 0;
+        }
+
         public DonateOutcome RollDonateOutcome(int mercenaryGroupIdx)
         {
             if (!_donateChancesByGroup.TryGetValue(mercenaryGroupIdx, out var rows) || rows.Count == 0)

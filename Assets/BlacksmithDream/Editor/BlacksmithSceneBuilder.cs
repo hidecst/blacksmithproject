@@ -96,10 +96,66 @@ namespace BlacksmithDream.EditorTools
         public const string GoldOrePrefabPath = PrefabsItemsDir + "/GoldOre_101004001.prefab";
         public const string MithrilOrePrefabPath = PrefabsItemsDir + "/MithrilOre_101005001.prefab";
 
-        private const string IronCrateFbxPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001.fbx";
-        private const string IronCrateTexPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001_BaseMap.png";
-        private const string IronCrateMatPath = MaterialsDir + "/Mat_IronCrate_201001001.mat";
+        private const string SharedCrateFbxPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001.fbx";
+
+        private struct CrateAssetSpec
+        {
+            public int ItemIdx;
+            public string Name;
+            public string TexPath;
+            public string MatPath;
+            public string PrefabPath;
+        }
+
+        private static readonly CrateAssetSpec[] AllCrateSpecs =
+        {
+            new CrateAssetSpec
+            {
+                ItemIdx = ItemIds.IronCrate,
+                Name = "IronCrate",
+                TexPath = RootDir + "/Art/Items/IronCrate/IronCrate_201001001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_IronCrate_201001001.mat",
+                PrefabPath = PrefabsItemsDir + "/IronCrate_201001001.prefab"
+            },
+            new CrateAssetSpec
+            {
+                ItemIdx = ItemIds.CopperCrate,
+                Name = "CopperCrate",
+                TexPath = RootDir + "/Art/Items/IronCrate/CopperCrate_201002001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_CopperCrate_201002001.mat",
+                PrefabPath = PrefabsItemsDir + "/CopperCrate_201002001.prefab"
+            },
+            new CrateAssetSpec
+            {
+                ItemIdx = ItemIds.SilverCrate,
+                Name = "SilverCrate",
+                TexPath = RootDir + "/Art/Items/IronCrate/SilverCrate_201003001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_SilverCrate_201003001.mat",
+                PrefabPath = PrefabsItemsDir + "/SilverCrate_201003001.prefab"
+            },
+            new CrateAssetSpec
+            {
+                ItemIdx = ItemIds.GoldCrate,
+                Name = "GoldCrate",
+                TexPath = RootDir + "/Art/Items/IronCrate/GoldCrate_201004001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_GoldCrate_201004001.mat",
+                PrefabPath = PrefabsItemsDir + "/GoldCrate_201004001.prefab"
+            },
+            new CrateAssetSpec
+            {
+                ItemIdx = ItemIds.MythrilCrate,
+                Name = "MithrilCrate",
+                TexPath = RootDir + "/Art/Items/IronCrate/MithrilCrate_201005001_BaseMap.png",
+                MatPath = MaterialsDir + "/Mat_MithrilCrate_201005001.mat",
+                PrefabPath = PrefabsItemsDir + "/MithrilCrate_201005001.prefab"
+            }
+        };
+
         public const string IronCratePrefabPath = PrefabsItemsDir + "/IronCrate_201001001.prefab";
+        public const string CopperCratePrefabPath = PrefabsItemsDir + "/CopperCrate_201002001.prefab";
+        public const string SilverCratePrefabPath = PrefabsItemsDir + "/SilverCrate_201003001.prefab";
+        public const string GoldCratePrefabPath = PrefabsItemsDir + "/GoldCrate_201004001.prefab";
+        public const string MithrilCratePrefabPath = PrefabsItemsDir + "/MithrilCrate_201005001.prefab";
 
         private const string BlacksmithArtDir = RootDir + "/Art/Characters/Blacksmith";
         private const string BlacksmithRigFbxPath = BlacksmithArtDir + "/Blacksmith-Rig.fbx";
@@ -113,14 +169,14 @@ namespace BlacksmithDream.EditorTools
         public const string BlacksmithAnimatorPath = BlacksmithArtDir + "/BlacksmithAnimator.controller";
         public const string BlacksmithPrefabPath = PrefabsCharactersDir + "/Blacksmith.prefab";
 
-        [MenuItem("BlacksmithDream/Build All 5 Ore Prefabs")]
+        [MenuItem("BlacksmithDream/Build All 5 Ore & 5 Crate Prefabs")]
         public static void BuildAllOrePrefabsMenu()
         {
             EnsureDirectories();
             var config = LoadOrCreateConfig();
             var orePrefabs = CreateOrUpdateAllOrePrefabs(config);
-            var cratePrefab = CreateOrUpdateIronCratePrefab(config);
-            CreateOrUpdateVisualCatalog(orePrefabs, cratePrefab);
+            var cratePrefabs = CreateOrUpdateAllCratePrefabs(config);
+            CreateOrUpdateVisualCatalog(orePrefabs, cratePrefabs);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
         }
@@ -130,8 +186,9 @@ namespace BlacksmithDream.EditorTools
         {
             EnsureDirectories();
             var config = LoadOrCreateConfig();
-            var cratePrefab = CreateOrUpdateIronCratePrefab(config);
-            CreateOrUpdateBlacksmithPrefab(config, cratePrefab);
+            var cratePrefabs = CreateOrUpdateAllCratePrefabs(config);
+            cratePrefabs.TryGetValue(ItemIds.IronCrate, out var ironCratePrefab);
+            CreateOrUpdateBlacksmithPrefab(config, ironCratePrefab);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
         }
@@ -160,8 +217,9 @@ namespace BlacksmithDream.EditorTools
             var mats = CreateOrLoadMaterials();
             var orePrefabs = CreateOrUpdateAllOrePrefabs(config);
             orePrefabs.TryGetValue(ItemIds.IronOre, out var ironOrePrefab);
-            var ironCratePrefab = CreateOrUpdateIronCratePrefab(config);
-            var visualCatalog = CreateOrUpdateVisualCatalog(orePrefabs, ironCratePrefab);
+            var cratePrefabs = CreateOrUpdateAllCratePrefabs(config);
+            cratePrefabs.TryGetValue(ItemIds.IronCrate, out var ironCratePrefab);
+            var visualCatalog = CreateOrUpdateVisualCatalog(orePrefabs, cratePrefabs);
             var blacksmithPrefab = CreateOrUpdateBlacksmithPrefab(config, ironCratePrefab);
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -192,14 +250,16 @@ namespace BlacksmithDream.EditorTools
             // 4. Camera (3D Quarter-View Follow)
             BuildCamera(blacksmith.transform, config);
 
-            // 5. Stations (12 o'clock Mine, 9 o'clock Forge, 6 o'clock Shop)
+            // 5. Stations (12 o'clock Mine, 9 o'clock Forge, 6 o'clock Shop, 3 o'clock Mercenary Office)
+            var ringSprite = CreateOrLoadRingSprite();
             var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab);
             var forgeStation = BuildForgeStation(mats, config, blacksmith, ironOrePrefab, ironCratePrefab);
             var shopStation = BuildShopStation(mats, config, blacksmith, ironCratePrefab);
+            var mercenaryStation = BuildMercenaryOfficeStation(mats, config, blacksmith, ringSprite);
 
             // 6. UI Canvas & EventSystem
             BuildEventSystem();
-            BuildUiCanvas(blacksmith, mineStation, forgeStation, shopStation);
+            BuildUiCanvas(blacksmith, mineStation, forgeStation, shopStation, mercenaryStation);
 
             // 7. Save Scene & Register in Build Settings
             EditorSceneManager.SaveScene(scene, MainScenePath);
@@ -308,7 +368,9 @@ namespace BlacksmithDream.EditorTools
             return savedPrefab;
         }
 
-        public static ItemVisualCatalog CreateOrUpdateVisualCatalog(Dictionary<int, GameObject> orePrefabs, GameObject ironCratePrefab)
+        public static ItemVisualCatalog CreateOrUpdateVisualCatalog(
+            Dictionary<int, GameObject> orePrefabs,
+            Dictionary<int, GameObject> cratePrefabs)
         {
             var catalog = AssetDatabase.LoadAssetAtPath<ItemVisualCatalog>(VisualCatalogAssetPath);
             if (catalog == null)
@@ -327,28 +389,26 @@ namespace BlacksmithDream.EditorTools
                 }
             }
 
-            if (ironCratePrefab != null)
-                entries.Add(new ItemVisualEntry { itemIdx = ItemIds.IronCrate, prefab = ironCratePrefab });
+            if (cratePrefabs != null)
+            {
+                foreach (var kv in cratePrefabs)
+                {
+                    if (kv.Value != null)
+                        entries.Add(new ItemVisualEntry { itemIdx = kv.Key, prefab = kv.Value });
+                }
+            }
 
             catalog.SetEntries(entries);
             EditorUtility.SetDirty(catalog);
             return catalog;
         }
 
-        public static GameObject CreateOrUpdateIronCratePrefab(PrototypeConfig config)
+        public static Dictionary<int, GameObject> CreateOrUpdateAllCratePrefabs(PrototypeConfig config)
         {
-            var texImporter = AssetImporter.GetAtPath(IronCrateTexPath) as TextureImporter;
-            if (texImporter != null)
-            {
-                bool dirty = false;
-                if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
-                if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
-                if (texImporter.maxTextureSize != 512) { texImporter.maxTextureSize = 512; dirty = true; }
-                if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
-                if (dirty) texImporter.SaveAndReimport();
-            }
+            var result = new Dictionary<int, GameObject>();
 
-            var modelImporter = AssetImporter.GetAtPath(IronCrateFbxPath) as ModelImporter;
+            // Configure shared crate FBX once
+            var modelImporter = AssetImporter.GetAtPath(SharedCrateFbxPath) as ModelImporter;
             if (modelImporter != null)
             {
                 bool dirty = false;
@@ -361,51 +421,76 @@ namespace BlacksmithDream.EditorTools
                 if (dirty) modelImporter.SaveAndReimport();
             }
 
-            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(IronCrateFbxPath);
-            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(IronCrateTexPath);
-            if (fbxAsset == null || texAsset == null)
+            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(SharedCrateFbxPath);
+            if (fbxAsset == null)
             {
-                Debug.LogWarning($"[BlacksmithSceneBuilder] IronCrate FBX/Texture not found at {IronCrateFbxPath}; skipping prefab.");
-                return null;
+                Debug.LogWarning($"[BlacksmithSceneBuilder] Shared Crate FBX not found at {SharedCrateFbxPath}; skipping crate prefabs.");
+                return result;
             }
 
-            var mat = CreateOrUpdateTexturedUrpMat(IronCrateMatPath, texAsset, 0.2f, 0.35f);
             float targetSize = config != null && config.ironCrateTargetWorldSize > 0.1f
                 ? config.ironCrateTargetWorldSize
                 : 0.72f;
 
-            var root = new GameObject("IronCrate_201001001");
-            var tag = root.AddComponent<ItemVisualTag>();
-            tag.SetItemIdx(ItemIds.IronCrate);
-
-            var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
-            modelInstance.name = "Model";
-            modelInstance.transform.SetParent(root.transform, false);
-            modelInstance.transform.localPosition = Vector3.zero;
-            // IronCrate FBX is exported Z-up; rotate -90 on X so wooden crate sits flat and helmet faces UP (+Y)
-            modelInstance.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            modelInstance.transform.localScale = Vector3.one;
-
-            foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
-                DestroyImmediateSafe(col);
-
-            if (ApplyMaterialAndComputeBounds(modelInstance, mat, out Bounds rawBounds))
+            for (int i = 0; i < AllCrateSpecs.Length; i++)
             {
-                float maxDim = Mathf.Max(rawBounds.size.x, Mathf.Max(rawBounds.size.y, rawBounds.size.z));
-                float uniformScale = maxDim > 0.0001f ? (targetSize / maxDim) : 1f;
-                modelInstance.transform.localScale = Vector3.one * uniformScale;
-                // Bottom-centered pivot so crates sit flat on ground and stack cleanly
-                modelInstance.transform.localPosition = new Vector3(
-                    -rawBounds.center.x * uniformScale,
-                    -rawBounds.min.y * uniformScale,
-                    -rawBounds.center.z * uniformScale
-                );
-                Debug.Log($"[BlacksmithSceneBuilder] IronCrate_201001001 rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetMaxDim={targetSize:F2}m");
+                var spec = AllCrateSpecs[i];
+
+                // Configure sRGB BaseColor texture (no tint multiplication; white BaseColor)
+                var texImporter = AssetImporter.GetAtPath(spec.TexPath) as TextureImporter;
+                if (texImporter != null)
+                {
+                    bool dirty = false;
+                    if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
+                    if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
+                    if (texImporter.maxTextureSize != 512) { texImporter.maxTextureSize = 512; dirty = true; }
+                    if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
+                    if (dirty) texImporter.SaveAndReimport();
+                }
+
+                var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(spec.TexPath);
+                if (texAsset == null)
+                {
+                    Debug.LogWarning($"[BlacksmithSceneBuilder] Crate texture not found at {spec.TexPath}; skipping {spec.Name}.");
+                    continue;
+                }
+
+                var mat = CreateOrUpdateTexturedUrpMat(spec.MatPath, texAsset, 0.2f, 0.35f);
+
+                var root = new GameObject($"{spec.Name}_{spec.ItemIdx}");
+                var tag = root.AddComponent<ItemVisualTag>();
+                tag.SetItemIdx(spec.ItemIdx);
+
+                var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+                modelInstance.name = "Model";
+                modelInstance.transform.SetParent(root.transform, false);
+                modelInstance.transform.localPosition = Vector3.zero;
+                // Shared crate FBX is exported Z-up; rotate -90 on X so wooden base sits flat and helmet faces UP (+Y)
+                modelInstance.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                modelInstance.transform.localScale = Vector3.one;
+
+                foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
+                    DestroyImmediateSafe(col);
+
+                if (ApplyMaterialAndComputeBounds(modelInstance, mat, out Bounds rawBounds))
+                {
+                    float maxDim = Mathf.Max(rawBounds.size.x, Mathf.Max(rawBounds.size.y, rawBounds.size.z));
+                    float uniformScale = maxDim > 0.0001f ? (targetSize / maxDim) : 1f;
+                    modelInstance.transform.localScale = Vector3.one * uniformScale;
+                    modelInstance.transform.localPosition = new Vector3(
+                        -rawBounds.center.x * uniformScale,
+                        -rawBounds.min.y * uniformScale,
+                        -rawBounds.center.z * uniformScale
+                    );
+                    Debug.Log($"[BlacksmithSceneBuilder] {spec.Name}_{spec.ItemIdx} rawSize={rawBounds.size} -> uniformScale={uniformScale:F4}, targetMaxDim={targetSize:F2}m");
+                }
+
+                var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, spec.PrefabPath);
+                Object.DestroyImmediate(root);
+                result[spec.ItemIdx] = savedPrefab;
             }
 
-            var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, IronCratePrefabPath);
-            Object.DestroyImmediate(root);
-            return savedPrefab;
+            return result;
         }
 
         public static GameObject CreateOrUpdateBlacksmithPrefab(PrototypeConfig config, GameObject ironCratePrefab)
@@ -829,6 +914,8 @@ namespace BlacksmithDream.EditorTools
             public Material LeatherApron;
             public Material Foliage;
             public Material BannerRed;
+            public Material PlasterWall;
+            public Material BannerBlue;
         }
 
         private static PaletteMaterials CreateOrLoadMaterials()
@@ -851,7 +938,9 @@ namespace BlacksmithDream.EditorTools
                 TealShirt = CreateMat("Mat_TealShirt", new Color(0.14f, 0.64f, 0.69f)),
                 LeatherApron = CreateMat("Mat_LeatherApron", new Color(0.45f, 0.24f, 0.12f)),
                 Foliage = CreateMat("Mat_Foliage", new Color(0.24f, 0.58f, 0.20f)),
-                BannerRed = CreateMat("Mat_BannerRed", new Color(0.76f, 0.18f, 0.16f))
+                BannerRed = CreateMat("Mat_BannerRed", new Color(0.76f, 0.18f, 0.16f)),
+                PlasterWall = CreateMat("Mat_PlasterWall", new Color(0.83f, 0.74f, 0.53f)),
+                BannerBlue = CreateMat("Mat_BannerBlue", new Color(0.15f, 0.24f, 0.48f))
             };
         }
 
@@ -914,8 +1003,8 @@ namespace BlacksmithDream.EditorTools
             CreatePrimNoCol(PrimitiveType.Cylinder, "CenterPlaza", env.transform, new Vector3(0f, 0.01f, 0f), new Vector3(5.6f, 0.02f, 5.6f), mats.Dirt);
             CreatePrimNoCol(PrimitiveType.Cube, "PathNorth", env.transform, new Vector3(0f, 0.015f, config.minePadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, config.minePadPosition.z + 1.0f), mats.Dirt);
             CreatePrimNoCol(PrimitiveType.Cube, "PathWest", env.transform, new Vector3(config.forgePadPosition.x * 0.5f, 0.015f, 0f), new Vector3(Mathf.Abs(config.forgePadPosition.x) + 1.0f, 0.03f, 2.4f), mats.Dirt);
-            // Subtle path hint for 3 o'clock Mercenary Office + full path to 6 o'clock Shop
-            CreatePrimNoCol(PrimitiveType.Cube, "PathEastHint", env.transform, new Vector3(2.2f, 0.012f, 0f), new Vector3(3.2f, 0.024f, 1.8f), mats.Dirt);
+            // Full paths to 3 o'clock Mercenary Office & 6 o'clock Shop
+            CreatePrimNoCol(PrimitiveType.Cube, "PathEast", env.transform, new Vector3(config.mercenaryPadPosition.x * 0.5f, 0.015f, 0f), new Vector3(Mathf.Abs(config.mercenaryPadPosition.x) + 1.0f, 0.03f, 2.4f), mats.Dirt);
             CreatePrimNoCol(PrimitiveType.Cube, "PathSouth", env.transform, new Vector3(0f, 0.015f, config.shopPadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, Mathf.Abs(config.shopPadPosition.z) + 1.0f), mats.Dirt);
 
             // Decorative trees around village perimeter
@@ -923,7 +1012,7 @@ namespace BlacksmithDream.EditorTools
             {
                 new Vector3(-6.8f, 0f, 6.2f),
                 new Vector3(5.8f, 0f, 6.6f),
-                new Vector3(7.2f, 0f, 2.4f),
+                new Vector3(8.6f, 0f, 3.6f),
                 new Vector3(6.4f, 0f, -5.8f),
                 new Vector3(-6.8f, 0f, -6.0f),
                 new Vector3(-7.6f, 0f, 3.8f)
@@ -1190,6 +1279,101 @@ namespace BlacksmithDream.EditorTools
             return shop;
         }
 
+        private static MercenaryOfficeStation BuildMercenaryOfficeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, Sprite ringSprite)
+        {
+            var stationGo = new GameObject("MercenaryOfficeStation_3OClock");
+            stationGo.transform.position = config.mercenaryPadPosition + new Vector3(2.35f, 0f, 0f);
+
+            // Stylized Mercenary Office building (warm plaster walls, terracotta sloped roof, dark doorway, blue guild banner)
+            CreatePrimNoCol(PrimitiveType.Cube, "FoundationPlinth", stationGo.transform, new Vector3(0.20f, 0.20f, 0f), new Vector3(2.65f, 0.40f, 3.05f), mats.StoneDark);
+            CreatePrimNoCol(PrimitiveType.Cube, "OfficeWalls", stationGo.transform, new Vector3(0.20f, 1.32f, 0f), new Vector3(2.42f, 1.86f, 2.82f), mats.PlasterWall);
+            CreatePrimNoCol(PrimitiveType.Cube, "TerracottaRoof", stationGo.transform, new Vector3(0.10f, 2.46f, 0f), new Vector3(3.15f, 0.36f, 3.45f), mats.RoofTerracotta, Quaternion.Euler(0f, 0f, 14f));
+            CreatePrimNoCol(PrimitiveType.Cube, "RoofRidge", stationGo.transform, new Vector3(0.26f, 2.74f, 0f), new Vector3(0.55f, 0.24f, 3.38f), mats.WoodDark);
+
+            // Wooden doorway facing the 3 o'clock pad (-X)
+            CreatePrimNoCol(PrimitiveType.Cube, "DoorFrame", stationGo.transform, new Vector3(-1.02f, 0.92f, 0f), new Vector3(0.14f, 1.44f, 1.04f), mats.Wood);
+            CreatePrimNoCol(PrimitiveType.Cube, "DoorPanel", stationGo.transform, new Vector3(-1.06f, 0.88f, 0f), new Vector3(0.10f, 1.30f, 0.82f), mats.WoodDark);
+
+            // Guild sign board above door
+            CreatePrimNoCol(PrimitiveType.Cube, "SignBoardTrim", stationGo.transform, new Vector3(-1.05f, 1.92f, 0f), new Vector3(0.10f, 0.48f, 1.72f), mats.BrassGold);
+            CreatePrimNoCol(PrimitiveType.Cube, "SignBoard", stationGo.transform, new Vector3(-1.09f, 1.92f, 0f), new Vector3(0.12f, 0.40f, 1.62f), mats.WoodDark);
+
+            // Royal-blue guild banner + gold emblem on front-south side
+            CreatePrimNoCol(PrimitiveType.Cube, "GuildBanner", stationGo.transform, new Vector3(-1.07f, 1.24f, -0.96f), new Vector3(0.10f, 1.02f, 0.56f), mats.BannerBlue);
+            CreatePrimNoCol(PrimitiveType.Cube, "BannerEmblem", stationGo.transform, new Vector3(-1.12f, 1.30f, -0.96f), new Vector3(0.06f, 0.28f, 0.28f), mats.BrassGold, Quaternion.Euler(45f, 0f, 0f));
+
+            // Warm lantern beside entrance
+            CreatePrimNoCol(PrimitiveType.Cube, "OfficeLantern", stationGo.transform, new Vector3(-1.08f, 1.38f, 0.86f), new Vector3(0.22f, 0.30f, 0.22f), mats.FireGlow);
+
+            // Common WorkPad at 3 o'clock
+            var pad = CreateCommonWorkPad(stationGo.transform, "MercenaryWorkPad", "용병소", config.mercenaryPadPosition, mats, blacksmith, config.workPadRadius);
+
+            // World-Space Radial Progress Gauge & Status Label on top of the pad (above InnerStone top y=0.135)
+            var defaultFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var padCanvasGo = new GameObject("MercenaryPadGaugeCanvas");
+            padCanvasGo.transform.SetParent(pad.transform, false);
+            padCanvasGo.transform.localPosition = new Vector3(0f, 0.148f, 0f);
+            padCanvasGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            var padCanvas = padCanvasGo.AddComponent<Canvas>();
+            padCanvas.renderMode = RenderMode.WorldSpace;
+            padCanvas.sortingOrder = 5;
+            padCanvasGo.AddComponent<UiFontInitializer>();
+
+            var padCanvasRect = padCanvasGo.GetComponent<RectTransform>();
+            padCanvasRect.sizeDelta = new Vector2(320f, 320f);
+            float worldSpan = config.workPadRadius * 2.02f;
+            padCanvasRect.localScale = Vector3.one * (worldSpan / 320f);
+
+            var radialBg = CreateUiImage("PadRadialBg", padCanvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(316f, 316f), new Color(0.16f, 0.19f, 0.17f, 0.92f), ringSprite);
+            radialBg.raycastTarget = false;
+
+            var radialFill = CreateUiImage("PadRadialFill", radialBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.95f, 0.77f, 0.24f, 1f), ringSprite);
+            radialFill.raycastTarget = false;
+            radialFill.type = Image.Type.Filled;
+            radialFill.fillMethod = Image.FillMethod.Radial360;
+            radialFill.fillOrigin = (int)Image.Origin360.Top;
+            radialFill.fillClockwise = true;
+            radialFill.fillAmount = 0f;
+            radialBg.gameObject.SetActive(false);
+
+            var padStatusText = CreateUiText("PadWorldStatusText", padCanvasRect, "후원", 48, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
+            padStatusText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            padStatusText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            padStatusText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            padStatusText.rectTransform.anchoredPosition = new Vector2(0f, -172f);
+            padStatusText.rectTransform.sizeDelta = new Vector2(320f, 70f);
+            var statusOutline = padStatusText.gameObject.AddComponent<Outline>();
+            statusOutline.effectColor = new Color(0.06f, 0.08f, 0.07f, 0.95f);
+            statusOutline.effectDistance = new Vector2(3f, -3f);
+
+            // Overhead building title sign facing camera cleanly
+            var signCanvasGo = new GameObject("OfficeTitleCanvas");
+            signCanvasGo.transform.SetParent(stationGo.transform, false);
+            signCanvasGo.transform.localPosition = new Vector3(-0.35f, 3.05f, 0f);
+            signCanvasGo.transform.localRotation = Quaternion.Euler(42f, 0f, 0f);
+            var signCanvas = signCanvasGo.AddComponent<Canvas>();
+            signCanvas.renderMode = RenderMode.WorldSpace;
+            signCanvas.sortingOrder = 6;
+            signCanvasGo.AddComponent<UiFontInitializer>();
+            var signRect = signCanvasGo.GetComponent<RectTransform>();
+            signRect.sizeDelta = new Vector2(260f, 64f);
+            signRect.localScale = Vector3.one * 0.0095f;
+
+            var signBgImg = CreateUiImage("SignPlate", signRect, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.20f, 0.16f, 0.13f, 0.92f), CreateOrLoadRectSprite());
+            signBgImg.raycastTarget = false;
+            var signText = CreateUiText("SignText", signBgImg.rectTransform, "용병 사무소", 32, TextAnchor.MiddleCenter, new Color(0.98f, 0.89f, 0.71f, 1f), defaultFont, true);
+            StretchFull(signText.rectTransform);
+
+            var mercenary = stationGo.AddComponent<MercenaryOfficeStation>();
+            SetPrivateField(mercenary, "workPad", pad);
+            SetPrivateField(mercenary, "padRadialFillImage", radialFill);
+            SetPrivateField(mercenary, "padRadialBgImage", radialBg);
+            SetPrivateField(mercenary, "padWorldStatusText", padStatusText);
+
+            return mercenary;
+        }
+
         private static void BuildEventSystem()
         {
             var esGo = new GameObject("EventSystem");
@@ -1197,7 +1381,7 @@ namespace BlacksmithDream.EditorTools
             esGo.AddComponent<InputSystemUIInputModule>();
         }
 
-        private static void BuildUiCanvas(BlacksmithController blacksmith, MineStation mine, ForgeStation forge, ShopStation shop)
+        private static void BuildUiCanvas(BlacksmithController blacksmith, MineStation mine, ForgeStation forge, ShopStation shop, MercenaryOfficeStation mercenary)
         {
             var canvasGo = new GameObject("GameHUDCanvas");
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -1321,6 +1505,12 @@ namespace BlacksmithDream.EditorTools
             var resetTxt = CreateUiText("Label", resetBg.rectTransform, "테스트 초기화", 16, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
             StretchFull(resetTxt.rectTransform);
 
+            // --- BOTTOM-RIGHT EXPEDITION HUD WIDGET ---
+            BuildExpeditionHudWidget(canvasGo, canvasRect, mercenary, defaultFont, whiteRectSprite, circleSprite);
+
+            // --- FULLSCREEN MERCENARY OFFICE MODAL UI (Topmost Sibling) ---
+            BuildMercenaryOfficeModalUi(canvasGo, canvasRect, mercenary, defaultFont, whiteRectSprite, circleSprite);
+
             // --- HUD CONTROLLER WIRING ---
             var hud = canvasGo.AddComponent<GameHudController>();
             SetPrivateField(hud, "levelNumberText", levelNumText);
@@ -1334,6 +1524,293 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(hud, "resetTestButton", resetBtn);
             SetPrivateField(hud, "mineStation", mine);
             SetPrivateField(hud, "forgeStation", forge);
+        }
+
+        private static void BuildExpeditionHudWidget(
+            GameObject canvasGo,
+            RectTransform canvasRect,
+            MercenaryOfficeStation mercenary,
+            Font defaultFont,
+            Sprite whiteRectSprite,
+            Sprite circleSprite)
+        {
+            var widgetBg = CreateUiImage(
+                "BottomRight_ExpeditionWidget",
+                canvasRect,
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(-24f, 30f),
+                new Vector2(242f, 62f),
+                new Color(0.10f, 0.14f, 0.22f, 0.92f),
+                whiteRectSprite);
+            widgetBg.raycastTarget = false;
+
+            var badgeCircle = CreateUiImage(
+                "BadgeCircle",
+                widgetBg.rectTransform,
+                new Vector2(0f, 0.5f),
+                new Vector2(0f, 0.5f),
+                new Vector2(0f, 0.5f),
+                new Vector2(10f, 0f),
+                new Vector2(44f, 44f),
+                new Color(0.80f, 0.22f, 0.20f, 1f),
+                circleSprite);
+            badgeCircle.raycastTarget = false;
+
+            var badgeText = CreateUiText("BadgeText", badgeCircle.rectTransform, "원정", 15, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
+            StretchFull(badgeText.rectTransform);
+
+            var statusLabel = CreateUiText("StatusLabel", widgetBg.rectTransform, "원정 5.0초", 16, TextAnchor.MiddleLeft, Color.white, defaultFont, true);
+            statusLabel.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+            statusLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+            statusLabel.rectTransform.offsetMin = new Vector2(64f, 0f);
+            statusLabel.rectTransform.offsetMax = new Vector2(-12f, -4f);
+
+            var barBg = CreateUiImage(
+                "ProgressBarBg",
+                widgetBg.rectTransform,
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(0f, 0f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.05f, 0.07f, 0.11f, 0.95f),
+                whiteRectSprite);
+            barBg.raycastTarget = false;
+            barBg.rectTransform.offsetMin = new Vector2(64f, 10f);
+            barBg.rectTransform.offsetMax = new Vector2(-12f, 24f);
+
+            var barFill = CreateUiImage(
+                "ProgressBarFill",
+                barBg.rectTransform,
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(0f, 0.5f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.91f, 0.74f, 0.29f, 1f),
+                whiteRectSprite);
+            barFill.raycastTarget = false;
+            barFill.rectTransform.offsetMin = new Vector2(2f, 2f);
+            barFill.rectTransform.offsetMax = new Vector2(-2f, -2f);
+            barFill.type = Image.Type.Filled;
+            barFill.fillMethod = Image.FillMethod.Horizontal;
+            barFill.fillAmount = 0f;
+
+            widgetBg.gameObject.SetActive(false);
+
+            var widgetCtrl = canvasGo.AddComponent<ExpeditionHudWidget>();
+            SetPrivateField(widgetCtrl, "station", mercenary);
+            SetPrivateField(widgetCtrl, "widgetRoot", widgetBg.gameObject);
+            SetPrivateField(widgetCtrl, "badgeCircleImage", badgeCircle);
+            SetPrivateField(widgetCtrl, "badgeIconText", badgeText);
+            SetPrivateField(widgetCtrl, "progressFillImage", barFill);
+            SetPrivateField(widgetCtrl, "statusLabelText", statusLabel);
+        }
+
+        private static void BuildMercenaryOfficeModalUi(
+            GameObject canvasGo,
+            RectTransform canvasRect,
+            MercenaryOfficeStation mercenary,
+            Font defaultFont,
+            Sprite whiteRectSprite,
+            Sprite circleSprite)
+        {
+            // Fullscreen dimmed modal backdrop (#080A0BDD)
+            var dimOverlay = CreateUiImage(
+                "MercenaryDimOverlay",
+                canvasRect,
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.031f, 0.039f, 0.043f, 0.87f),
+                whiteRectSprite);
+            dimOverlay.raycastTarget = true;
+
+            // --- 1) OFFER PANEL ---
+            var offerBorder = CreateUiImage(
+                "OfferPanel",
+                dimOverlay.rectTransform,
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                new Vector2(548f, 412f),
+                new Color(0.341f, 0.325f, 0.282f, 1f), // #575348 border
+                whiteRectSprite);
+
+            var offerInner = CreateUiImage(
+                "InnerCard",
+                offerBorder.rectTransform,
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.071f, 0.078f, 0.082f, 1f), // #121415 card bg
+                whiteRectSprite);
+            offerInner.rectTransform.offsetMin = new Vector2(3f, 3f);
+            offerInner.rectTransform.offsetMax = new Vector2(-3f, -3f);
+
+            var partyTitle = CreateUiText("PartyTitleText", offerInner.rectTransform, "보통 용병단", 34, TextAnchor.MiddleCenter, Color.white, defaultFont, true);
+            partyTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
+            partyTitle.rectTransform.anchorMax = new Vector2(1f, 1f);
+            partyTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
+            partyTitle.rectTransform.anchoredPosition = new Vector2(0f, -24f);
+            partyTitle.rectTransform.sizeDelta = new Vector2(-48f, 52f);
+
+            var divider = CreateUiImage("Divider", offerInner.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(-56f, 2f), new Color(0.28f, 0.27f, 0.24f, 0.9f), whiteRectSprite);
+            divider.raycastTarget = false;
+
+            // Info Rows (Success Rate, Required Crates, Reward Range)
+            var rateValue = CreateOfferRow(offerInner.rectTransform, "Row_SuccessRate", "원정 성공률", "90%", -108f, Color.white, defaultFont);
+            var crateValue = CreateOfferRow(offerInner.rectTransform, "Row_RequiredCrates", "필요 장비 상자", "철제 상자 0 / 5", -166f, Color.white, defaultFont);
+            var rewardValue = CreateOfferRow(offerInner.rectTransform, "Row_RewardRange", "예상 보상", "성공 시 100~1,000 G", -224f, new Color(1.0f, 0.83f, 0.39f, 1f), defaultFont);
+
+            // Bottom Action Buttons: [후원하기] & [닫기]
+            var sponsorBtnImg = CreateUiImage(
+                "SponsorButton",
+                offerInner.rectTransform,
+                new Vector2(0f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0f, 0f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.757f, 0.604f, 0.298f, 1f), // #C19A4C
+                whiteRectSprite);
+            sponsorBtnImg.rectTransform.offsetMin = new Vector2(28f, 28f);
+            sponsorBtnImg.rectTransform.offsetMax = new Vector2(-10f, 100f);
+            var sponsorBtn = sponsorBtnImg.gameObject.AddComponent<Button>();
+            var sponsorTxt = CreateUiText("Label", sponsorBtnImg.rectTransform, "후원하기", 24, TextAnchor.MiddleCenter, new Color(0.09f, 0.086f, 0.059f, 1f), defaultFont, true);
+            StretchFull(sponsorTxt.rectTransform);
+
+            var closeBtnImg = CreateUiImage(
+                "CloseButton",
+                offerInner.rectTransform,
+                new Vector2(0.5f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.267f, 0.278f, 0.290f, 1f), // #44474A
+                whiteRectSprite);
+            closeBtnImg.rectTransform.offsetMin = new Vector2(10f, 28f);
+            closeBtnImg.rectTransform.offsetMax = new Vector2(-28f, 100f);
+            var closeBtn = closeBtnImg.gameObject.AddComponent<Button>();
+            var closeTxt = CreateUiText("Label", closeBtnImg.rectTransform, "닫기", 24, TextAnchor.MiddleCenter, new Color(0.945f, 0.945f, 0.945f, 1f), defaultFont, true);
+            StretchFull(closeTxt.rectTransform);
+
+            // --- 2) RESULT / 3s REVEAL BLACK BOX PANEL ---
+            var resultBorder = CreateUiImage(
+                "ResultBlackBoxPanel",
+                dimOverlay.rectTransform,
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                new Vector2(492f, 332f),
+                new Color(0.341f, 0.325f, 0.282f, 1f), // #575348 subtle border
+                whiteRectSprite);
+
+            var resultInner = CreateUiImage(
+                "BlackBoxInner",
+                resultBorder.rectTransform,
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.035f, 0.035f, 0.035f, 1f), // #090909 pitch black
+                whiteRectSprite);
+            resultInner.rectTransform.offsetMin = new Vector2(3f, 3f);
+            resultInner.rectTransform.offsetMax = new Vector2(-3f, -3f);
+
+            var resultContentGo = new GameObject("ResultContentGroup");
+            resultContentGo.transform.SetParent(resultInner.rectTransform, false);
+            var resultContentRect = resultContentGo.AddComponent<RectTransform>();
+            StretchFull(resultContentRect);
+
+            var resultTitle = CreateUiText("ResultTitleText", resultContentRect, "대박", 48, TextAnchor.MiddleCenter, new Color(1f, 0.84f, 0.37f, 1f), defaultFont, true);
+            resultTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
+            resultTitle.rectTransform.anchorMax = new Vector2(1f, 1f);
+            resultTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
+            resultTitle.rectTransform.anchoredPosition = new Vector2(0f, -42f);
+            resultTitle.rectTransform.sizeDelta = new Vector2(-32f, 70f);
+
+            var goldRowRect = CreateUiRect("ResultGoldRow", resultContentRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(360f, 58f));
+            var resultCoinIcon = CreateUiImage("ResultCoinIcon", goldRowRect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(78f, 0f), new Vector2(44f, 44f), new Color(0.98f, 0.78f, 0.16f, 1f), circleSprite);
+            resultCoinIcon.raycastTarget = false;
+            var resultCoinMark = CreateUiText("Mark", resultCoinIcon.rectTransform, "G", 22, TextAnchor.MiddleCenter, new Color(0.42f, 0.24f, 0.02f, 1f), defaultFont, true);
+            StretchFull(resultCoinMark.rectTransform);
+
+            var resultGoldText = CreateUiText("ResultGoldText", goldRowRect, "1,000 G", 38, TextAnchor.MiddleLeft, new Color(1.0f, 0.83f, 0.39f, 1f), defaultFont, true);
+            resultGoldText.rectTransform.anchorMin = Vector2.zero;
+            resultGoldText.rectTransform.anchorMax = Vector2.one;
+            resultGoldText.rectTransform.offsetMin = new Vector2(138f, 0f);
+            resultGoldText.rectTransform.offsetMax = new Vector2(-12f, 0f);
+
+            var confirmBtnImg = CreateUiImage(
+                "ConfirmButton",
+                resultInner.rectTransform,
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(0.5f, 0f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.757f, 0.604f, 0.298f, 1f), // #C19A4C
+                whiteRectSprite);
+            confirmBtnImg.rectTransform.offsetMin = new Vector2(28f, 28f);
+            confirmBtnImg.rectTransform.offsetMax = new Vector2(-28f, 100f);
+            var confirmBtn = confirmBtnImg.gameObject.AddComponent<Button>();
+            var confirmTxt = CreateUiText("Label", confirmBtnImg.rectTransform, "확인", 24, TextAnchor.MiddleCenter, new Color(0.09f, 0.086f, 0.059f, 1f), defaultFont, true);
+            StretchFull(confirmTxt.rectTransform);
+
+            // Start hidden
+            offerBorder.gameObject.SetActive(false);
+            resultBorder.gameObject.SetActive(false);
+            dimOverlay.gameObject.SetActive(false);
+
+            var mercUi = canvasGo.AddComponent<MercenaryOfficeUI>();
+            SetPrivateField(mercUi, "station", mercenary);
+            SetPrivateField(mercUi, "dimOverlayRoot", dimOverlay.gameObject);
+            SetPrivateField(mercUi, "offerPanelRoot", offerBorder.gameObject);
+            SetPrivateField(mercUi, "partyTitleText", partyTitle);
+            SetPrivateField(mercUi, "successRateValueText", rateValue);
+            SetPrivateField(mercUi, "requiredCrateValueText", crateValue);
+            SetPrivateField(mercUi, "rewardRangeValueText", rewardValue);
+            SetPrivateField(mercUi, "sponsorButton", sponsorBtn);
+            SetPrivateField(mercUi, "sponsorButtonImage", sponsorBtnImg);
+            SetPrivateField(mercUi, "sponsorButtonText", sponsorTxt);
+            SetPrivateField(mercUi, "closeButton", closeBtn);
+            SetPrivateField(mercUi, "resultPanelRoot", resultBorder.gameObject);
+            SetPrivateField(mercUi, "resultBoxRect", resultBorder.rectTransform);
+            SetPrivateField(mercUi, "resultContentGroup", resultContentGo);
+            SetPrivateField(mercUi, "resultTitleText", resultTitle);
+            SetPrivateField(mercUi, "resultGoldRow", goldRowRect.gameObject);
+            SetPrivateField(mercUi, "resultGoldText", resultGoldText);
+            SetPrivateField(mercUi, "confirmButton", confirmBtn);
+        }
+
+        private static Text CreateOfferRow(Transform parent, string name, string label, string value, float anchoredY, Color valueColor, Font font)
+        {
+            var row = CreateUiRect(name, parent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, anchoredY), new Vector2(-56f, 44f));
+
+            var labelText = CreateUiText("Label", row, label, 21, TextAnchor.MiddleLeft, new Color(0.725f, 0.733f, 0.757f, 1f), font, false);
+            labelText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            labelText.rectTransform.anchorMax = new Vector2(0.46f, 1f);
+            labelText.rectTransform.offsetMin = Vector2.zero;
+            labelText.rectTransform.offsetMax = Vector2.zero;
+
+            var valueText = CreateUiText("Value", row, value, 22, TextAnchor.MiddleRight, valueColor, font, true);
+            valueText.rectTransform.anchorMin = new Vector2(0.46f, 0f);
+            valueText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            valueText.rectTransform.offsetMin = Vector2.zero;
+            valueText.rectTransform.offsetMax = Vector2.zero;
+
+            return valueText;
         }
 
         private static GameObject CreatePrim(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat, Quaternion? rot = null)
@@ -1414,6 +1891,43 @@ namespace BlacksmithDream.EditorTools
                     {
                         float dist = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
                         float alpha = Mathf.Clamp01((radius - dist) * 0.8f);
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                    }
+                }
+                tex.Apply();
+                File.WriteAllBytes(assetPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            }
+
+            var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer != null && importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+        }
+
+        private static Sprite CreateOrLoadRingSprite()
+        {
+            string assetPath = SpritesDir + "/UI_Ring.png";
+            if (!File.Exists(assetPath))
+            {
+                const int size = 128;
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                float center = (size - 1) * 0.5f;
+                float outerRadius = size * 0.48f;
+                float innerRadius = size * 0.33f;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dist = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
+                        float outerAlpha = Mathf.Clamp01((outerRadius - dist) * 0.85f);
+                        float innerAlpha = Mathf.Clamp01((dist - innerRadius) * 0.85f);
+                        float alpha = outerAlpha * innerAlpha;
                         tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
                     }
                 }

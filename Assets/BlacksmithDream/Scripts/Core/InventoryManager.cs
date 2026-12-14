@@ -7,10 +7,12 @@ namespace BlacksmithDream.Core
     public class InventoryManager
     {
         private readonly Dictionary<int, int> _itemCounts = new Dictionary<int, int>();
+        private readonly List<int> _carriedCrateOrder = new List<int>();
 
         public int OreBagCapacity { get; private set; }
         public int CrateCapacity { get; private set; }
         public int Gold { get; private set; }
+        public IReadOnlyList<int> CarriedCrateOrder => _carriedCrateOrder;
 
         public event Action OnInventoryChanged;
         public event Action<int> OnGoldChanged;
@@ -105,6 +107,11 @@ namespace BlacksmithDream.Core
 
             _itemCounts[recipe.needItemIdx] = owned - recipe.needItemCnt;
             _itemCounts[recipe.resultItemIdx] = GetCount(recipe.resultItemIdx) + recipe.resultItemCnt;
+            if (ItemIds.IsCrate(recipe.resultItemIdx))
+            {
+                for (int i = 0; i < recipe.resultItemCnt; i++)
+                    _carriedCrateOrder.Add(recipe.resultItemIdx);
+            }
             OnInventoryChanged?.Invoke();
             return true;
         }
@@ -116,6 +123,18 @@ namespace BlacksmithDream.Core
             if (owned < amount) return false;
 
             _itemCounts[itemIdx] = owned - amount;
+            if (ItemIds.IsCrate(itemIdx))
+            {
+                int toRemove = amount;
+                for (int i = _carriedCrateOrder.Count - 1; i >= 0 && toRemove > 0; i--)
+                {
+                    if (_carriedCrateOrder[i] == itemIdx)
+                    {
+                        _carriedCrateOrder.RemoveAt(i);
+                        toRemove--;
+                    }
+                }
+            }
             OnInventoryChanged?.Invoke();
             return true;
         }
@@ -130,6 +149,7 @@ namespace BlacksmithDream.Core
         public void ResetItemsForTesting(int initialGold)
         {
             _itemCounts.Clear();
+            _carriedCrateOrder.Clear();
             Gold = Math.Max(0, initialGold);
             OnInventoryChanged?.Invoke();
             OnGoldChanged?.Invoke(Gold);

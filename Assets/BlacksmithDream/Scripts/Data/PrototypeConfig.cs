@@ -56,6 +56,22 @@ namespace BlacksmithDream.Data
         [Tooltip("판매 시 상자가 상점 카운터로 날아가는 포물선 높이 (m)")]
         public float sellCrateArcHeight = 1.6f;
 
+        [Header("Mercenary Office / Expedition Rules")]
+        [Tooltip("3시 용병 사무소 발판 위치 (임시 배치값)")]
+        public Vector3 mercenaryPadPosition = new Vector3(4.2f, 0f, 0f);
+
+        [Tooltip("결과 공개 검은 박스 쉐이킹 연출 시간 (초, unscaledDeltaTime)")]
+        public float mercenaryRevealShakeSeconds = 3.0f;
+
+        [Tooltip("0보다 크면 테이블(DonateConfig.ComeBackTime=5초) 대신 이 값 사용")]
+        public float overrideExpeditionSeconds = -1f;
+
+        [Tooltip("0보다 크면 테이블(DonateConfig.CoolTime=3초) 대신 이 값 사용")]
+        public float overrideExpeditionCooldownSeconds = -1f;
+
+        [Tooltip("용병소 팝업/결과 공개 중 Time.timeScale = 0 일시정지 여부")]
+        public bool pauseGameWhileMercenaryUiOpen = true;
+
         [Header("Stage 1 Goal & Initial Economy")]
         [Tooltip("초기 골드 (검수 기준: 0)")]
         public int initialGold = 0;

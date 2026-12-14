@@ -30,6 +30,9 @@ namespace BlacksmithDream.World
         public event Action<BlacksmithController> OnExited;
 
         private MaterialPropertyBlock _propBlock;
+        private bool _useCustomRingVisual;
+        private Color _customRingColor;
+        private Color _customEmissionColor;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
@@ -79,15 +82,33 @@ namespace BlacksmithDream.World
             return cfg != null ? cfg.workPadRadius : 1.45f;
         }
 
+        public void SetCustomRingVisual(bool enabled, Color baseColor, Color emissionColor)
+        {
+            _useCustomRingVisual = enabled;
+            _customRingColor = baseColor;
+            _customEmissionColor = emissionColor;
+            ApplyRingVisual(IsOccupied);
+        }
+
         private void ApplyRingVisual(bool active)
         {
             if (ringRenderer == null) return;
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
 
             ringRenderer.GetPropertyBlock(_propBlock);
-            Color c = active ? activeRingColor : idleRingColor;
-            _propBlock.SetColor(BaseColorId, c);
-            _propBlock.SetColor(ColorId, c);
-            _propBlock.SetColor(EmissionColorId, active ? activeEmissionColor : Color.black);
+            if (_useCustomRingVisual)
+            {
+                _propBlock.SetColor(BaseColorId, _customRingColor);
+                _propBlock.SetColor(ColorId, _customRingColor);
+                _propBlock.SetColor(EmissionColorId, _customEmissionColor);
+            }
+            else
+            {
+                Color c = active ? activeRingColor : idleRingColor;
+                _propBlock.SetColor(BaseColorId, c);
+                _propBlock.SetColor(ColorId, c);
+                _propBlock.SetColor(EmissionColorId, active ? activeEmissionColor : Color.black);
+            }
             ringRenderer.SetPropertyBlock(_propBlock);
         }
 

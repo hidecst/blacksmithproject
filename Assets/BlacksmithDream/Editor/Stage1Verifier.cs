@@ -46,6 +46,8 @@ namespace BlacksmithDream.EditorTools
             Assert(repo.GetDonateReward(1001001).itemCnt == 0 && repo.GetDonateReward(1001002).itemCnt == 100 &&
                    repo.GetDonateReward(1001003).itemCnt == 250 && repo.GetDonateReward(1001004).itemCnt == 1000,
                 "DonateRewardGroup 1001001..1001004 gold amounts must be 0, 100, 250, 1000");
+            repo.GetDonateSuccessRewardRange(1001, out int minReward, out int maxReward);
+            Assert(minReward == 100 && maxReward == 1000, $"Expected group 1001 reward range 100~1000, got {minReward}~{maxReward}");
 
             for (int i = 0; i < 50; i++)
             {
@@ -156,15 +158,50 @@ namespace BlacksmithDream.EditorTools
             var mine = UnityEngine.Object.FindAnyObjectByType<MineStation>();
             var forge = UnityEngine.Object.FindAnyObjectByType<ForgeStation>();
             var shop = UnityEngine.Object.FindAnyObjectByType<ShopStation>();
+            var mercenary = UnityEngine.Object.FindAnyObjectByType<MercenaryOfficeStation>();
             Assert(mine != null, "Missing MineStation in scene");
             Assert(forge != null, "Missing ForgeStation in scene");
             Assert(shop != null, "Missing ShopStation in scene");
+            Assert(mercenary != null && mercenary.Pad != null, "Missing MercenaryOfficeStation or WorkPad in scene");
             Assert(mine.IronOrePrefab == ironOrePrefab, "MineStation must reference IronOre_101001001.prefab");
             Assert(forge.IronOrePrefab == ironOrePrefab, "ForgeStation must reference the exact same IronOre_101001001.prefab");
 
-            // 7. Verify Rigged Blacksmith Prefab, Humanoid Avatar, 5 Clips, and IronCrate Prefab
+            // 7. Verify ALL 5 Crate Prefabs (201001001..201005001), Shared Mesh, White BaseColor & ItemVisualCatalog
+            int[] allCrateIds = { ItemIds.IronCrate, ItemIds.CopperCrate, ItemIds.SilverCrate, ItemIds.GoldCrate, ItemIds.MythrilCrate };
+            string[] allCratePaths =
+            {
+                BlacksmithSceneBuilder.IronCratePrefabPath,
+                BlacksmithSceneBuilder.CopperCratePrefabPath,
+                BlacksmithSceneBuilder.SilverCratePrefabPath,
+                BlacksmithSceneBuilder.GoldCratePrefabPath,
+                BlacksmithSceneBuilder.MithrilCratePrefabPath
+            };
+
+            Mesh sharedCrateMesh = null;
+            for (int c = 0; c < allCrateIds.Length; c++)
+            {
+                int expectedId = allCrateIds[c];
+                var cratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(allCratePaths[c]);
+                Assert(cratePrefab != null, $"Missing crate prefab at {allCratePaths[c]}");
+                Assert(visualCatalog.GetPrefab(expectedId) == cratePrefab, $"ItemVisualCatalog missing or mismatched entry for {expectedId}");
+
+                var cTag = cratePrefab.GetComponent<ItemVisualTag>();
+                Assert(cTag != null && cTag.ItemIdx == expectedId, $"Crate prefab {allCratePaths[c]} must carry ItemVisualTag={expectedId}");
+                Assert(cratePrefab.GetComponentsInChildren<Collider>(true).Length == 0, $"Crate prefab {allCratePaths[c]} must have no colliders");
+
+                var mf = cratePrefab.GetComponentInChildren<MeshFilter>(true);
+                var mr = cratePrefab.GetComponentInChildren<MeshRenderer>(true);
+                Assert(mf != null && mf.sharedMesh != null && mr != null && mr.sharedMaterial != null, $"Crate prefab {expectedId} missing mesh or material");
+                Assert(mr.sharedMaterial.GetTexture("_BaseMap") != null, $"Crate prefab {expectedId} material missing _BaseMap");
+                Assert(mr.sharedMaterial.GetColor("_BaseColor") == Color.white, $"Crate prefab {expectedId} _BaseColor must be white (no tint)");
+
+                if (sharedCrateMesh == null)
+                    sharedCrateMesh = mf.sharedMesh;
+                else
+                    Assert(mf.sharedMesh == sharedCrateMesh, $"Crate prefab {expectedId} must share the exact IronCrate mesh");
+            }
+
             var ironCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.IronCratePrefabPath);
-            Assert(ironCratePrefab != null, $"Missing IronCrate prefab at {BlacksmithSceneBuilder.IronCratePrefabPath}");
             Assert(forge.IronCratePrefab == ironCratePrefab, "ForgeStation must reference IronCrate_201001001.prefab");
             Assert(shop.IronCratePrefab == ironCratePrefab, "ShopStation must reference IronCrate_201001001.prefab");
             Assert(UnityEngine.Object.FindAnyObjectByType<ShopProgressBarUI>() != null, "Missing ShopProgressBarUI in scene");
@@ -199,6 +236,15 @@ namespace BlacksmithDream.EditorTools
             Assert(UnityEngine.Object.FindAnyObjectByType<GameHudController>() != null, "Missing GameHudController in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<ForgeProgressBarUI>() != null, "Missing ForgeProgressBarUI in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<DragJoystickUI>() != null, "Missing DragJoystickUI in scene");
+
+            var mercUi = UnityEngine.Object.FindAnyObjectByType<MercenaryOfficeUI>();
+            var expHud = UnityEngine.Object.FindAnyObjectByType<ExpeditionHudWidget>();
+            Assert(mercUi != null && !mercUi.IsOverlayVisible, "Missing MercenaryOfficeUI or overlay should start hidden");
+            Assert(expHud != null && !expHud.IsWidgetVisible, "Missing ExpeditionHudWidget or widget should start hidden");
+
+            var cfg = AssetDatabase.LoadAssetAtPath<PrototypeConfig>("Assets/BlacksmithDream/Resources/PrototypeConfig.asset");
+            Assert(cfg != null && cfg.initialMineLevel == 1, "PrototypeConfig.initialMineLevel must be 1 for Iron Ore / Mercenary inspection");
+
             Assert(EditorBuildSettings.scenes.Length >= 1 && EditorBuildSettings.scenes[0].path == "Assets/BlacksmithDream/Scenes/MainGame.unity",
                 "MainGame.unity is not registered in EditorBuildSettings");
 

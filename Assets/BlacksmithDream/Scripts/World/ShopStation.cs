@@ -110,7 +110,7 @@ namespace BlacksmithDream.World
                     return;
                 }
 
-                StartSellTickVisual(gm);
+                StartSellTickVisual(gm, _activeSellRow.itemIdx);
             }
 
             // Verify crate is still owned
@@ -150,7 +150,7 @@ namespace BlacksmithDream.World
                     _activeSellRow = nextSell;
                     _tickTimer = Mathf.Min(remainder, sellTick * 0.5f);
                     TickProgress01 = Mathf.Clamp01(_tickTimer / sellTick);
-                    StartSellTickVisual(gm);
+                    StartSellTickVisual(gm, _activeSellRow.itemIdx);
                 }
                 else
                 {
@@ -175,7 +175,7 @@ namespace BlacksmithDream.World
             return null;
         }
 
-        private void StartSellTickVisual(GameManager gm)
+        private void StartSellTickVisual(GameManager gm, int crateItemIdx)
         {
             if (_occupant == null) return;
 
@@ -188,11 +188,15 @@ namespace BlacksmithDream.World
                 ? counterReceivePoint.position
                 : transform.position + Vector3.up * 1.0f;
 
+            GameObject prefab = gm != null ? gm.GetItemVisualPrefab(crateItemIdx) : null;
+            if (prefab == null)
+                prefab = ironCratePrefab;
+
             GameObject crateGo;
-            if (ironCratePrefab != null)
+            if (prefab != null)
             {
-                crateGo = Instantiate(ironCratePrefab, startPos, Quaternion.identity);
-                crateGo.name = "IronCrate_ToShopArc";
+                crateGo = Instantiate(prefab, startPos, Quaternion.identity);
+                crateGo.name = $"Crate_{crateItemIdx}_ToShopArc";
                 float crateScale = gm.Config != null ? Mathf.Max(0.1f, gm.Config.carriedCrateScale) : 0.68f;
                 crateGo.transform.localScale = Vector3.one * crateScale;
             }

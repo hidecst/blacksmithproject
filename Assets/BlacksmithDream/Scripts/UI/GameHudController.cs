@@ -147,24 +147,27 @@ namespace BlacksmithDream.UI
                 }
             }
 
-            // Stage 1-2 Goal tracker (reads live SellPrice from BlackSmith table)
+            // Stage 1-2 Goal tracker (supports all 5 ore/crate grades & shows live MineLevel)
             int goalCount = gm.Config != null ? gm.Config.stage1GoalIronCrateCount : 5;
-            int ironSellPrice = gm.DataRepo != null ? gm.DataRepo.GetSellPrice(ItemIds.IronCrate) : 15;
-            bool reached = ironCrates >= goalCount;
+            bool reached = totalCrates >= goalCount;
 
             if (goalStatusText != null)
             {
-                if (ironCrates > 0)
+                if (ironCrates >= 5)
                 {
-                    goalStatusText.text = $"판매소(6시)에서 자동 판매 가능 (개당 {ironSellPrice}G · 보유 {ironCrates}개)";
+                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 용병소(3시) 후원 가능! · 판매소(6시) 판매 ({totalCrates}개)";
+                }
+                else if (totalCrates > 0)
+                {
+                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 판매소(6시) 판매 / 용병소(3시) 후원 (철제 {ironCrates}/5)";
                 }
                 else if (gm.Inventory.Gold > 0)
                 {
-                    goalStatusText.text = $"판매 완료! 광산(12시) → 대장간(9시) → 판매소(6시) 루프 진행 중";
+                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 광산(12시) → 대장간(9시) → 용병소(3시) · 판매소(6시)";
                 }
                 else
                 {
-                    goalStatusText.text = $"광산(12시) 채광 → 대장간(9시) 상자 제작 → 판매소(6시) 판매 ({ironCrates}/{goalCount})";
+                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 광산(12시) → 대장간(9시) → 용병소(3시) ({ironCrates}/5)";
                 }
             }
 

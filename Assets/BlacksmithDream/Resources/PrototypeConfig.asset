@@ -29,6 +29,11 @@ MonoBehaviour:
   sellStartDelaySeconds: 0
   sellTickSeconds: 0.35
   sellCrateArcHeight: 1.6
+  mercenaryPadPosition: {x: 4.2, y: 0, z: 0}
+  mercenaryRevealShakeSeconds: 3
+  overrideExpeditionSeconds: -1
+  overrideExpeditionCooldownSeconds: -1
+  pauseGameWhileMercenaryUiOpen: 1
   initialGold: 0
   stage1GoalIronCrateCount: 5
   blacksmithTargetHeight: 1.9
