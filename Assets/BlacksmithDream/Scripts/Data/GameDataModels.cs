@@ -28,6 +28,7 @@ namespace BlacksmithDream.Data
     {
         public List<ItemRow> itemList = new List<ItemRow>();
         public MiningConfigRow miningConfig = new MiningConfigRow();
+        public List<MineLevelRow> mineLevelRows = new List<MineLevelRow>();
         public List<MiningRow> miningRows = new List<MiningRow>();
         public List<LevelRow> levelRows = new List<LevelRow>();
         public List<ActionConfigRow> actionConfigs = new List<ActionConfigRow>();
@@ -54,7 +55,19 @@ namespace BlacksmithDream.Data
     public class MiningConfigRow
     {
         public int key;
-        public float tickCnt = 0.3f;
+        public float tickCnt = 1.0f;
+    }
+
+    [Serializable]
+    public class MineLevelRow
+    {
+        public int key;
+        public int levelIdx;
+        public int nextLevel;
+        public int needGold;
+        public float tickCnt = 1.0f;
+        public int oreCapacity = 10;
+        public int levelGroupIdx = 1;
     }
 
     [Serializable]

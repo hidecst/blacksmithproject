@@ -134,10 +134,9 @@ namespace BlacksmithDream.World
             {
                 float remainder = _tickTimer - craftTick;
 
-                // Atomic commit: deduct ore + add crate + grant Craft EXP together
+                // Atomic commit: deduct ore + add crate together
                 if (gm.Inventory.TryConsumeAndCraft(_activeRecipe))
                 {
-                    gm.Progression.AddActionExp("Craft");
                     SpawnCraftedCrateBubble(gm, _activeRecipe.resultItemIdx);
                 }
 

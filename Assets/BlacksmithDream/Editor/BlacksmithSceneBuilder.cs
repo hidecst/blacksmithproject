@@ -26,6 +26,7 @@ namespace BlacksmithDream.EditorTools
         private const string PrefabsItemsDir = RootDir + "/Prefabs/Items";
         private const string PrefabsCharactersDir = RootDir + "/Prefabs/Characters";
         private const string PrefabsBuildingsDir = RootDir + "/Prefabs/Buildings";
+        private const string PrefabsEnvironmentDir = RootDir + "/Prefabs/Environment";
         private const string ResourcesDir = RootDir + "/Resources";
         private const string ScenesDir = RootDir + "/Scenes";
         private const string ConfigAssetPath = ResourcesDir + "/PrototypeConfig.asset";
@@ -221,6 +222,15 @@ namespace BlacksmithDream.EditorTools
         public const string MercenaryLv01PrefabPath = PrefabsBuildingsDir + "/MercenaryOffice_Lv01_Visual.prefab";
 
         private const string GroundArtDir = RootDir + "/Art/Environment/Ground";
+        private const string PadsArtDir = RootDir + "/Art/Environment/Pads";
+        private const string MiningPadFbxPath = PadsArtDir + "/MiningPad.fbx";
+        private const string MiningPadTopTexPath = PadsArtDir + "/MiningPad-Top.png";
+        private const string UpgradePadFbxPath = PadsArtDir + "/UpgradePad.fbx";
+        private const string UpgradePadTopTexPath = PadsArtDir + "/UpgradePad-Top.png";
+        public const string MiningPadVisualPrefabPath = PrefabsEnvironmentDir + "/MiningPad_Visual.prefab";
+        public const string UpgradePadPrefabPath = PrefabsEnvironmentDir + "/UpgradePad.prefab";
+        private const float MineDualPadRadius = 1.32f;
+
         private const string GrassTexPath = GroundArtDir + "/Grass-BaseColor.png";
         private const string DirtTexPath = GroundArtDir + "/Dirt-BaseColor.png";
         private const string StonePlazaTexPath = GroundArtDir + "/StonePlaza-BaseColor.png";
@@ -315,10 +325,12 @@ namespace BlacksmithDream.EditorTools
             // 4. Camera (3D Quarter-View Follow)
             BuildCamera(blacksmith.transform, config);
 
-            // 5. Stations (12 o'clock Mine, 9 o'clock Forge, 6 o'clock Shop, 3 o'clock Mercenary Office)
+            // 5. Stations (12 o'clock Mine + Dual Pads, 9 o'clock Forge, 6 o'clock Shop, 3 o'clock Mercenary Office)
             var uiPalette = FantasyUiBuilder.CreateOrUpdateUiStylePalette();
+            var miningPadVisualPrefab = CreateOrUpdateMiningPadVisualPrefab(MineDualPadRadius);
+            var sharedUpgradePadPrefab = CreateOrUpdateSharedUpgradePadPrefab(MineDualPadRadius);
             var ringSprite = CreateOrLoadRingSprite();
-            var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab, mineLv01Prefab);
+            var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab, mineLv01Prefab, miningPadVisualPrefab, sharedUpgradePadPrefab, uiPalette);
             var forgeStation = BuildForgeStation(mats, config, blacksmith, ironOrePrefab, ironCratePrefab, forgeLv01Prefab);
             var shopStation = BuildShopStation(mats, config, blacksmith, ironCratePrefab, shopLv01Prefab);
             var mercenaryStation = BuildMercenaryOfficeStation(mats, config, blacksmith, ringSprite, mercenaryLv01Prefab, uiPalette);
@@ -352,6 +364,7 @@ namespace BlacksmithDream.EditorTools
             Directory.CreateDirectory(PrefabsItemsDir);
             Directory.CreateDirectory(PrefabsCharactersDir);
             Directory.CreateDirectory(PrefabsBuildingsDir);
+            Directory.CreateDirectory(PrefabsEnvironmentDir);
             Directory.CreateDirectory(ResourcesDir);
             Directory.CreateDirectory(ScenesDir);
         }
@@ -837,13 +850,216 @@ namespace BlacksmithDream.EditorTools
                 visualInstance.transform.localScale = Vector3.one;
             }
 
+            // 10-slot level visual array (Lv.1 assigned, Lv.2~Lv.10 slots ready for future level models)
+            var levelSlots = new GameObject[10];
+            levelSlots[0] = lv01Prefab;
+
             var visualCtrl = stationGo.AddComponent<FacilityVisualController>();
             SetPrivateField(visualCtrl, "facilityId", facilityId);
             SetPrivateField(visualCtrl, "visualMount", visualMount.transform);
-            SetPrivateField(visualCtrl, "levelVisualPrefabs", lv01Prefab != null ? new[] { lv01Prefab } : new GameObject[0]);
+            SetPrivateField(visualCtrl, "levelVisualPrefabs", levelSlots);
             SetPrivateField(visualCtrl, "currentVisualLevel", 1);
 
             return visualMount.transform;
+        }
+
+        private static GameObject CreateOrUpdateMiningPadVisualPrefab(float padRadius)
+        {
+            var stoneMat = CreateMat("Mat_Pad_Stone", new Color(0.62f, 0.59f, 0.54f), metallic: 0.05f, smoothness: 0.24f);
+            var bottomMat = CreateMat("Mat_Pad_Bottom", new Color(0.36f, 0.34f, 0.31f), metallic: 0.05f, smoothness: 0.16f);
+            var ringMat = CreateMat("Mat_MiningPad_AccentRing", new Color(0.92f, 0.72f, 0.22f), metallic: 0.35f, smoothness: 0.58f, enableEmission: true);
+
+            return BuildPadVisualPrefabInternal(
+                "MiningPad_Visual",
+                MiningPadFbxPath,
+                MiningPadTopTexPath,
+                MaterialsDir + "/Mat_MiningPad_Icon.mat",
+                MiningPadVisualPrefabPath,
+                stoneMat,
+                bottomMat,
+                ringMat,
+                padRadius * 2f,
+                out _);
+        }
+
+        private static GameObject CreateOrUpdateSharedUpgradePadPrefab(float padRadius)
+        {
+            var stoneMat = CreateMat("Mat_Pad_Stone", new Color(0.62f, 0.59f, 0.54f), metallic: 0.05f, smoothness: 0.24f);
+            var bottomMat = CreateMat("Mat_Pad_Bottom", new Color(0.36f, 0.34f, 0.31f), metallic: 0.05f, smoothness: 0.16f);
+            var ringMat = CreateMat("Mat_UpgradePad_AccentRing", new Color(0.28f, 0.85f, 0.36f), metallic: 0.28f, smoothness: 0.58f, enableEmission: true);
+
+            var root = new GameObject("UpgradePad");
+            Renderer accentRing = BuildPadVisualHierarchy(
+                root.transform,
+                "Visual",
+                UpgradePadFbxPath,
+                UpgradePadTopTexPath,
+                MaterialsDir + "/Mat_UpgradePad_Icon.mat",
+                stoneMat,
+                bottomMat,
+                ringMat,
+                padRadius * 2f);
+
+            var pad = root.AddComponent<WorkPad>();
+            SetPrivateField(pad, "stationLabel", "업그레이드");
+            SetPrivateField(pad, "overrideRadius", padRadius);
+            SetPrivateField(pad, "ringRenderer", accentRing);
+            SetPrivateField(pad, "idleRingColor", new Color(0.30f, 0.86f, 0.38f, 1f));
+            SetPrivateField(pad, "activeRingColor", new Color(0.55f, 1.0f, 0.62f, 1f));
+            SetPrivateField(pad, "activeEmissionColor", new Color(0.22f, 0.90f, 0.34f, 1f));
+
+            var upgradePad = root.AddComponent<FacilityUpgradePad>();
+            SetPrivateField(upgradePad, "facilityId", "Mine");
+            SetPrivateField(upgradePad, "workPad", pad);
+
+            var saved = PrefabUtility.SaveAsPrefabAsset(root, UpgradePadPrefabPath);
+            Object.DestroyImmediate(root);
+            return saved;
+        }
+
+        private static GameObject BuildPadVisualPrefabInternal(
+            string rootName,
+            string fbxPath,
+            string topTexPath,
+            string iconMatPath,
+            string prefabPath,
+            Material stoneMat,
+            Material bottomMat,
+            Material ringMat,
+            float targetDiameter,
+            out Renderer accentRing)
+        {
+            var root = new GameObject(rootName);
+            accentRing = BuildPadVisualHierarchy(root.transform, "Model", fbxPath, topTexPath, iconMatPath, stoneMat, bottomMat, ringMat, targetDiameter);
+            var saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            Object.DestroyImmediate(root);
+            return saved;
+        }
+
+        private static Renderer BuildPadVisualHierarchy(
+            Transform parent,
+            string childName,
+            string fbxPath,
+            string topTexPath,
+            string iconMatPath,
+            Material stoneMat,
+            Material bottomMat,
+            Material ringMat,
+            float targetDiameter)
+        {
+            // 1. Configure Top BaseColor texture (512x512 sRGB)
+            var texImporter = AssetImporter.GetAtPath(topTexPath) as TextureImporter;
+            if (texImporter != null)
+            {
+                bool dirty = false;
+                if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
+                if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
+                if (texImporter.maxTextureSize != 512) { texImporter.maxTextureSize = 512; dirty = true; }
+                if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
+                if (dirty) texImporter.SaveAndReimport();
+            }
+
+            // 2. Configure Pad FBX (static, no animations, no embedded materials)
+            var modelImporter = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (modelImporter != null)
+            {
+                bool dirty = false;
+                if (modelImporter.importAnimation) { modelImporter.importAnimation = false; dirty = true; }
+                if (modelImporter.materialImportMode != ModelImporterMaterialImportMode.None)
+                {
+                    modelImporter.materialImportMode = ModelImporterMaterialImportMode.None;
+                    dirty = true;
+                }
+                if (dirty) modelImporter.SaveAndReimport();
+            }
+
+            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            var topTex = AssetDatabase.LoadAssetAtPath<Texture2D>(topTexPath);
+            if (fbxAsset == null || topTex == null)
+            {
+                Debug.LogWarning($"[BlacksmithSceneBuilder] Pad FBX or Top texture missing at {fbxPath}; falling back to primitive ring.");
+                var fallback = CreatePrimNoCol(PrimitiveType.Cylinder, "AccentRing", parent, new Vector3(0f, 0.06f, 0f), new Vector3(targetDiameter, 0.08f, targetDiameter), ringMat);
+                return fallback.GetComponent<Renderer>();
+            }
+
+            var iconMat = CreateOrUpdateTexturedUrpMat(iconMatPath, topTex, 0.08f, 0.34f);
+
+            var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+            modelInstance.name = childName;
+            modelInstance.transform.SetParent(parent, false);
+            modelInstance.transform.localPosition = Vector3.zero;
+            // Rotate 180 deg around Y so Blender-exported pad icons (up-arrow & pickaxe) face upright toward the camera (+Z)
+            modelInstance.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            modelInstance.transform.localScale = Vector3.one;
+
+            foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
+                DestroyImmediateSafe(col);
+
+            Renderer accentRingRenderer = null;
+            var renderers = modelInstance.GetComponentsInChildren<MeshRenderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var r = renderers[i];
+                string lower = r.gameObject.name.ToLowerInvariant();
+                if (lower.Contains("icon"))
+                {
+                    r.sharedMaterial = iconMat;
+                }
+                else if (lower.Contains("ring") || lower.Contains("accent"))
+                {
+                    r.sharedMaterial = ringMat;
+                    accentRingRenderer = r;
+                }
+                else if (lower.Contains("bottom"))
+                {
+                    r.sharedMaterial = bottomMat;
+                }
+                else
+                {
+                    r.sharedMaterial = stoneMat;
+                }
+            }
+
+            // Detect orientation automatically: a flat circular pad has height (~0.174) much smaller than horizontal diameter (~1.8)
+            if (ComputeHierarchyBounds(modelInstance, out Bounds rawBounds))
+            {
+                if (rawBounds.size.z < rawBounds.size.y * 0.45f && rawBounds.size.z < rawBounds.size.x * 0.45f)
+                {
+                    modelInstance.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                    ComputeHierarchyBounds(modelInstance, out rawBounds);
+                }
+
+                float horizDim = Mathf.Max(rawBounds.size.x, rawBounds.size.z);
+                float uniformScale = horizDim > 0.0001f ? (targetDiameter / horizDim) : 1f;
+                modelInstance.transform.localScale = Vector3.one * uniformScale;
+
+                if (ComputeHierarchyBounds(modelInstance, out Bounds scaledBounds))
+                {
+                    modelInstance.transform.localPosition = new Vector3(
+                        -scaledBounds.center.x,
+                        -scaledBounds.min.y + 0.008f,
+                        -scaledBounds.center.z);
+                }
+
+                Debug.Log($"[BlacksmithSceneBuilder] Pad '{fbxPath}' rawSize={rawBounds.size} -> scale={uniformScale:F4}, targetDia={targetDiameter:F2}m, accentRing={(accentRingRenderer != null ? accentRingRenderer.name : "NONE")}");
+            }
+
+            return accentRingRenderer;
+        }
+
+        private static bool ComputeHierarchyBounds(GameObject root, out Bounds totalBounds)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            if (renderers == null || renderers.Length == 0)
+            {
+                totalBounds = new Bounds(Vector3.zero, Vector3.one);
+                return false;
+            }
+
+            totalBounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+                totalBounds.Encapsulate(renderers[i].bounds);
+            return true;
         }
 
         private static Avatar LoadAvatarFromAsset(string assetPath)
@@ -1247,11 +1463,13 @@ namespace BlacksmithDream.EditorTools
             var pixels = new Color[res * res];
 
             Vector2 minePad = new Vector2(config.minePadPosition.x, config.minePadPosition.z);
+            Vector2 mineUpgradePad = new Vector2(config.mineUpgradePadPosition.x, config.mineUpgradePadPosition.z);
+            Vector2 mineCenter = (minePad + mineUpgradePad) * 0.5f;
             Vector2 forgePad = new Vector2(config.forgePadPosition.x, config.forgePadPosition.z);
             Vector2 shopPad = new Vector2(config.shopPadPosition.x, config.shopPadPosition.z);
             Vector2 mercPad = new Vector2(config.mercenaryPadPosition.x, config.mercenaryPadPosition.z);
 
-            Vector2 mineFront = minePad + new Vector2(0f, 2.75f);
+            Vector2 mineFront = mineCenter + new Vector2(0f, 2.75f);
             Vector2 forgeFront = forgePad + new Vector2(0f, 2.65f);
             Vector2 shopFront = shopPad + new Vector2(0f, 2.15f);
             Vector2 mercFront = mercPad + new Vector2(0f, 2.45f);
@@ -1281,8 +1499,9 @@ namespace BlacksmithDream.EditorTools
 
                     // 2) Organic dirt roads & pad aprons (Dirt = Red channel)
                     float dirtDist = centerDist - 3.95f; // gentle dirt collar around stone plaza
-                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, minePad) - 1.25f);
-                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, minePad, mineFront) - 1.35f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, mineCenter) - 1.35f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, minePad, mineUpgradePad) - 1.55f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, mineCenter, mineFront) - 1.65f);
                     dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, forgePad) - 1.25f);
                     dirtDist = Mathf.Min(dirtDist, DistToSegment(p, forgePad, forgeFront) - 1.35f);
                     dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, mercPad) - 1.25f);
@@ -1295,8 +1514,9 @@ namespace BlacksmithDream.EditorTools
                     dirtDist = Mathf.Min(dirtDist, DistToSegment(p, shopBypassEast, shopPad) - 1.15f);
                     dirtDist = Mathf.Min(dirtDist, DistToSegment(p, shopPad, shopFront) - 1.25f);
 
-                    // Rounded dirt clearings beneath all 4 WorkPads
-                    dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, minePad) - 2.05f);
+                    // Rounded dirt clearings beneath all WorkPads (including dual 12 o'clock Mine & Upgrade pads)
+                    dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, minePad) - 1.95f);
+                    dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, mineUpgradePad) - 1.95f);
                     dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, forgePad) - 2.05f);
                     dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, shopPad) - 2.05f);
                     dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, mercPad) - 2.05f);
@@ -1517,13 +1737,23 @@ namespace BlacksmithDream.EditorTools
             return pad;
         }
 
-        private static MineStation BuildMineStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab, GameObject mineLv01Prefab)
+        private static MineStation BuildMineStation(
+            PaletteMaterials mats,
+            PrototypeConfig config,
+            BlacksmithController blacksmith,
+            GameObject ironOrePrefab,
+            GameObject mineLv01Prefab,
+            GameObject miningPadVisualPrefab,
+            GameObject sharedUpgradePadPrefab,
+            UiStylePalette uiPalette)
         {
             var stationGo = new GameObject("MineStation_12OClock");
-            stationGo.transform.position = config.minePadPosition + new Vector3(0f, 0f, 3.85f);
+            Vector3 dualCenter = (config.minePadPosition + config.mineUpgradePadPosition) * 0.5f;
+            stationGo.transform.position = new Vector3(dualCenter.x, 0f, dualCenter.z + 3.85f);
 
-            // Upgradeable Visual child (swappable per facility level without touching WorkPad or logic)
+            // Upgradeable Visual child (1~10 level slots under dedicated Visual child)
             var visualMount = AttachUpgradeableVisualMount(stationGo, "Mine", mineLv01Prefab, config.mineLv01Yaw);
+            var visualCtrl = stationGo.GetComponent<FacilityVisualController>();
             if (mineLv01Prefab == null)
             {
                 CreatePrimNoCol(PrimitiveType.Sphere, "RockMain", visualMount, new Vector3(0f, 1.5f, 1.3f), new Vector3(4.8f, 3.4f, 3.0f), mats.StoneDark);
@@ -1534,15 +1764,111 @@ namespace BlacksmithDream.EditorTools
             oreOrigin.transform.SetParent(stationGo.transform, false);
             oreOrigin.transform.localPosition = new Vector3(0f, 1.0f, -1.35f);
 
-            var pad = CreateCommonWorkPad(stationGo.transform, "MineWorkPad", "광산", config.minePadPosition, mats, blacksmith, config.workPadRadius);
+            // 1) Left Pad: Dedicated MiningPad (golden pickaxe FBX, auto-mining only)
+            var miningPadGo = new GameObject("MineWorkPad");
+            miningPadGo.transform.SetParent(stationGo.transform, false);
+            miningPadGo.transform.position = config.minePadPosition;
+
+            Renderer miningRingRenderer = null;
+            if (miningPadVisualPrefab != null)
+            {
+                var visualInst = (GameObject)PrefabUtility.InstantiatePrefab(miningPadVisualPrefab, miningPadGo.transform);
+                visualInst.name = "MiningPad_Visual";
+                visualInst.transform.localPosition = Vector3.zero;
+                visualInst.transform.localRotation = Quaternion.identity;
+                visualInst.transform.localScale = Vector3.one;
+                foreach (var r in visualInst.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string lower = r.gameObject.name.ToLowerInvariant();
+                    if (lower.Contains("ring") || lower.Contains("accent"))
+                    {
+                        miningRingRenderer = r;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                var fallback = CreateCommonWorkPad(stationGo.transform, "MineWorkPadFallback", "채광", config.minePadPosition, mats, blacksmith, MineDualPadRadius);
+                DestroyImmediateSafe(miningPadGo);
+                miningPadGo = fallback.gameObject;
+            }
+
+            var miningPad = miningPadGo.GetComponent<WorkPad>();
+            if (miningPad == null)
+                miningPad = miningPadGo.AddComponent<WorkPad>();
+            SetPrivateField(miningPad, "stationLabel", "채광");
+            SetPrivateField(miningPad, "overrideRadius", MineDualPadRadius);
+            SetPrivateField(miningPad, "blacksmith", blacksmith);
+            if (miningRingRenderer != null)
+            {
+                SetPrivateField(miningPad, "ringRenderer", miningRingRenderer);
+                SetPrivateField(miningPad, "idleRingColor", new Color(0.92f, 0.72f, 0.22f, 1f));
+                SetPrivateField(miningPad, "activeRingColor", new Color(1.0f, 0.88f, 0.38f, 1f));
+                SetPrivateField(miningPad, "activeEmissionColor", new Color(0.95f, 0.72f, 0.16f, 1f));
+            }
+            AttachPadWorldLabel(miningPadGo.transform, "채광", FantasyUiBuilder.Hex("#FFE48F"), MineDualPadRadius, uiPalette);
+
+            // 2) Right Pad: Shared Reusable UpgradePad (green up-arrow FBX, opens Mine Upgrade Popup only)
+            FacilityUpgradePad upgradePadComp = null;
+            if (sharedUpgradePadPrefab != null)
+            {
+                var upgradePadGo = (GameObject)PrefabUtility.InstantiatePrefab(sharedUpgradePadPrefab, stationGo.transform);
+                upgradePadGo.name = "MineUpgradePad";
+                upgradePadGo.transform.position = config.mineUpgradePadPosition;
+                upgradePadGo.transform.rotation = Quaternion.identity;
+
+                var upWorkPad = upgradePadGo.GetComponent<WorkPad>();
+                if (upWorkPad != null)
+                {
+                    SetPrivateField(upWorkPad, "stationLabel", "업그레이드");
+                    SetPrivateField(upWorkPad, "overrideRadius", MineDualPadRadius);
+                    SetPrivateField(upWorkPad, "blacksmith", blacksmith);
+                }
+
+                upgradePadComp = upgradePadGo.GetComponent<FacilityUpgradePad>();
+                if (upgradePadComp != null)
+                {
+                    SetPrivateField(upgradePadComp, "facilityId", "Mine");
+                    SetPrivateField(upgradePadComp, "workPad", upWorkPad);
+                }
+
+                AttachPadWorldLabel(upgradePadGo.transform, "업그레이드", FantasyUiBuilder.Hex("#9EFFA8"), MineDualPadRadius, uiPalette);
+            }
 
             var mine = stationGo.AddComponent<MineStation>();
-            SetPrivateField(mine, "workPad", pad);
+            SetPrivateField(mine, "workPad", miningPad);
+            SetPrivateField(mine, "upgradePad", upgradePadComp);
+            SetPrivateField(mine, "visualController", visualCtrl);
             SetPrivateField(mine, "oreOriginPoint", oreOrigin.transform);
             SetPrivateField(mine, "ironOrePrefab", ironOrePrefab);
             SetPrivateField(mine, "oreChunkMaterial", mats.IronMetal);
 
             return mine;
+        }
+
+        private static void AttachPadWorldLabel(Transform padTransform, string labelText, Color textColor, float padRadius, UiStylePalette uiPalette)
+        {
+            if (uiPalette == null) return;
+            var labelCanvasGo = new GameObject("PadLabelCanvas");
+            labelCanvasGo.transform.SetParent(padTransform, false);
+            labelCanvasGo.transform.localPosition = new Vector3(0f, 0.24f, -(padRadius + 0.36f));
+            labelCanvasGo.transform.localRotation = Quaternion.Euler(52f, 0f, 0f);
+
+            var canvas = labelCanvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 6;
+
+            var rt = labelCanvasGo.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(220f, 52f);
+            rt.localScale = Vector3.one * 0.0082f;
+
+            var plate = CreateUiImage("LabelPlate", rt, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, FantasyUiBuilder.Hex("#0D2138", 0.88f), uiPalette.rounded12Sprite);
+            plate.type = Image.Type.Sliced;
+            plate.raycastTarget = false;
+
+            var txt = FantasyUiBuilder.CreateTmpText("LabelText", plate.rectTransform, labelText, 30f, TMPro.TextAlignmentOptions.Center, textColor, uiPalette.fontBold, uiPalette.tmpOutlineSmallLight);
+            StretchFull(txt.rectTransform);
         }
 
         private static ForgeStation BuildForgeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab, GameObject ironCratePrefab, GameObject forgeLv01Prefab)

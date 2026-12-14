@@ -139,11 +139,32 @@ namespace BlacksmithDream.Core
             return true;
         }
 
+        public void SetOreBagCapacity(int newCapacity)
+        {
+            int clamped = Math.Max(1, newCapacity);
+            if (OreBagCapacity == clamped)
+                return;
+
+            OreBagCapacity = clamped;
+            OnInventoryChanged?.Invoke();
+        }
+
         public void AddGold(int amount)
         {
             if (amount <= 0) return;
             Gold += amount;
             OnGoldChanged?.Invoke(Gold);
+        }
+
+        public bool TrySpendGold(int amount)
+        {
+            if (amount < 0) return false;
+            if (amount == 0) return true;
+            if (Gold < amount) return false;
+
+            Gold -= amount;
+            OnGoldChanged?.Invoke(Gold);
+            return true;
         }
 
         public void ResetItemsForTesting(int initialGold)

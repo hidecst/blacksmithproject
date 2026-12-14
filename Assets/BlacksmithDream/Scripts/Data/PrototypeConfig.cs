@@ -34,7 +34,7 @@ namespace BlacksmithDream.Data
         [Tooltip("초기 광석 주머니 총 한도 (확정: 10개)")]
         public int initialOreBagCapacity = 10;
 
-        [Tooltip("0보다 크면 테이블(MiningConfig.TickCnt=0.3초) 대신 이 값 사용")]
+        [Tooltip("0보다 크면 MineLevel/MiningConfig.TickCnt(1.00~0.55초) 대신 이 값 사용")]
         public float overrideMiningTickSeconds = -1f;
 
         [Tooltip("제작 1개당 기본 소요 시간 (투입+제작 합산 0.3초 유지)")]
@@ -160,8 +160,11 @@ namespace BlacksmithDream.Data
         public float cratePopDuration = 0.28f;
 
         [Header("Station Layout (Temporary Distances)")]
-        [Tooltip("12시 광산 발판 위치 (임시 배치값)")]
-        public Vector3 minePadPosition = new Vector3(0f, 0f, 6.5f);
+        [Tooltip("12시 광산 채광 발판 위치 (임시 배치값)")]
+        public Vector3 minePadPosition = new Vector3(-1.75f, 0f, 6.5f);
+
+        [Tooltip("12시 광산 공용 업그레이드 발판 위치 (채광 발판과 겹치지 않게 분리)")]
+        public Vector3 mineUpgradePadPosition = new Vector3(1.75f, 0f, 6.5f);
 
         [Tooltip("9시 대장간 발판 위치 (임시 배치값)")]
         public Vector3 forgePadPosition = new Vector3(-6.5f, 0f, 0f);

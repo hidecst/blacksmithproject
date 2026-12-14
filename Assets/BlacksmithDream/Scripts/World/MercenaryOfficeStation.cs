@@ -240,9 +240,6 @@ namespace BlacksmithDream.World
             HasPendingOutcome = false;
             _rewardClaimed = false;
 
-            // Grant Donate EXP (+10 from BlackSmith.ActionConfig)
-            gm.Progression?.AddActionExp("Donate");
-
             ExpeditionDuration = gm.GetEffectiveExpeditionSeconds();
             ExpeditionElapsed = 0f;
 

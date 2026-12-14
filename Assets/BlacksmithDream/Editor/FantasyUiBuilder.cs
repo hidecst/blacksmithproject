@@ -43,10 +43,11 @@ namespace BlacksmithDream.EditorTools
 
         // Pre-populated glyph set so every UI string renders immediately without waiting for first-frame atlas generation
         private const string PreloadCharacters =
-            " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~·→" +
-            "대장장이의꿈레벨업경험치최대골드광산포지대장간판매소장비상점용병사무소보통용병단" +
+            " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~·→★" +
+            "대장장이의꿈레벨업최대골드광산포지대장간판매소장비상점용병사무소보통용병단" +
             "원정성공률필요철제상자개후원하기닫기확인중결과대기재정비초획득실패소박중박대박" +
-            "광석주머니자동채굴생산판매가능테스트초기화상승했습니다다음까지달성파티목록발판구리은금미스릴";
+            "광석주머니자동채굴채광생산판매가능테스트초기화달성파티목록발판구리은금미스릴" +
+            "업그레이드간격보유량광물확률비용부족도달해금현재다음";
 
         public static UiStylePalette CreateOrUpdateUiStylePalette()
         {
@@ -387,9 +388,10 @@ namespace BlacksmithDream.EditorTools
             canvasGo.AddComponent<GraphicRaycaster>();
             var canvasRect = canvasGo.GetComponent<RectTransform>();
 
-            // 1. TOP-LEFT: Level Badge + EXP Track (Figma 18:219 / 18:227 — 342x105 at left=24, top=-28)
-            var hudBoxOuter = CreateSlicedImage("TopLeft_LevelHud", canvasRect, Hex("#071729"), palette.rounded16Sprite);
-            SetTopLeftRect(hudBoxOuter.rectTransform, new Vector2(24f, -28f), new Vector2(342f, 105f));
+            // 1. TOP-LEFT: Mine Level Badge + Bag & Crate Inventory Panel (444x93 at left=24, top=-31)
+            // Blacksmith character Level & EXP HUD removed per 2026-12-14 GEMINI_HANDOFF.md
+            var hudBoxOuter = CreateSlicedImage("TopLeft_MineHud", canvasRect, Hex("#071729"), palette.rounded16Sprite);
+            SetTopLeftRect(hudBoxOuter.rectTransform, new Vector2(24f, -31f), new Vector2(444f, 93f));
             hudBoxOuter.raycastTarget = false;
 
             var hudBoxFill = CreateSlicedImage("BgGradient", hudBoxOuter.rectTransform, Color.white, palette.rounded12Sprite);
@@ -397,68 +399,45 @@ namespace BlacksmithDream.EditorTools
             hudBoxFill.raycastTarget = false;
             hudBoxFill.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#244973"), Hex("#102640"));
 
-            // Level Badge (90x94)
-            var badgeBorder = CreateSlicedImage("LevelBadge", hudBoxOuter.rectTransform, Hex("#9BDEFF"), palette.rounded12Sprite);
+            // Mine Level Badge (90x81)
+            var badgeBorder = CreateSlicedImage("MineLevelBadge", hudBoxOuter.rectTransform, Hex("#9BDEFF"), palette.rounded12Sprite);
             badgeBorder.rectTransform.anchorMin = new Vector2(0f, 0.5f);
             badgeBorder.rectTransform.anchorMax = new Vector2(0f, 0.5f);
             badgeBorder.rectTransform.pivot = new Vector2(0f, 0.5f);
             badgeBorder.rectTransform.anchoredPosition = new Vector2(6f, 0f);
-            badgeBorder.rectTransform.sizeDelta = new Vector2(90f, 93f);
+            badgeBorder.rectTransform.sizeDelta = new Vector2(90f, 81f);
             badgeBorder.raycastTarget = false;
 
             var badgeFill = CreateSlicedImage("BadgeFill", badgeBorder.rectTransform, Color.white, palette.rounded8Sprite);
-            StretchInset(badgeFill.rectTransform, 4f, 4f, 4f, 4f);
+            StretchInset(badgeFill.rectTransform, 3f, 3f, 3f, 3f);
             badgeFill.raycastTarget = false;
             var badgeGrad = badgeFill.gameObject.AddComponent<UiVerticalGradient>();
             badgeGrad.SetGradient(Hex("#4BA7F0"), Hex("#1866BC"));
 
-            var lvTag = CreateTmpText("LvTag", badgeBorder.rectTransform, "Lv.", 19f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineSmallLight);
-            lvTag.rectTransform.anchorMin = new Vector2(0f, 0.62f);
-            lvTag.rectTransform.anchorMax = new Vector2(1f, 0.96f);
-            lvTag.rectTransform.offsetMin = Vector2.zero;
-            lvTag.rectTransform.offsetMax = Vector2.zero;
+            var mineTag = CreateTmpText("MineTag", badgeBorder.rectTransform, "광산", 18f, TextAlignmentOptions.Center, Hex("#E6F4FF"), palette.fontBold, palette.tmpOutlineSmallLight);
+            mineTag.rectTransform.anchorMin = new Vector2(0f, 0.56f);
+            mineTag.rectTransform.anchorMax = new Vector2(1f, 0.94f);
+            mineTag.rectTransform.offsetMin = Vector2.zero;
+            mineTag.rectTransform.offsetMax = Vector2.zero;
 
-            var levelNumText = CreateTmpText("LevelNumber", badgeBorder.rectTransform, "1", 44f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineMediumLight);
-            levelNumText.rectTransform.anchorMin = new Vector2(0f, 0.04f);
-            levelNumText.rectTransform.anchorMax = new Vector2(1f, 0.70f);
-            levelNumText.rectTransform.offsetMin = Vector2.zero;
-            levelNumText.rectTransform.offsetMax = Vector2.zero;
+            var mineLevelNumText = CreateTmpText("MineLevelNumber", badgeBorder.rectTransform, "Lv.1", 26f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineMediumLight);
+            mineLevelNumText.rectTransform.anchorMin = new Vector2(0f, 0.06f);
+            mineLevelNumText.rectTransform.anchorMax = new Vector2(1f, 0.60f);
+            mineLevelNumText.rectTransform.offsetMin = Vector2.zero;
+            mineLevelNumText.rectTransform.offsetMax = Vector2.zero;
 
-            // Right side: "경험치" / "최대 레벨" title + EXP Track (211x42)
-            var expTitleText = CreateTmpText("ExpTitle", hudBoxOuter.rectTransform, "경험치", 22f, TextAlignmentOptions.Left, Hex("#E6F2FF"), palette.fontBold, palette.tmpOutlineSmallLight);
-            expTitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
-            expTitleText.rectTransform.anchorMax = new Vector2(1f, 1f);
-            expTitleText.rectTransform.pivot = new Vector2(0f, 1f);
-            expTitleText.rectTransform.anchoredPosition = new Vector2(108f, -10f);
-            expTitleText.rectTransform.sizeDelta = new Vector2(-120f, 30f);
+            // Right side of Top-Left panel: Ore Bag & Equipment Crate counters
+            var oreText = CreateTmpText("OreCountText", hudBoxOuter.rectTransform, "광석 주머니: 0 / 10", 22f, TextAlignmentOptions.MidlineLeft, Color.white, palette.fontBold, palette.tmpOutlineSmallLight);
+            oreText.rectTransform.anchorMin = new Vector2(0f, 0.50f);
+            oreText.rectTransform.anchorMax = new Vector2(1f, 0.96f);
+            oreText.rectTransform.offsetMin = new Vector2(108f, 0f);
+            oreText.rectTransform.offsetMax = new Vector2(-12f, -2f);
 
-            var expTrackBorder = CreateSlicedImage("ExpTrackBorder", hudBoxOuter.rectTransform, Hex("#59799D"), palette.rounded12Sprite);
-            expTrackBorder.rectTransform.anchorMin = new Vector2(0f, 0f);
-            expTrackBorder.rectTransform.anchorMax = new Vector2(0f, 0f);
-            expTrackBorder.rectTransform.pivot = new Vector2(0f, 0f);
-            expTrackBorder.rectTransform.anchoredPosition = new Vector2(106f, 14f);
-            expTrackBorder.rectTransform.sizeDelta = new Vector2(218f, 42f);
-            expTrackBorder.raycastTarget = false;
-
-            var expTrackInner = CreateSlicedImage("ExpTrackInner", expTrackBorder.rectTransform, Hex("#081A2C"), palette.rounded8Sprite);
-            StretchInset(expTrackInner.rectTransform, 3f, 3f, 3f, 3f);
-            expTrackInner.raycastTarget = false;
-
-            var expFillBorder = CreateSlicedImage("ExpFillBorder", expTrackInner.rectTransform, Hex("#A2EDFF"), palette.rounded8Sprite);
-            expFillBorder.rectTransform.anchorMin = Vector2.zero;
-            expFillBorder.rectTransform.anchorMax = new Vector2(0.05f, 1f);
-            expFillBorder.rectTransform.offsetMin = new Vector2(2f, 2f);
-            expFillBorder.rectTransform.offsetMax = new Vector2(-2f, -2f);
-            expFillBorder.raycastTarget = false;
-
-            var expFillInner = CreateSlicedImage("ExpFillGradient", expFillBorder.rectTransform, Color.white, palette.rounded8Sprite);
-            StretchInset(expFillInner.rectTransform, 2f, 2f, 2f, 2f);
-            expFillInner.raycastTarget = false;
-            var expFillGrad = expFillInner.gameObject.AddComponent<UiVerticalGradient>();
-            expFillGrad.SetGradient(Hex("#67E4FF"), Hex("#1895DE"));
-
-            var expLabelText = CreateTmpText("ExpLabel", expTrackBorder.rectTransform, "0 / 30", 22f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineSmallLight);
-            StretchInset(expLabelText.rectTransform, 4f, 0f, 4f, 0f);
+            var crateText = CreateTmpText("CrateCountText", hudBoxOuter.rectTransform, "장비 상자: 0 / 10", 22f, TextAlignmentOptions.MidlineLeft, Hex("#E6F2FF"), palette.fontBold, palette.tmpOutlineSmallLight);
+            crateText.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+            crateText.rectTransform.anchorMax = new Vector2(1f, 0.50f);
+            crateText.rectTransform.offsetMin = new Vector2(108f, 2f);
+            crateText.rectTransform.offsetMax = new Vector2(-12f, 0f);
 
             // 2. TOP-RIGHT: Gold Panel (Figma 18:266 — 208x93 at right=-24, top=-31)
             var goldOuter = CreateSlicedImage("TopRight_GoldPanel", canvasRect, Hex("#071729"), palette.rounded16Sprite);
@@ -486,36 +465,21 @@ namespace BlacksmithDream.EditorTools
             goldAmountText.rectTransform.offsetMin = new Vector2(6f, 0f);
             goldAmountText.rectTransform.offsetMax = new Vector2(-6f, 0f);
 
-            // 3. COMPACT INVENTORY & GOAL SUB-STRIP (placed cleanly below the 105px Top HUD at y=-146)
+            // 3. COMPACT LIVE HINT STRIP (single sleek 42px strip below Top HUD at y=-134)
             var statusOuter = CreateSlicedImage("TopCenter_StatusStrip", canvasRect, Hex("#071729"), palette.rounded12Sprite);
             statusOuter.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             statusOuter.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             statusOuter.rectTransform.pivot = new Vector2(0.5f, 1f);
-            statusOuter.rectTransform.anchoredPosition = new Vector2(0f, -144f);
-            statusOuter.rectTransform.sizeDelta = new Vector2(672f, 74f);
+            statusOuter.rectTransform.anchoredPosition = new Vector2(0f, -134f);
+            statusOuter.rectTransform.sizeDelta = new Vector2(672f, 42f);
             statusOuter.raycastTarget = false;
 
             var statusBg = CreateSlicedImage("StatusBg", statusOuter.rectTransform, new Color(0.08f, 0.17f, 0.28f, 0.86f), palette.rounded8Sprite);
             StretchInset(statusBg.rectTransform, 3f, 3f, 3f, 3f);
             statusBg.raycastTarget = false;
 
-            var oreText = CreateTmpText("OreCountText", statusBg.rectTransform, "광석 주머니: 0 / 10", 19f, TextAlignmentOptions.MidlineLeft, Color.white, palette.fontBold, palette.tmpOutlineSmallLight);
-            oreText.rectTransform.anchorMin = new Vector2(0f, 0.48f);
-            oreText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            oreText.rectTransform.offsetMin = new Vector2(16f, 0f);
-            oreText.rectTransform.offsetMax = new Vector2(-6f, -3f);
-
-            var crateText = CreateTmpText("CrateCountText", statusBg.rectTransform, "장비 상자: 0 / 10", 19f, TextAlignmentOptions.MidlineRight, Hex("#E6F2FF"), palette.fontBold, palette.tmpOutlineSmallLight);
-            crateText.rectTransform.anchorMin = new Vector2(0.5f, 0.48f);
-            crateText.rectTransform.anchorMax = new Vector2(1f, 1f);
-            crateText.rectTransform.offsetMin = new Vector2(6f, 0f);
-            crateText.rectTransform.offsetMax = new Vector2(-16f, -3f);
-
-            var goalText = CreateTmpText("GoalStatusText", statusBg.rectTransform, "광산 Lv.1 · 광산(12시) → 대장간(9시) → 용병소(3시) (0/5)", 16f, TextAlignmentOptions.Center, Hex("#FFE5A6"), palette.fontBold, palette.tmpOutlineSmallLight);
-            goalText.rectTransform.anchorMin = new Vector2(0f, 0f);
-            goalText.rectTransform.anchorMax = new Vector2(1f, 0.48f);
-            goalText.rectTransform.offsetMin = new Vector2(12f, 3f);
-            goalText.rectTransform.offsetMax = new Vector2(-12f, 0f);
+            var goalText = CreateTmpText("GoalStatusText", statusBg.rectTransform, "광산 Lv.1 (1.00초) · 채광(12시) → 대장간(9시) → 판매/후원", 17f, TextAlignmentOptions.Center, Hex("#FFE5A6"), palette.fontBold, palette.tmpOutlineSmallLight);
+            StretchInset(goalText.rectTransform, 12f, 0f, 12f, 0f);
 
             // 4. FORGE & SHOP WORLD-TRACKED PROGRESS BARS
             var forgeBarBg = CreateSlicedImage("ForgeProgressBar", canvasRect, Hex("#071729"), palette.rounded8Sprite);
@@ -581,23 +545,17 @@ namespace BlacksmithDream.EditorTools
             // 8. FULLSCREEN MERCENARY OFFICE MODAL UI (Figma 12:85 / 12:198 / 12:228..347)
             BuildMercenaryOfficeModalUi(canvasGo, canvasRect, mercenary, palette, whiteRectSprite);
 
-            // 9. FULLSCREEN LEVEL-UP POPUP MODAL (Figma 18:306)
-            BuildLevelUpPopupUi(canvasGo, canvasRect, palette, whiteRectSprite);
+            // 9. FULLSCREEN MINE UPGRADE POPUP MODAL (2026-12-14 MineLevel system)
+            BuildMineUpgradePopupUi(canvasGo, canvasRect, palette, whiteRectSprite);
 
             // 10. WIRE HUD CONTROLLER
             var hud = canvasGo.AddComponent<GameHudController>();
-            SetPrivateField(hud, "levelNumberText", levelNumText);
-            SetPrivateField(hud, "expTitleText", expTitleText);
-            SetPrivateField(hud, "expFillImage", expFillInner);
-            SetPrivateField(hud, "expFillRect", expFillBorder.rectTransform);
-            SetPrivateField(hud, "expLabelText", expLabelText);
-            SetPrivateField(hud, "levelBadgeBorderImage", badgeBorder);
-            SetPrivateField(hud, "levelBadgeGradient", badgeGrad);
-            SetPrivateField(hud, "expFillBorderImage", expFillBorder);
-            SetPrivateField(hud, "expFillGradient", expFillGrad);
-            SetPrivateField(hud, "goldAmountText", goldAmountText);
+            SetPrivateField(hud, "mineLevelNumberText", mineLevelNumText);
+            SetPrivateField(hud, "mineBadgeBorderImage", badgeBorder);
+            SetPrivateField(hud, "mineBadgeGradient", badgeGrad);
             SetPrivateField(hud, "oreCountText", oreText);
             SetPrivateField(hud, "crateCountText", crateText);
+            SetPrivateField(hud, "goldAmountText", goldAmountText);
             SetPrivateField(hud, "goalStatusText", goalText);
             SetPrivateField(hud, "goalBannerBg", statusBg);
             SetPrivateField(hud, "resetTestButton", resetBtnInst.Button);
@@ -802,91 +760,167 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(mercUi, "confirmButton", confirmBtn);
         }
 
-        private static void BuildLevelUpPopupUi(
+        private static void BuildMineUpgradePopupUi(
             GameObject canvasGo,
             RectTransform canvasRect,
             UiStylePalette palette,
             Sprite whiteRectSprite)
         {
-            // Fullscreen Dimmed Backdrop (#070E20 66%) — topmost sibling
-            var dimOverlay = CreateUiSimpleImage("LevelUpDimOverlay", canvasRect, Hex("#070E20", 0.66f), whiteRectSprite);
+            // Fullscreen Dimmed Backdrop (#070E20 66%) — topmost modal sibling
+            var dimOverlay = CreateUiSimpleImage("MineUpgradeDimOverlay", canvasRect, Hex("#070E20", 0.66f), whiteRectSprite);
             StretchInset(dimOverlay.rectTransform, 0f, 0f, 0f, 0f);
             dimOverlay.raycastTarget = true;
 
-            // Blue Fantasy Modal (Figma 18:306 — 612x588)
-            var modalOuter = CreateFantasyBlueModal("LevelUpModal", dimOverlay.rectTransform, new Vector2(612f, 588f), palette, out RectTransform modalContent);
+            // Blue Fantasy Modal (612x784, matching Mercenary OfferPanel Casual Fantasy frame)
+            var modalOuter = CreateFantasyBlueModal("MineUpgradeModal", dimOverlay.rectTransform, new Vector2(612f, 784f), palette, out RectTransform modalContent);
 
-            // Golden Title Ribbon (564x92, #FFF0A1 border, #FFD05A -> #C77C1F gradient)
-            var titleBorder = CreateSlicedImage("TitleRibbon", modalContent, Hex("#FFF0A1"), palette.rounded16Sprite);
-            SetTopCenterRect(titleBorder.rectTransform, new Vector2(0f, -14f), new Vector2(564f, 92f));
+            // Blue Title Ribbon (564x82)
+            var titleBorder = CreateSlicedImage("TitleRibbon", modalContent, Hex("#91D5FF"), palette.rounded16Sprite);
+            SetTopCenterRect(titleBorder.rectTransform, new Vector2(0f, -14f), new Vector2(564f, 82f));
             titleBorder.raycastTarget = false;
             var titleFill = CreateSlicedImage("TitleGradient", titleBorder.rectTransform, Color.white, palette.rounded12Sprite);
             StretchInset(titleFill.rectTransform, 4f, 4f, 4f, 4f);
             titleFill.raycastTarget = false;
-            titleFill.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#FFD05A"), Hex("#C77C1F"));
+            titleFill.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#2E9AF1"), Hex("#1F5EB1"));
 
-            var titleText = CreateTmpText("TitleText", titleBorder.rectTransform, "레벨업!", 50f, TextAlignmentOptions.Center, Hex("#FFFBE6"), palette.fontBold, palette.tmpOutlineLargeLight);
+            var titleText = CreateTmpText("TitleText", titleBorder.rectTransform, "광산 업그레이드", 38f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineMediumLight);
             StretchInset(titleText.rectTransform, 12f, 0f, 12f, 0f);
 
-            // Subtitle
-            var subtitleText = CreateTmpText("SubtitleText", modalContent, "대장장이 레벨이 상승했습니다.", 28f, TextAlignmentOptions.Center, Hex("#E5F0FF"), palette.fontBold, palette.tmpOutlineSmallLight);
-            SetTopCenterRect(subtitleText.rectTransform, new Vector2(0f, -132f), new Vector2(540f, 46f));
+            // Level Transition Cards: [Lv. 1] -> [Lv. 2]
+            var curBorder = CreateSlicedImage("CurrentLevelCard", modalContent, Hex("#91AAC5"), palette.rounded16Sprite);
+            SetTopCenterRect(curBorder.rectTransform, new Vector2(-148f, -112f), new Vector2(194f, 88f));
+            curBorder.raycastTarget = false;
+            var curFill = CreateSlicedImage("Fill", curBorder.rectTransform, Color.white, palette.rounded12Sprite);
+            StretchInset(curFill.rectTransform, 3f, 3f, 3f, 3f);
+            curFill.raycastTarget = false;
+            curFill.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#7189A5"), Hex("#384E68"));
 
-            // Before Level Card (187x122, #91AAC5 border, #7189A5 -> #384E68)
-            var beforeBorder = CreateSlicedImage("BeforeLevelCard", modalContent, Hex("#91AAC5"), palette.rounded16Sprite);
-            SetTopCenterRect(beforeBorder.rectTransform, new Vector2(-150f, -214f), new Vector2(187f, 122f));
-            beforeBorder.raycastTarget = false;
-            var beforeFill = CreateSlicedImage("Fill", beforeBorder.rectTransform, Color.white, palette.rounded12Sprite);
-            StretchInset(beforeFill.rectTransform, 3f, 3f, 3f, 3f);
-            beforeFill.raycastTarget = false;
-            beforeFill.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#7189A5"), Hex("#384E68"));
+            var curLevelText = CreateTmpText("CurrentLevelText", curBorder.rectTransform, "Lv. 1", 38f, TextAlignmentOptions.Center, Hex("#EEF6FF"), palette.fontBold, palette.tmpOutlineMediumLight);
+            StretchInset(curLevelText.rectTransform, 6f, 0f, 6f, 0f);
 
-            var beforeText = CreateTmpText("BeforeLevelText", beforeBorder.rectTransform, "Lv. 1", 44f, TextAlignmentOptions.Center, Hex("#EEF6FF"), palette.fontBold, palette.tmpOutlineMediumLight);
-            StretchInset(beforeText.rectTransform, 6f, 0f, 6f, 0f);
+            var arrowText = CreateTmpText("ArrowText", modalContent, "→", 42f, TextAlignmentOptions.Center, Hex("#FFDB6A"), palette.fontBold, palette.tmpOutlineMediumLight);
+            SetTopCenterRect(arrowText.rectTransform, new Vector2(0f, -124f), new Vector2(76f, 62f));
 
-            // Golden Arrow "→"
-            var arrowText = CreateTmpText("ArrowText", modalContent, "→", 46f, TextAlignmentOptions.Center, Hex("#FFDB6A"), palette.fontBold, palette.tmpOutlineMediumLight);
-            SetTopCenterRect(arrowText.rectTransform, new Vector2(0f, -242f), new Vector2(76f, 64f));
+            var nextBorder = CreateSlicedImage("NextLevelCard", modalContent, Hex("#B9EDFF"), palette.rounded16Sprite);
+            SetTopCenterRect(nextBorder.rectTransform, new Vector2(148f, -112f), new Vector2(194f, 88f));
+            nextBorder.raycastTarget = false;
+            var nextFill = CreateSlicedImage("Fill", nextBorder.rectTransform, Color.white, palette.rounded12Sprite);
+            StretchInset(nextFill.rectTransform, 4f, 4f, 4f, 4f);
+            nextFill.raycastTarget = false;
+            var nextGrad = nextFill.gameObject.AddComponent<UiVerticalGradient>();
+            nextGrad.SetGradient(Hex("#51B6F7"), Hex("#1B6ACC"));
 
-            // New Level Card (187x122, #B9EDFF border, #51B6F7 -> #1B6ACC — switches to Gold at Lv.10 MAX)
-            var newBorder = CreateSlicedImage("NewLevelCard", modalContent, Hex("#B9EDFF"), palette.rounded16Sprite);
-            SetTopCenterRect(newBorder.rectTransform, new Vector2(150f, -214f), new Vector2(187f, 122f));
-            newBorder.raycastTarget = false;
-            var newFill = CreateSlicedImage("Fill", newBorder.rectTransform, Color.white, palette.rounded12Sprite);
-            StretchInset(newFill.rectTransform, 4f, 4f, 4f, 4f);
-            newFill.raycastTarget = false;
-            var newGrad = newFill.gameObject.AddComponent<UiVerticalGradient>();
-            newGrad.SetGradient(Hex("#51B6F7"), Hex("#1B6ACC"));
+            var nextLevelText = CreateTmpText("NextLevelText", nextBorder.rectTransform, "Lv. 2", 40f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineMediumLight);
+            StretchInset(nextLevelText.rectTransform, 6f, 0f, 6f, 0f);
 
-            var newText = CreateTmpText("NewLevelText", newBorder.rectTransform, "Lv. 2", 46f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineMediumLight);
-            StretchInset(newText.rectTransform, 6f, 0f, 6f, 0f);
+            // Core Stat Comparison Rows (Cream Cards matching Figma OfferPanel)
+            var speedVal = CreateCompactCreamInfoRow(modalContent, "Row_MiningSpeed", "채광 간격", "1.00초 → 0.95초 (-0.05)", Hex("#1F6B3B"), -218f, palette);
+            var capacityVal = CreateCompactCreamInfoRow(modalContent, "Row_OreCapacity", "광석 보유량", "10개 → 11개 (+1)", Hex("#1D528C"), -296f, palette);
 
-            // Remaining EXP text
-            var nextExpText = CreateTmpText("NextExpText", modalContent, "다음 레벨까지 70 EXP", 26f, TextAlignmentOptions.Center, Hex("#D6EEFF"), palette.fontBold, palette.tmpOutlineSmallLight);
-            SetTopCenterRect(nextExpText.rectTransform, new Vector2(0f, -372f), new Vector2(532f, 44f));
+            // 5-Ore Drop Probability Panel (Dark Navy Inset Card)
+            var probOuter = CreateSlicedImage("OreProbabilityPanel", modalContent, Hex("#5285B5"), palette.rounded12Sprite);
+            SetTopCenterRect(probOuter.rectTransform, new Vector2(0f, -376f), new Vector2(532f, 224f));
+            probOuter.raycastTarget = false;
 
-            // Reusable Confirm Gold Button (530x78)
-            var confirmBtn = InstantiateFantasyButton(palette.confirmGoldButtonPrefab, modalContent, "ConfirmButton", "확인", 32f);
-            var okRt = confirmBtn.GetComponent<RectTransform>();
-            okRt.anchorMin = new Vector2(0.5f, 0f);
-            okRt.anchorMax = new Vector2(0.5f, 0f);
-            okRt.pivot = new Vector2(0.5f, 0f);
-            okRt.anchoredPosition = new Vector2(0f, 34f);
-            okRt.sizeDelta = new Vector2(530f, 78f);
+            var probBg = CreateSlicedImage("ProbBg", probOuter.rectTransform, Hex("#0C2038"), palette.rounded8Sprite);
+            StretchInset(probBg.rectTransform, 3f, 3f, 3f, 3f);
+            probBg.raycastTarget = false;
+
+            var probHeader = CreateTmpText("ProbHeader", probBg.rectTransform, "광물 획득 확률", 21f, TextAlignmentOptions.Center, Hex("#9ED6FF"), palette.fontBold, palette.tmpOutlineSmallLight);
+            SetTopCenterRect(probHeader.rectTransform, new Vector2(0f, -8f), new Vector2(500f, 30f));
+
+            var probDivider = CreateUiSimpleImage("ProbDivider", probBg.rectTransform, Hex("#3C658C", 0.7f), whiteRectSprite);
+            SetTopCenterRect(probDivider.rectTransform, new Vector2(0f, -40f), new Vector2(492f, 2f));
+            probDivider.raycastTarget = false;
+
+            string[] defaultOreNames = { "철광석", "구리 광석", "은광석", "금광석", "미스릴 광석" };
+            var oreNameTexts = new TMP_Text[5];
+            var oreChanceTexts = new TMP_Text[5];
+            for (int i = 0; i < 5; i++)
+            {
+                float rowY = -48f - i * 33f;
+                var rowRect = CreateEmptyRect($"OreRow_{i}", probBg.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, rowY), new Vector2(-28f, 32f));
+
+                var nameTxt = CreateTmpText("OreName", rowRect, defaultOreNames[i], 21f, TextAlignmentOptions.MidlineLeft, Hex("#E8F3FF"), palette.fontBold, palette.tmpOutlineSmallLight);
+                nameTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
+                nameTxt.rectTransform.anchorMax = new Vector2(0.45f, 1f);
+                nameTxt.rectTransform.offsetMin = new Vector2(6f, 0f);
+                nameTxt.rectTransform.offsetMax = Vector2.zero;
+
+                var chanceTxt = CreateTmpText("OreChance", rowRect, i == 0 ? "100% → 80%" : "0%", 21f, TextAlignmentOptions.MidlineRight, Color.white, palette.fontBold, palette.tmpOutlineSmallLight);
+                chanceTxt.rectTransform.anchorMin = new Vector2(0.45f, 0f);
+                chanceTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+                chanceTxt.rectTransform.offsetMin = Vector2.zero;
+                chanceTxt.rectTransform.offsetMax = new Vector2(-6f, 0f);
+
+                oreNameTexts[i] = nameTxt;
+                oreChanceTexts[i] = chanceTxt;
+            }
+
+            // Gold Cost Status Strip
+            var costStatusText = CreateTmpText("CostStatusText", modalContent, "비용: 300 G  ·  보유: 0 G", 24f, TextAlignmentOptions.Center, Hex("#FFE67A"), palette.fontBold, palette.tmpOutlineSmallLight);
+            SetTopCenterRect(costStatusText.rectTransform, new Vector2(0f, -612f), new Vector2(540f, 40f));
+
+            // Reusable Buttons: [업그레이드] (Primary Green) & [닫기] (Secondary Blue)
+            var upgradeBtn = InstantiateFantasyButton(palette.primaryGreenButtonPrefab, modalContent, "UpgradeButton", "업그레이드", 30f);
+            var uRt = upgradeBtn.GetComponent<RectTransform>();
+            uRt.anchorMin = new Vector2(0.5f, 0f);
+            uRt.anchorMax = new Vector2(0.5f, 0f);
+            uRt.pivot = new Vector2(0.5f, 0f);
+            uRt.anchoredPosition = new Vector2(-137f, 28f);
+            uRt.sizeDelta = new Vector2(258f, 78f);
+
+            var closeBtn = InstantiateFantasyButton(palette.secondaryBlueButtonPrefab, modalContent, "CloseButton", "닫기", 32f);
+            var cRt = closeBtn.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0.5f, 0f);
+            cRt.anchorMax = new Vector2(0.5f, 0f);
+            cRt.pivot = new Vector2(0.5f, 0f);
+            cRt.anchoredPosition = new Vector2(137f, 28f);
+            cRt.sizeDelta = new Vector2(258f, 78f);
 
             dimOverlay.gameObject.SetActive(false);
 
-            var popupCtrl = canvasGo.AddComponent<LevelUpPopupUI>();
+            var popupCtrl = canvasGo.AddComponent<MineUpgradePopupUI>();
             SetPrivateField(popupCtrl, "dimOverlayRoot", dimOverlay.gameObject);
             SetPrivateField(popupCtrl, "modalRect", modalOuter.rectTransform);
-            SetPrivateField(popupCtrl, "titleText", titleText);
-            SetPrivateField(popupCtrl, "subtitleText", subtitleText);
-            SetPrivateField(popupCtrl, "beforeLevelText", beforeText);
-            SetPrivateField(popupCtrl, "newLevelText", newText);
-            SetPrivateField(popupCtrl, "nextExpText", nextExpText);
-            SetPrivateField(popupCtrl, "newLevelBorderImage", newBorder);
-            SetPrivateField(popupCtrl, "newLevelGradient", newGrad);
-            SetPrivateField(popupCtrl, "confirmButton", confirmBtn);
+            SetPrivateField(popupCtrl, "currentLevelText", curLevelText);
+            SetPrivateField(popupCtrl, "arrowText", arrowText);
+            SetPrivateField(popupCtrl, "nextLevelText", nextLevelText);
+            SetPrivateField(popupCtrl, "nextLevelBorderImage", nextBorder);
+            SetPrivateField(popupCtrl, "nextLevelGradient", nextGrad);
+            SetPrivateField(popupCtrl, "speedValueText", speedVal);
+            SetPrivateField(popupCtrl, "capacityValueText", capacityVal);
+            SetPrivateField(popupCtrl, "oreNameTexts", oreNameTexts);
+            SetPrivateField(popupCtrl, "oreChanceTexts", oreChanceTexts);
+            SetPrivateField(popupCtrl, "costStatusText", costStatusText);
+            SetPrivateField(popupCtrl, "upgradeButton", upgradeBtn);
+            SetPrivateField(popupCtrl, "closeButton", closeBtn);
+        }
+
+        private static TMP_Text CreateCompactCreamInfoRow(RectTransform parent, string name, string label, string value, Color valueColor, float topY, UiStylePalette palette)
+        {
+            var border = CreateSlicedImage(name, parent, Hex("#113457"), palette.rounded12Sprite);
+            SetTopCenterRect(border.rectTransform, new Vector2(0f, topY), new Vector2(532f, 68f));
+            border.raycastTarget = false;
+
+            var fill = CreateSlicedImage("CreamFill", border.rectTransform, Color.white, palette.rounded8Sprite);
+            StretchInset(fill.rectTransform, 4f, 4f, 4f, 4f);
+            fill.raycastTarget = false;
+            fill.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#F7EBCF"), Hex("#DDC89C"));
+
+            var lbl = CreateTmpText("Label", fill.rectTransform, label, 24f, TextAlignmentOptions.MidlineLeft, Hex("#223A51"), palette.fontBold, palette.tmpOutlineMediumDark);
+            lbl.rectTransform.anchorMin = new Vector2(0f, 0f);
+            lbl.rectTransform.anchorMax = new Vector2(0.38f, 1f);
+            lbl.rectTransform.offsetMin = new Vector2(16f, 0f);
+            lbl.rectTransform.offsetMax = Vector2.zero;
+
+            var val = CreateTmpText("Value", fill.rectTransform, value, 24f, TextAlignmentOptions.MidlineRight, valueColor, palette.fontBold, palette.tmpOutlineMediumDark);
+            val.rectTransform.anchorMin = new Vector2(0.36f, 0f);
+            val.rectTransform.anchorMax = new Vector2(1f, 1f);
+            val.rectTransform.offsetMin = Vector2.zero;
+            val.rectTransform.offsetMax = new Vector2(-16f, 0f);
+
+            return val;
         }
 
         private static Image CreateFantasyBlueModal(string name, RectTransform parent, Vector2 size, UiStylePalette palette, out RectTransform innerContent)

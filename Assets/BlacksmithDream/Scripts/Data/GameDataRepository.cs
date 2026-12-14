@@ -20,9 +20,8 @@ namespace BlacksmithDream.Data
         public GameTablesRoot Root { get; private set; }
 
         private readonly Dictionary<int, ItemRow> _itemsById = new Dictionary<int, ItemRow>();
+        private readonly Dictionary<int, MineLevelRow> _mineLevelsById = new Dictionary<int, MineLevelRow>();
         private readonly Dictionary<int, List<MiningRow>> _miningByLevel = new Dictionary<int, List<MiningRow>>();
-        private readonly Dictionary<int, LevelRow> _levelsById = new Dictionary<int, LevelRow>();
-        private readonly Dictionary<string, int> _actionExp = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<int, CraftRow> _craftByNeedItem = new Dictionary<int, CraftRow>();
         private readonly Dictionary<int, SellPriceRow> _sellPriceByItem = new Dictionary<int, SellPriceRow>();
         private readonly Dictionary<int, List<DonateChanceRow>> _donateChancesByGroup = new Dictionary<int, List<DonateChanceRow>>();
@@ -30,7 +29,7 @@ namespace BlacksmithDream.Data
 
         public float MiningTickSeconds => Root?.miningConfig != null && Root.miningConfig.tickCnt > 0f
             ? Root.miningConfig.tickCnt
-            : 0.3f;
+            : 1.0f;
 
         public DonateConfigRow DonateConfig => Root?.donateConfig ?? new DonateConfigRow();
 
@@ -60,6 +59,13 @@ namespace BlacksmithDream.Data
             foreach (var row in Root.itemList)
                 _itemsById[row.itemIdx] = row;
 
+            _mineLevelsById.Clear();
+            if (Root.mineLevelRows != null)
+            {
+                foreach (var row in Root.mineLevelRows)
+                    _mineLevelsById[row.levelIdx] = row;
+            }
+
             _miningByLevel.Clear();
             foreach (var row in Root.miningRows)
             {
@@ -70,14 +76,6 @@ namespace BlacksmithDream.Data
                 }
                 list.Add(row);
             }
-
-            _levelsById.Clear();
-            foreach (var row in Root.levelRows)
-                _levelsById[row.levelIdx] = row;
-
-            _actionExp.Clear();
-            foreach (var row in Root.actionConfigs)
-                _actionExp[row.key] = row.expCnt;
 
             _craftByNeedItem.Clear();
             foreach (var row in Root.craftRows)
@@ -114,18 +112,35 @@ namespace BlacksmithDream.Data
             return _itemsById.TryGetValue(itemIdx, out var row) ? row.itemName : $"Item({itemIdx})";
         }
 
-        public int GetActionExp(string actionKey)
+        public MineLevelRow GetMineLevelRow(int levelIdx)
         {
-            return _actionExp.TryGetValue(actionKey, out var exp) ? exp : 0;
-        }
-
-        public LevelRow GetLevelRow(int levelIdx)
-        {
-            _levelsById.TryGetValue(levelIdx, out var row);
+            _mineLevelsById.TryGetValue(levelIdx, out var row);
             return row;
         }
 
-        public IReadOnlyList<LevelRow> GetAllLevels() => Root.levelRows;
+        public IReadOnlyList<MineLevelRow> GetAllMineLevels() => Root.mineLevelRows;
+
+        public IReadOnlyList<MiningRow> GetMiningRowsByGroup(int levelGroupIdx)
+        {
+            return _miningByLevel.TryGetValue(levelGroupIdx, out var list) ? list : null;
+        }
+
+        public float GetOreDropPercent(int levelGroupIdx, int oreItemIdx)
+        {
+            if (!_miningByLevel.TryGetValue(levelGroupIdx, out var rows) || rows.Count == 0)
+                return 0f;
+
+            int total = 0;
+            int oreChance = 0;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].chance > 0)
+                    total += rows[i].chance;
+                if (rows[i].itemIdx == oreItemIdx)
+                    oreChance = rows[i].chance;
+            }
+            return total > 0 ? (oreChance * 100f / total) : 0f;
+        }
 
         public CraftRow GetCraftByOre(int oreItemIdx)
         {

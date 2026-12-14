@@ -61,7 +61,8 @@ MonoBehaviour:
   minePickupDuration: 0.24
   oreArcHeight: 2
   cratePopDuration: 0.28
-  minePadPosition: {x: 0, y: 0, z: 6.5}
+  minePadPosition: {x: -1.75, y: 0, z: 6.5}
+  mineUpgradePadPosition: {x: 1.75, y: 0, z: 6.5}
   forgePadPosition: {x: -6.5, y: 0, z: 0}
   shopPadPosition: {x: 0, y: 0, z: -8.4}
   workPadRadius: 1.45

@@ -14,8 +14,20 @@
   ],
   "miningConfig": {
     "key": 1,
-    "tickCnt": 0.3
+    "tickCnt": 1.0
   },
+  "mineLevelRows": [
+    { "key": 1, "levelIdx": 1, "nextLevel": 2, "needGold": 0, "tickCnt": 1.0, "oreCapacity": 10, "levelGroupIdx": 1 },
+    { "key": 2, "levelIdx": 2, "nextLevel": 3, "needGold": 300, "tickCnt": 0.95, "oreCapacity": 11, "levelGroupIdx": 2 },
+    { "key": 3, "levelIdx": 3, "nextLevel": 4, "needGold": 600, "tickCnt": 0.90, "oreCapacity": 12, "levelGroupIdx": 3 },
+    { "key": 4, "levelIdx": 4, "nextLevel": 5, "needGold": 900, "tickCnt": 0.85, "oreCapacity": 13, "levelGroupIdx": 4 },
+    { "key": 5, "levelIdx": 5, "nextLevel": 6, "needGold": 1200, "tickCnt": 0.80, "oreCapacity": 14, "levelGroupIdx": 5 },
+    { "key": 6, "levelIdx": 6, "nextLevel": 7, "needGold": 1500, "tickCnt": 0.75, "oreCapacity": 15, "levelGroupIdx": 6 },
+    { "key": 7, "levelIdx": 7, "nextLevel": 8, "needGold": 1800, "tickCnt": 0.70, "oreCapacity": 16, "levelGroupIdx": 7 },
+    { "key": 8, "levelIdx": 8, "nextLevel": 9, "needGold": 2100, "tickCnt": 0.65, "oreCapacity": 17, "levelGroupIdx": 8 },
+    { "key": 9, "levelIdx": 9, "nextLevel": 10, "needGold": 2400, "tickCnt": 0.60, "oreCapacity": 18, "levelGroupIdx": 9 },
+    { "key": 10, "levelIdx": 10, "nextLevel": -1, "needGold": 2700, "tickCnt": 0.55, "oreCapacity": 19, "levelGroupIdx": 10 }
+  ],
   "miningRows": [
     { "key": 1, "levelGroupIdx": 1, "itemIdx": 101001001, "chance": 100000, "cnt": 1 },
     { "key": 2, "levelGroupIdx": 1, "itemIdx": 101002001, "chance": 0, "cnt": 1 },

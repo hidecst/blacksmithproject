@@ -9,10 +9,15 @@ namespace BlacksmithDream.World
     {
         [Header("References")]
         [SerializeField] private WorkPad workPad;
+        [SerializeField] private FacilityUpgradePad upgradePad;
+        [SerializeField] private FacilityVisualController visualController;
         [SerializeField] private Transform oreOriginPoint;
         [SerializeField] private GameObject ironOrePrefab;
         [SerializeField] private Material oreChunkMaterial;
 
+        public WorkPad MiningPad => workPad;
+        public FacilityUpgradePad UpgradePad => upgradePad;
+        public FacilityVisualController VisualController => visualController;
         public GameObject IronOrePrefab => ironOrePrefab;
 
         public bool IsMining { get; private set; }
@@ -21,6 +26,7 @@ namespace BlacksmithDream.World
 
         private float _tickTimer;
         private BlacksmithController _occupant;
+        private bool _subscribedMineLevel;
 
         private void OnEnable()
         {
@@ -29,6 +35,7 @@ namespace BlacksmithDream.World
                 workPad.OnEntered += HandlePadEntered;
                 workPad.OnExited += HandlePadExited;
             }
+            TryBindMineLevel();
         }
 
         private void OnDisable()
@@ -38,6 +45,45 @@ namespace BlacksmithDream.World
                 workPad.OnEntered -= HandlePadEntered;
                 workPad.OnExited -= HandlePadExited;
             }
+            UnbindMineLevel();
+        }
+
+        private void Start()
+        {
+            TryBindMineLevel();
+            SyncVisualToCurrentMineLevel();
+        }
+
+        private void TryBindMineLevel()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.MineLevelData == null || _subscribedMineLevel)
+                return;
+            gm.MineLevelData.OnMineLevelChanged += HandleMineLevelChanged;
+            _subscribedMineLevel = true;
+        }
+
+        private void UnbindMineLevel()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.MineLevelData == null || !_subscribedMineLevel)
+                return;
+            gm.MineLevelData.OnMineLevelChanged -= HandleMineLevelChanged;
+            _subscribedMineLevel = false;
+        }
+
+        private void HandleMineLevelChanged(int newLevel)
+        {
+            SyncVisualToCurrentMineLevel();
+        }
+
+        private void SyncVisualToCurrentMineLevel()
+        {
+            if (visualController == null)
+                visualController = GetComponent<FacilityVisualController>();
+            var gm = GameManager.Instance;
+            if (visualController != null && gm != null)
+                visualController.SetVisualLevel(gm.MineLevel);
         }
 
         private void HandlePadEntered(BlacksmithController player)
@@ -63,6 +109,9 @@ namespace BlacksmithDream.World
 
         private void Update()
         {
+            if (!_subscribedMineLevel)
+                TryBindMineLevel();
+
             var gm = GameManager.Instance;
             if (gm == null || _occupant == null || workPad == null || !workPad.IsOccupied)
             {
@@ -105,10 +154,10 @@ namespace BlacksmithDream.World
 
                 _tickTimer -= tickDuration;
 
-                MiningRow drop = gm.DataRepo.RollMiningDrop(gm.MineLevel);
+                int levelGroupIdx = gm.MineLevelData != null ? gm.MineLevelData.CurrentLevelGroupIdx : gm.MineLevel;
+                MiningRow drop = gm.DataRepo.RollMiningDrop(levelGroupIdx);
                 if (drop != null && gm.Inventory.TryAddOre(drop.itemIdx, drop.cnt))
                 {
-                    gm.Progression.AddActionExp("Mining");
                     SpawnMinedOreVisual(drop.itemIdx, _occupant.OreSpawnPoint);
                 }
 

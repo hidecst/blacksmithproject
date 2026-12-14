@@ -19,13 +19,13 @@ namespace BlacksmithDream.Core
         public ItemVisualCatalog VisualCatalog => visualCatalog;
         public GameDataRepository DataRepo { get; private set; }
         public InventoryManager Inventory { get; private set; }
-        public ProgressionManager Progression { get; private set; }
+        public MineLevel MineLevelData { get; private set; }
 
-        public int MineLevel { get; private set; } = 1;
+        public int MineLevel => MineLevelData != null ? MineLevelData.CurrentLevel : 1;
         public bool IsStage1GoalReached => Inventory != null && Inventory.GetCount(ItemIds.IronCrate) >= config.stage1GoalIronCrateCount;
         public bool IsMercenaryModalOpen { get; private set; }
-        public bool IsLevelUpModalOpen { get; private set; }
-        public bool IsGameplayInputBlocked => IsMercenaryModalOpen || IsLevelUpModalOpen;
+        public bool IsUpgradeModalOpen { get; private set; }
+        public bool IsGameplayInputBlocked => IsMercenaryModalOpen || IsUpgradeModalOpen;
 
         public event Action OnInitialized;
         public event Action OnStage1GoalReached;
@@ -58,23 +58,22 @@ namespace BlacksmithDream.Core
             {
                 var r = DataRepo.Root;
                 loadedTablesSummary =
-                    $"Item:{r.itemList.Count} | Mining:{r.miningRows.Count}(Tick {DataRepo.MiningTickSeconds}s) | " +
-                    $"Level:{r.levelRows.Count} | Action:{r.actionConfigs.Count} | Craft:{r.craftRows.Count} | " +
-                    $"SellPrice:{r.sellPrices.Count} | DonateList:{r.donateList.Count}/Chance:{r.donateChances.Count}/Reward:{r.donateRewards.Count}";
+                    $"Item:{r.itemList.Count} | MineLevel:{r.mineLevelRows.Count} | Mining:{r.miningRows.Count}(BaseTick {DataRepo.MiningTickSeconds}s) | " +
+                    $"Craft:{r.craftRows.Count} | SellPrice:{r.sellPrices.Count} | DonateList:{r.donateList.Count}/Chance:{r.donateChances.Count}/Reward:{r.donateRewards.Count}";
                 Debug.Log($"[GameManager] Loaded Drive TableData -> {loadedTablesSummary}");
             }
 
             var save = SaveSystem.Load(config.initialGold, config.initialMineLevel);
             _lastConfiguredInitialMineLevel = Mathf.Clamp(config.initialMineLevel, 1, 10);
-            // Respect PrototypeConfig.initialMineLevel when testing higher mine levels in Editor
-            MineLevel = _lastConfiguredInitialMineLevel;
 
-            Inventory = new InventoryManager(config.initialOreBagCapacity, config.crateCapacity, save.gold);
-            Progression = new ProgressionManager(DataRepo, save.totalExp);
+            int restoredMineLevel = Mathf.Clamp(save.mineLevel, 1, 10);
+            MineLevelData = new MineLevel(DataRepo, restoredMineLevel);
+
+            Inventory = new InventoryManager(MineLevelData.CurrentOreCapacity, config.crateCapacity, save.gold);
 
             Inventory.OnInventoryChanged += HandleInventoryChanged;
             Inventory.OnGoldChanged += _ => PersistState();
-            Progression.OnProgressionChanged += PersistState;
+            MineLevelData.OnMineLevelChanged += _ => PersistState();
 
             Application.targetFrameRate = 60;
             Screen.orientation = ScreenOrientation.Portrait;
@@ -84,13 +83,14 @@ namespace BlacksmithDream.Core
 
         private void Update()
         {
-            if (config != null)
+            // Allow live MineLevel testing via Inspector tweak of PrototypeConfig.initialMineLevel
+            if (config != null && MineLevelData != null)
             {
-                int cfgLevel = Mathf.Clamp(config.initialMineLevel, 1, 10);
+                int cfgLevel = Mathf.Clamp(config.initialMineLevel, 1, MineLevelData.MaxLevel);
                 if (cfgLevel != _lastConfiguredInitialMineLevel)
                 {
                     _lastConfiguredInitialMineLevel = cfgLevel;
-                    MineLevel = cfgLevel;
+                    MineLevelData.SetLevel(cfgLevel, Inventory, notify: true);
                 }
             }
         }
@@ -108,7 +108,9 @@ namespace BlacksmithDream.Core
         {
             if (config != null && config.overrideMiningTickSeconds > 0f)
                 return config.overrideMiningTickSeconds;
-            return DataRepo != null ? DataRepo.MiningTickSeconds : 0.3f;
+            if (MineLevelData != null)
+                return MineLevelData.CurrentTickSeconds;
+            return DataRepo != null ? DataRepo.MiningTickSeconds : 1.0f;
         }
 
         public float GetEffectiveCraftTickSeconds()
@@ -157,22 +159,29 @@ namespace BlacksmithDream.Core
             RefreshModalTimeScale();
         }
 
-        /// <summary>
-        /// Blocks character drag movement while Level-Up popup is open, while keeping Time.timeScale = 1
-        /// so running expeditions continue smoothly per LevelUp-UI.md.
-        /// </summary>
-        public void SetLevelUpModalOpen(bool open)
+        public void SetUpgradeModalOpen(bool open)
         {
-            IsLevelUpModalOpen = open;
+            IsUpgradeModalOpen = open;
             RefreshModalTimeScale();
         }
 
         private void RefreshModalTimeScale()
         {
-            if (IsMercenaryModalOpen && config != null && config.pauseGameWhileMercenaryUiOpen)
-                Time.timeScale = 0f;
-            else
-                Time.timeScale = 1f;
+            bool shouldPause = (IsMercenaryModalOpen || IsUpgradeModalOpen)
+                            && config != null
+                            && config.pauseGameWhileMercenaryUiOpen;
+            Time.timeScale = shouldPause ? 0f : 1f;
+        }
+
+        public bool TryUpgradeMine()
+        {
+            if (MineLevelData == null || Inventory == null)
+                return false;
+
+            bool upgraded = MineLevelData.TryUpgrade(Inventory);
+            if (upgraded)
+                PersistState();
+            return upgraded;
         }
 
         public GameObject GetItemVisualPrefab(int itemIdx)
@@ -182,32 +191,33 @@ namespace BlacksmithDream.Core
 
         public void SetMineLevelForTesting(int level)
         {
-            MineLevel = Mathf.Clamp(level, 1, 10);
+            MineLevelData?.SetLevel(level, Inventory, notify: true);
             PersistState();
         }
 
         public void PersistState()
         {
-            if (Inventory == null || Progression == null) return;
+            if (Inventory == null || MineLevelData == null) return;
 
             SaveSystem.Save(new BlacksmithSaveData
             {
-                totalExp = Progression.TotalExp,
                 gold = Inventory.Gold,
-                mineLevel = MineLevel
+                mineLevel = MineLevelData.CurrentLevel
             });
         }
 
         public void ResetAllProgressForTesting()
         {
             IsMercenaryModalOpen = false;
-            IsLevelUpModalOpen = false;
+            IsUpgradeModalOpen = false;
             RefreshModalTimeScale();
             _stage1GoalNotified = false;
             SaveSystem.DeleteSave();
-            MineLevel = config.initialMineLevel;
-            Inventory.ResetItemsForTesting(config.initialGold);
-            Progression.ResetExp();
+
+            int resetLevel = config != null ? Mathf.Clamp(config.initialMineLevel, 1, 10) : 1;
+            int resetGold = config != null ? config.initialGold : 0;
+            Inventory.ResetItemsForTesting(resetGold);
+            MineLevelData.ResetLevel(resetLevel, Inventory);
             PersistState();
             OnResetForTesting?.Invoke();
         }

@@ -7,7 +7,6 @@ namespace BlacksmithDream.Core
     [Serializable]
     public class BlacksmithSaveData
     {
-        public int totalExp;
         public int gold;
         public int mineLevel = 1;
     }
@@ -28,8 +27,7 @@ namespace BlacksmithDream.Core
                     var data = JsonUtility.FromJson<BlacksmithSaveData>(json);
                     if (data != null)
                     {
-                        if (data.mineLevel < 1) data.mineLevel = defaultMineLevel;
-                        if (data.totalExp < 0) data.totalExp = 0;
+                        if (data.mineLevel < 1) data.mineLevel = Math.Max(1, defaultMineLevel);
                         if (data.gold < 0) data.gold = 0;
                         return data;
                     }
@@ -42,9 +40,8 @@ namespace BlacksmithDream.Core
 
             return new BlacksmithSaveData
             {
-                totalExp = 0,
-                gold = defaultGold,
-                mineLevel = defaultMineLevel
+                gold = Math.Max(0, defaultGold),
+                mineLevel = Math.Max(1, defaultMineLevel)
             };
         }
 

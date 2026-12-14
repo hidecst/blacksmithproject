@@ -8,28 +8,24 @@ using UnityEngine.UI;
 namespace BlacksmithDream.UI
 {
     /// <summary>
-    /// Top HUD controller matching Figma node 18:219 (HUD/Progress), 18:227 (HUD/Max), and 18:266 (Gold).
-    /// Features smooth EXP fill interpolation, Blue->Gold MAX transition, and TextMeshPro outline labels.
+    /// Top HUD controller (2026-12-14 Mine Upgrade architecture):
+    /// Blacksmith character Level & EXP HUD are removed.
+    /// Displays Top-Left Mine Level & Bag Inventory panel, Top-Right Gold counter,
+    /// and a compact live loop/upgrade guide strip.
     /// </summary>
     public class GameHudController : MonoBehaviour
     {
-        [Header("Top-Left Level & XP (Figma HUD/Progress & HUD/Max)")]
-        [SerializeField] private TMP_Text levelNumberText;
-        [SerializeField] private TMP_Text expTitleText;
-        [SerializeField] private Image expFillImage;
-        [SerializeField] private RectTransform expFillRect;
-        [SerializeField] private TMP_Text expLabelText;
-        [SerializeField] private Image levelBadgeBorderImage;
-        [SerializeField] private UiVerticalGradient levelBadgeGradient;
-        [SerializeField] private Image expFillBorderImage;
-        [SerializeField] private UiVerticalGradient expFillGradient;
+        [Header("Top-Left Mine & Inventory Status")]
+        [SerializeField] private TMP_Text mineLevelNumberText;
+        [SerializeField] private Image mineBadgeBorderImage;
+        [SerializeField] private UiVerticalGradient mineBadgeGradient;
+        [SerializeField] private TMP_Text oreCountText;
+        [SerializeField] private TMP_Text crateCountText;
 
         [Header("Top-Right Gold")]
         [SerializeField] private TMP_Text goldAmountText;
 
-        [Header("Inventory & Stage Goal Strip")]
-        [SerializeField] private TMP_Text oreCountText;
-        [SerializeField] private TMP_Text crateCountText;
+        [Header("Compact Live Hint Strip")]
         [SerializeField] private TMP_Text goalStatusText;
         [SerializeField] private Image goalBannerBg;
 
@@ -48,25 +44,13 @@ namespace BlacksmithDream.UI
         private static readonly Color BadgeGoldTop = new Color(1f, 0.827f, 0.369f, 1f);           // #FFD35E
         private static readonly Color BadgeGoldBottom = new Color(0.796f, 0.541f, 0.184f, 1f);    // #CB8A2F
 
-        private static readonly Color ExpCyanBorder = new Color(0.635f, 0.929f, 1f, 1f);          // #A2EDFF
-        private static readonly Color ExpCyanTop = new Color(0.404f, 0.894f, 1f, 1f);             // #67E4FF
-        private static readonly Color ExpCyanBottom = new Color(0.094f, 0.584f, 0.871f, 1f);      // #1895DE
-
-        private static readonly Color ExpGoldBorder = new Color(1f, 0.929f, 0.678f, 1f);          // #FFEDAD
-        private static readonly Color ExpGoldTop = new Color(1f, 0.882f, 0.478f, 1f);             // #FFE17A
-        private static readonly Color ExpGoldBottom = new Color(0.843f, 0.604f, 0.188f, 1f);      // #D79A30
-
         private bool _subscribed;
-        private float _displayedExpFill01;
-        private float _targetExpFill01;
-        private int _lastLevel = -1;
-        private bool _initializedFill;
 
         // Public test inspectors
-        public string DisplayedLevelText => levelNumberText != null ? levelNumberText.text : string.Empty;
-        public string DisplayedExpLabel => expLabelText != null ? expLabelText.text : string.Empty;
+        public string DisplayedMineLevelText => mineLevelNumberText != null ? mineLevelNumberText.text : string.Empty;
         public string DisplayedGoldText => goldAmountText != null ? goldAmountText.text : string.Empty;
-        public float DisplayedExpFill01 => _displayedExpFill01;
+        public string DisplayedOreText => oreCountText != null ? oreCountText.text : string.Empty;
+        public string DisplayedCrateText => crateCountText != null ? crateCountText.text : string.Empty;
 
         private void Start()
         {
@@ -74,7 +58,7 @@ namespace BlacksmithDream.UI
                 resetTestButton.onClick.AddListener(HandleResetClicked);
 
             TryBindGameManager();
-            RefreshAll(snapExpFill: true);
+            RefreshAll();
         }
 
         private void OnDestroy()
@@ -91,15 +75,7 @@ namespace BlacksmithDream.UI
             {
                 TryBindGameManager();
                 if (_subscribed)
-                    RefreshAll(snapExpFill: true);
-            }
-
-            // Smooth short interpolation animation on EXP bar whenever EXP increases (per LevelUp-UI.md)
-            if (!Mathf.Approximately(_displayedExpFill01, _targetExpFill01))
-            {
-                float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-                _displayedExpFill01 = Mathf.MoveTowards(_displayedExpFill01, _targetExpFill01, dt * 2.8f);
-                ApplyExpBarFill(_displayedExpFill01);
+                    RefreshAll();
             }
         }
 
@@ -108,10 +84,14 @@ namespace BlacksmithDream.UI
             var gm = GameManager.Instance;
             if (gm == null || _subscribed) return;
 
-            gm.Inventory.OnInventoryChanged += HandleDataChanged;
-            gm.Inventory.OnGoldChanged += HandleGoldChanged;
-            gm.Progression.OnProgressionChanged += HandleDataChanged;
-            gm.OnResetForTesting += HandleResetSnap;
+            if (gm.Inventory != null)
+            {
+                gm.Inventory.OnInventoryChanged += HandleDataChanged;
+                gm.Inventory.OnGoldChanged += HandleGoldChanged;
+            }
+            if (gm.MineLevelData != null)
+                gm.MineLevelData.OnMineLevelChanged += HandleMineLevelChanged;
+            gm.OnResetForTesting += HandleDataChanged;
             _subscribed = true;
         }
 
@@ -125,15 +105,15 @@ namespace BlacksmithDream.UI
                 gm.Inventory.OnInventoryChanged -= HandleDataChanged;
                 gm.Inventory.OnGoldChanged -= HandleGoldChanged;
             }
-            if (gm.Progression != null)
-                gm.Progression.OnProgressionChanged -= HandleDataChanged;
-            gm.OnResetForTesting -= HandleResetSnap;
+            if (gm.MineLevelData != null)
+                gm.MineLevelData.OnMineLevelChanged -= HandleMineLevelChanged;
+            gm.OnResetForTesting -= HandleDataChanged;
             _subscribed = false;
         }
 
-        private void HandleDataChanged() => RefreshAll(snapExpFill: false);
-        private void HandleGoldChanged(int _) => RefreshAll(snapExpFill: false);
-        private void HandleResetSnap() => RefreshAll(snapExpFill: true);
+        private void HandleDataChanged() => RefreshAll();
+        private void HandleGoldChanged(int _) => RefreshAll();
+        private void HandleMineLevelChanged(int _) => RefreshAll();
 
         private void HandleResetClicked()
         {
@@ -141,63 +121,31 @@ namespace BlacksmithDream.UI
                 GameManager.Instance.ResetAllProgressForTesting();
             if (forgeStation != null)
                 forgeStation.ClearVisualCrates();
-            RefreshAll(snapExpFill: true);
+            RefreshAll();
         }
 
-        public void RefreshAll() => RefreshAll(snapExpFill: false);
-
-        public void RefreshAll(bool snapExpFill)
+        public void RefreshAll()
         {
             var gm = GameManager.Instance;
-            if (gm == null || gm.Inventory == null || gm.Progression == null)
+            if (gm == null || gm.Inventory == null || gm.MineLevelData == null)
                 return;
 
-            // 1) Level Badge & EXP Track (Normal Blue/Cyan vs MAX Gold)
-            var prog = gm.Progression;
-            bool isMax = prog.IsMaxLevel;
+            var mine = gm.MineLevelData;
+            bool isMax = mine.IsMaxLevel;
 
-            if (levelNumberText != null)
-                levelNumberText.text = prog.CurrentLevel.ToString();
+            // 1) Top-Left Mine Level Badge (Normal Blue -> Gold at Lv.10 MAX)
+            if (mineLevelNumberText != null)
+                mineLevelNumberText.text = isMax ? "MAX" : $"Lv.{mine.CurrentLevel}";
 
-            if (expTitleText != null)
-                expTitleText.text = isMax ? "최대 레벨" : "경험치";
+            if (mineBadgeBorderImage != null)
+                mineBadgeBorderImage.color = isMax ? BadgeGoldBorder : BadgeBlueBorder;
 
-            if (expLabelText != null)
-                expLabelText.text = isMax
-                    ? "MAX"
-                    : $"{prog.CurrentLevelExp} / {prog.CurrentLevelNeedExp}";
-
-            if (levelBadgeBorderImage != null)
-                levelBadgeBorderImage.color = isMax ? BadgeGoldBorder : BadgeBlueBorder;
-
-            if (levelBadgeGradient != null)
+            if (mineBadgeGradient != null)
             {
                 if (isMax)
-                    levelBadgeGradient.SetGradient(BadgeGoldTop, BadgeGoldBottom);
+                    mineBadgeGradient.SetGradient(BadgeGoldTop, BadgeGoldBottom);
                 else
-                    levelBadgeGradient.SetGradient(BadgeBlueTop, BadgeBlueBottom);
-            }
-
-            if (expFillBorderImage != null)
-                expFillBorderImage.color = isMax ? ExpGoldBorder : ExpCyanBorder;
-
-            if (expFillGradient != null)
-            {
-                if (isMax)
-                    expFillGradient.SetGradient(ExpGoldTop, ExpGoldBottom);
-                else
-                    expFillGradient.SetGradient(ExpCyanTop, ExpCyanBottom);
-            }
-
-            _targetExpFill01 = isMax ? 1f : prog.LevelProgress01;
-            bool leveledUp = _lastLevel > 0 && prog.CurrentLevel != _lastLevel;
-            _lastLevel = prog.CurrentLevel;
-
-            if (snapExpFill || !_initializedFill || leveledUp)
-            {
-                _displayedExpFill01 = _targetExpFill01;
-                _initializedFill = true;
-                ApplyExpBarFill(_displayedExpFill01);
+                    mineBadgeGradient.SetGradient(BadgeBlueTop, BadgeBlueBottom);
             }
 
             // 2) Gold Counter (Figma: "75 G")
@@ -212,7 +160,7 @@ namespace BlacksmithDream.UI
 
             if (oreCountText != null)
             {
-                string fullTag = gm.Inventory.IsOreBagFull ? " (FULL)" : "";
+                string fullTag = gm.Inventory.IsOreBagFull ? " FULL" : "";
                 oreCountText.text = $"광석 주머니: {totalOre} / {bagCap}{fullTag}";
                 oreCountText.color = gm.Inventory.IsOreBagFull
                     ? new Color(1f, 0.85f, 0.42f, 1f)
@@ -222,62 +170,35 @@ namespace BlacksmithDream.UI
             if (crateCountText != null)
             {
                 int crateCap = gm.Inventory.CrateCapacity;
-                if (crateCap > 0)
-                {
-                    bool crateFull = totalCrates >= crateCap;
-                    string crateFullTag = crateFull ? " (FULL)" : "";
-                    crateCountText.text = $"장비 상자: {totalCrates} / {crateCap}{crateFullTag}";
-                    crateCountText.color = crateFull
-                        ? new Color(1f, 0.85f, 0.42f, 1f)
-                        : new Color(0.90f, 0.95f, 1f, 1f);
-                }
-                else
-                {
-                    crateCountText.text = $"장비 상자: {totalCrates}";
-                    crateCountText.color = new Color(0.90f, 0.95f, 1f, 1f);
-                }
+                bool crateFull = crateCap > 0 && totalCrates >= crateCap;
+                string crateFullTag = crateFull ? " FULL" : "";
+                crateCountText.text = crateCap > 0
+                    ? $"장비 상자: {totalCrates} / {crateCap}{crateFullTag}"
+                    : $"장비 상자: {totalCrates}";
+                crateCountText.color = crateFull
+                    ? new Color(1f, 0.85f, 0.42f, 1f)
+                    : new Color(0.90f, 0.95f, 1f, 1f);
             }
 
-            // 4) Status hint
-            int goalCount = gm.Config != null ? gm.Config.stage1GoalIronCrateCount : 5;
-            bool reached = totalCrates >= goalCount;
-
+            // 4) Compact Live Status Hint
+            bool canUpgradeMine = mine.CanUpgrade(gm.Inventory);
             if (goalStatusText != null)
             {
-                if (ironCrates >= 5)
-                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 용병소(3시) 후원 가능! · 판매소(6시) 판매 ({totalCrates}개)";
+                if (canUpgradeMine)
+                    goalStatusText.text = $"광산 업그레이드 가능! ({mine.UpgradeCostGold:N0} G) · 12시 업그레이드 발판";
+                else if (ironCrates >= 5)
+                    goalStatusText.text = $"광산 Lv.{mine.CurrentLevel} ({mine.CurrentTickSeconds:0.00}초) · 용병소(3시) 후원 / 판매소(6시) 판매";
                 else if (totalCrates > 0)
-                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 판매소(6시) 판매 / 용병소(3시) 후원 (철제 {ironCrates}/5)";
-                else if (gm.Inventory.Gold > 0)
-                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 광산(12시) → 대장간(9시) → 용병소(3시) · 판매소(6시)";
+                    goalStatusText.text = $"광산 Lv.{mine.CurrentLevel} ({mine.CurrentTickSeconds:0.00}초) · 판매소(6시) 판매 · 용병소(3시) {ironCrates}/5";
                 else
-                    goalStatusText.text = $"광산 Lv.{gm.MineLevel} · 광산(12시) → 대장간(9시) → 용병소(3시) ({ironCrates}/5)";
+                    goalStatusText.text = $"광산 Lv.{mine.CurrentLevel} ({mine.CurrentTickSeconds:0.00}초) · 채광(12시) → 대장간(9시) → 판매/후원";
             }
 
             if (goalBannerBg != null)
             {
-                goalBannerBg.color = (reached || gm.Inventory.Gold > 0)
-                    ? new Color(0.10f, 0.34f, 0.24f, 0.86f)
+                goalBannerBg.color = canUpgradeMine
+                    ? new Color(0.11f, 0.36f, 0.24f, 0.88f)
                     : new Color(0.08f, 0.17f, 0.28f, 0.84f);
-            }
-        }
-
-        private void ApplyExpBarFill(float fill01)
-        {
-            float clamped = Mathf.Clamp01(fill01);
-            if (expFillRect != null)
-            {
-                bool showFill = clamped > 0.002f;
-                if (expFillRect.gameObject.activeSelf != showFill)
-                    expFillRect.gameObject.SetActive(showFill);
-                expFillRect.anchorMin = new Vector2(0f, 0f);
-                expFillRect.anchorMax = new Vector2(Mathf.Max(0.04f, clamped), 1f);
-                expFillRect.offsetMin = new Vector2(3f, 3f);
-                expFillRect.offsetMax = new Vector2(-3f, -3f);
-            }
-            else if (expFillImage != null)
-            {
-                expFillImage.fillAmount = clamped;
             }
         }
     }

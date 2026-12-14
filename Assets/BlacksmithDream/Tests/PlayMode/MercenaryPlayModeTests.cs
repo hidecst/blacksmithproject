@@ -26,7 +26,6 @@ namespace BlacksmithDream.Tests
             var mercType = Type.GetType("BlacksmithDream.World.MercenaryOfficeStation, Assembly-CSharp");
             var mercUiType = Type.GetType("BlacksmithDream.UI.MercenaryOfficeUI, Assembly-CSharp");
             var hudWidgetType = Type.GetType("BlacksmithDream.UI.ExpeditionHudWidget, Assembly-CSharp");
-            var levelUpType = Type.GetType("BlacksmithDream.UI.LevelUpPopupUI, Assembly-CSharp");
             var hudType = Type.GetType("BlacksmithDream.UI.GameHudController, Assembly-CSharp");
 
             var gm = UnityEngine.Object.FindAnyObjectByType(gmType) as MonoBehaviour;
@@ -34,7 +33,6 @@ namespace BlacksmithDream.Tests
             var merc = UnityEngine.Object.FindAnyObjectByType(mercType) as MonoBehaviour;
             var mercUi = UnityEngine.Object.FindAnyObjectByType(mercUiType) as MonoBehaviour;
             var hudWidget = UnityEngine.Object.FindAnyObjectByType(hudWidgetType) as MonoBehaviour;
-            var levelUpUi = UnityEngine.Object.FindAnyObjectByType(levelUpType) as MonoBehaviour;
             var hud = UnityEngine.Object.FindAnyObjectByType(hudType) as MonoBehaviour;
 
             Assert.IsNotNull(gm, "GameManager missing");
@@ -42,16 +40,14 @@ namespace BlacksmithDream.Tests
             Assert.IsNotNull(merc, "MercenaryOfficeStation missing");
             Assert.IsNotNull(mercUi, "MercenaryOfficeUI missing");
             Assert.IsNotNull(hudWidget, "ExpeditionHudWidget missing");
-            Assert.IsNotNull(levelUpUi, "LevelUpPopupUI missing");
             Assert.IsNotNull(hud, "GameHudController missing");
 
-            // Ensure clean fresh state (0 gold, 0 ores, 0 crates, 0 EXP, MineLevel 1)
+            // Ensure clean fresh state (0 gold, 0 ores, 0 crates, MineLevel 1)
             gmType.GetMethod("ResetAllProgressForTesting").Invoke(gm, null);
             yield return null;
             yield return null;
 
             var inv = gmType.GetProperty("Inventory").GetValue(gm);
-            var prog = gmType.GetProperty("Progression").GetValue(gm);
             var repo = gmType.GetProperty("DataRepo").GetValue(gm);
             var pad = mercType.GetProperty("Pad").GetValue(merc) as MonoBehaviour;
             Assert.IsNotNull(pad, "MercenaryOfficeStation.Pad missing");
@@ -86,11 +82,10 @@ namespace BlacksmithDream.Tests
             Assert.AreEqual(1f, Time.timeScale, 0.001f, "Game must resume after closing Offer UI");
             Assert.IsFalse((bool)mercUiType.GetProperty("IsOverlayVisible").GetValue(mercUi));
 
-            // Wait a few frames still on pad -> must remain Idle (entry-only trigger)
             for (int f = 0; f < 5; f++) yield return null;
             Assert.AreEqual("Idle", mercType.GetProperty("Phase").GetValue(merc).ToString(), "Offer UI must NOT reopen while standing on pad");
 
-            // 4. Produce 10 Iron Ores -> 10 Iron Crates (+10 mine EXP + 10 craft EXP = 20 EXP)
+            // 4. Produce 10 Iron Ores -> 10 Iron Crates (no character EXP system)
             bs.transform.position = outsidePos;
             yield return null;
             yield return null;
@@ -98,16 +93,12 @@ namespace BlacksmithDream.Tests
             var ironRecipe = repo.GetType().GetMethod("GetCraftByOre").Invoke(repo, new object[] { 101001001 });
             var tryAddOre = inv.GetType().GetMethod("TryAddOre");
             var tryCraft = inv.GetType().GetMethod("TryConsumeAndCraft");
-            var addActionExp = prog.GetType().GetMethod("AddActionExp");
             for (int i = 0; i < 10; i++)
             {
                 Assert.IsTrue((bool)tryAddOre.Invoke(inv, new object[] { 101001001, 1 }));
-                addActionExp.Invoke(prog, new object[] { "Mining" });
                 Assert.IsTrue((bool)tryCraft.Invoke(inv, new object[] { ironRecipe }));
-                addActionExp.Invoke(prog, new object[] { "Craft" });
             }
             Assert.AreEqual(10, (int)inv.GetType().GetMethod("GetCount").Invoke(inv, new object[] { 201001001 }));
-            Assert.AreEqual(20, (int)prog.GetType().GetProperty("TotalExp").GetValue(prog));
 
             // 5. Re-enter 3 o'clock pad -> Offer UI opens with Sponsor enabled -> capture screenshot
             bs.transform.position = padPos;
@@ -118,42 +109,24 @@ namespace BlacksmithDream.Tests
             Assert.IsTrue((bool)mercUiType.GetProperty("IsSponsorButtonInteractable").GetValue(mercUi), "Sponsor must be enabled with 10 Iron Crates");
             yield return CaptureShot("02_offer_ui.png");
 
-            // 6. Spam-click TrySponsor twice -> only processed ONCE (5 crates consumed, +10 EXP -> Lv.2, Running)
+            // 6. Spam-click TrySponsor twice -> only processed ONCE (5 crates consumed, Running)
             Assert.IsTrue((bool)mercType.GetMethod("TrySponsor").Invoke(merc, null), "First TrySponsor must succeed");
             Assert.IsFalse((bool)mercType.GetMethod("TrySponsor").Invoke(merc, null), "Duplicate TrySponsor must be rejected");
             yield return null;
             yield return null;
 
             Assert.AreEqual("Running", mercType.GetProperty("Phase").GetValue(merc).ToString());
-            Assert.AreEqual(1f, Time.timeScale, 0.001f, "Expedition timer must keep running even when Level-Up popup opens");
+            Assert.AreEqual(1f, Time.timeScale, 0.001f);
             Assert.AreEqual(5, (int)inv.GetType().GetMethod("GetCount").Invoke(inv, new object[] { 201001001 }), "Exactly 5 Iron Crates must remain");
-            Assert.AreEqual(30, (int)prog.GetType().GetProperty("TotalExp").GetValue(prog), "Total EXP must be 30 (20 + 10 Donate)");
-            Assert.AreEqual(2, (int)prog.GetType().GetProperty("CurrentLevel").GetValue(prog), "Player must level up to Lv.2 at 30 EXP");
             Assert.IsTrue((bool)hudWidgetType.GetProperty("IsWidgetVisible").GetValue(hudWidget), "Bottom-right ExpeditionHudWidget must show while Running");
 
-            // 6b. Verify Level-Up Popup opened cleanly AFTER Offer UI closed (never overlapping!) & keeps expedition timer running
-            Assert.IsTrue((bool)levelUpType.GetProperty("IsOpen").GetValue(levelUpUi), "Level-Up popup must open after reaching Lv.2");
-            Assert.IsTrue((bool)gmType.GetProperty("IsGameplayInputBlocked").GetValue(gm), "Character drag input must be blocked while Level-Up popup is open");
-            Assert.AreEqual("Lv. 1", (string)levelUpType.GetProperty("BeforeLevelDisplay").GetValue(levelUpUi));
-            Assert.AreEqual("Lv. 2", (string)levelUpType.GetProperty("NewLevelDisplay").GetValue(levelUpUi));
-            StringAssert.Contains("70 EXP", (string)levelUpType.GetProperty("NextExpDisplay").GetValue(levelUpUi));
-            for (int f = 0; f < 10; f++) yield return null;
-            yield return CaptureShot("05_levelup_ui.png");
-
-            // Confirm Level-Up popup -> restores gameplay input while expedition continues
-            levelUpType.GetMethod("ConfirmClose").Invoke(levelUpUi, null);
-            yield return null;
-            Assert.IsFalse((bool)levelUpType.GetProperty("IsOpen").GetValue(levelUpUi));
-            Assert.IsFalse((bool)gmType.GetProperty("IsGameplayInputBlocked").GetValue(gm), "Drag input must recover after closing Level-Up popup");
-
-            // 7. Re-entering pad during Running must NOT open any UI; sell remaining 5 crates (+75 G, 0 EXP)
+            // 7. Re-entering pad during Running must NOT open any UI; sell remaining 5 crates (+75 G)
             bs.transform.position = outsidePos;
             yield return null;
             bs.transform.position = padPos;
             yield return null;
             Assert.IsFalse((bool)mercUiType.GetProperty("IsOverlayVisible").GetValue(mercUi), "No UI may open while expedition is Running");
 
-            // Sell remaining 5 Iron Crates (15 G each -> 75 G, 0 EXP)
             var tryConsumeItem = inv.GetType().GetMethod("TryConsumeItem");
             var addGold = inv.GetType().GetMethod("AddGold");
             int sellPrice = (int)repo.GetType().GetMethod("GetSellPrice").Invoke(repo, new object[] { 201001001 });
@@ -165,9 +138,8 @@ namespace BlacksmithDream.Tests
             }
             Assert.AreEqual(75, (int)inv.GetType().GetProperty("Gold").GetValue(inv));
             Assert.AreEqual(0, (int)inv.GetType().GetMethod("GetCount").Invoke(inv, new object[] { 201001001 }));
-            Assert.AreEqual(30, (int)prog.GetType().GetProperty("TotalExp").GetValue(prog), "Selling must grant 0 EXP");
 
-            // Capture mid-expedition running screenshot (shows pad radial fill + bottom-right HUD)
+            // Capture mid-expedition running screenshot
             bs.transform.position = padPos + new Vector3(-2.1f, 0f, 0f);
             yield return new WaitForSeconds(2.0f);
             yield return CaptureShot("03_running_hud.png");
@@ -193,65 +165,49 @@ namespace BlacksmithDream.Tests
             Assert.AreEqual(0f, Time.timeScale, 0.001f, "Game must pause during 3s reveal");
             Assert.IsTrue((bool)mercUiType.GetProperty("IsOverlayVisible").GetValue(mercUi));
             Assert.IsTrue((bool)mercUiType.GetProperty("IsResultPanelVisible").GetValue(mercUi));
-            Assert.IsFalse((bool)mercUiType.GetProperty("IsResultContentVisible").GetValue(mercUi), "Result title/gold must stay hidden during 3s shake");
-            Assert.IsFalse((bool)mercUiType.GetProperty("IsConfirmButtonVisible").GetValue(mercUi), "Confirm button must stay hidden during 3s shake");
-            Assert.IsFalse((bool)mercType.GetMethod("ConfirmAndClaimResult").Invoke(merc, null), "Cannot claim reward during 3s shake");
+            Assert.IsFalse((bool)mercUiType.GetProperty("IsResultContentVisible").GetValue(mercUi));
+            Assert.IsFalse((bool)mercUiType.GetProperty("IsConfirmButtonVisible").GetValue(mercUi));
+            Assert.IsFalse((bool)mercType.GetMethod("ConfirmAndClaimResult").Invoke(merc, null));
 
-            // Mid-reveal check (1.5s unscaled realtime) -> still Revealing & hidden
             yield return new WaitForSecondsRealtime(1.5f);
-            Assert.AreEqual("Revealing", mercType.GetProperty("Phase").GetValue(merc).ToString(), "Must still be Revealing at 1.5s");
+            Assert.AreEqual("Revealing", mercType.GetProperty("Phase").GetValue(merc).ToString());
             Assert.IsFalse((bool)mercUiType.GetProperty("IsResultContentVisible").GetValue(mercUi));
 
-            // Finish 3.0s unscaled reveal -> transitions to ResultOpen with title, gold & [확인] visible
             yield return new WaitForSecondsRealtime(1.75f);
             yield return null;
 
-            Assert.AreEqual("ResultOpen", mercType.GetProperty("Phase").GetValue(merc).ToString(), "Must transition to ResultOpen after 3.0s unscaled time");
-            Assert.IsTrue((bool)mercUiType.GetProperty("IsResultContentVisible").GetValue(mercUi), "Result content must be visible after 3s shake");
-            Assert.IsTrue((bool)mercUiType.GetProperty("IsConfirmButtonVisible").GetValue(mercUi), "Confirm button must be active after 3s shake");
+            Assert.AreEqual("ResultOpen", mercType.GetProperty("Phase").GetValue(merc).ToString());
+            Assert.IsTrue((bool)mercUiType.GetProperty("IsResultContentVisible").GetValue(mercUi));
+            Assert.IsTrue((bool)mercUiType.GetProperty("IsConfirmButtonVisible").GetValue(mercUi));
             yield return CaptureShot("04_result_ui.png");
 
             // 10. Double-click Confirm -> reward claimed ONCE, Time.timeScale restored to 1, gold in {75, 175, 325, 1075}
-            Assert.IsTrue((bool)mercType.GetMethod("ConfirmAndClaimResult").Invoke(merc, null), "First Confirm must succeed");
-            Assert.IsFalse((bool)mercType.GetMethod("ConfirmAndClaimResult").Invoke(merc, null), "Duplicate Confirm must be rejected");
+            Assert.IsTrue((bool)mercType.GetMethod("ConfirmAndClaimResult").Invoke(merc, null));
+            Assert.IsFalse((bool)mercType.GetMethod("ConfirmAndClaimResult").Invoke(merc, null));
             yield return null;
 
-            Assert.AreEqual(1f, Time.timeScale, 0.001f, "Game must resume after confirming result");
+            Assert.AreEqual(1f, Time.timeScale, 0.001f);
             Assert.IsFalse((bool)mercUiType.GetProperty("IsOverlayVisible").GetValue(mercUi));
 
             int finalGold = (int)inv.GetType().GetProperty("Gold").GetValue(inv);
             bool validFinalGold = finalGold == 75 || finalGold == 175 || finalGold == 325 || finalGold == 1075;
             Assert.IsTrue(validFinalGold, $"Final gold must be one of {{75, 175, 325, 1075}}, got {finalGold}");
 
-            // Because 3s reveal elapsed since Ready, 3s cooldown has already finished -> Idle immediately, and staying on pad must NOT auto-open Offer UI
             Assert.AreEqual("Idle", mercType.GetProperty("Phase").GetValue(merc).ToString());
             for (int f = 0; f < 5; f++) yield return null;
-            Assert.AreEqual("Idle", mercType.GetProperty("Phase").GetValue(merc).ToString(), "Offer UI must NOT auto-open on pad after closing Result UI");
+            Assert.AreEqual("Idle", mercType.GetProperty("Phase").GetValue(merc).ToString());
 
-            // Step off and re-enter -> Offer UI opens cleanly again!
+            // Step off and re-enter -> Offer UI opens cleanly again
             bs.transform.position = outsidePos;
             yield return null;
             yield return null;
             bs.transform.position = padPos;
             yield return null;
             yield return null;
-            Assert.AreEqual("OfferOpen", mercType.GetProperty("Phase").GetValue(merc).ToString(), "Re-entering pad after cooldown must open Offer UI again");
+            Assert.AreEqual("OfferOpen", mercType.GetProperty("Phase").GetValue(merc).ToString());
 
-            // Cleanup pause state and verify Lv.10 MAX HUD state + coalesced multi-level popup!
             mercType.GetMethod("CloseOfferUi").Invoke(merc, null);
             yield return null;
-
-            prog.GetType().GetMethod("AddExp").Invoke(prog, new object[] { 2000 });
-            yield return null;
-            yield return null;
-            Assert.AreEqual(10, (int)prog.GetType().GetProperty("CurrentLevel").GetValue(prog));
-            Assert.AreEqual("MAX", (string)hudType.GetProperty("DisplayedExpLabel").GetValue(hud));
-            Assert.IsTrue((bool)levelUpType.GetProperty("IsOpen").GetValue(levelUpUi), "Coalesced multi-level jump to MAX must open Level-Up popup");
-            Assert.AreEqual("Lv. 2", (string)levelUpType.GetProperty("BeforeLevelDisplay").GetValue(levelUpUi));
-            Assert.AreEqual("Lv. 10", (string)levelUpType.GetProperty("NewLevelDisplay").GetValue(levelUpUi));
-            levelUpType.GetMethod("ConfirmClose").Invoke(levelUpUi, null);
-            yield return null;
-            yield return CaptureShot("06_max_level_hud.png");
         }
 
         private static IEnumerator CaptureShot(string fileName)
