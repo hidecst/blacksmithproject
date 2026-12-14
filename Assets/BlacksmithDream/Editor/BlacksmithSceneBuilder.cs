@@ -220,6 +220,15 @@ namespace BlacksmithDream.EditorTools
         public const string ShopLv01PrefabPath = PrefabsBuildingsDir + "/Shop_Lv01_Visual.prefab";
         public const string MercenaryLv01PrefabPath = PrefabsBuildingsDir + "/MercenaryOffice_Lv01_Visual.prefab";
 
+        private const string GroundArtDir = RootDir + "/Art/Environment/Ground";
+        private const string GrassTexPath = GroundArtDir + "/Grass-BaseColor.png";
+        private const string DirtTexPath = GroundArtDir + "/Dirt-BaseColor.png";
+        private const string StonePlazaTexPath = GroundArtDir + "/StonePlaza-BaseColor.png";
+        private const string GroundSplatTexPath = GroundArtDir + "/GroundSplatMap.png";
+        public const string GroundSplatMatPath = MaterialsDir + "/Mat_GroundSplat.mat";
+        public const string VillageSkyboxMatPath = MaterialsDir + "/Mat_VillageSkybox.mat";
+        private const float GroundWorldSize = 56f;
+
         [MenuItem("BlacksmithDream/Build All 5 Ore & 5 Crate Prefabs")]
         public static void BuildAllOrePrefabsMenu()
         {
@@ -1156,34 +1165,226 @@ namespace BlacksmithDream.EditorTools
 
         private static void SetupLighting()
         {
+            var skyboxMat = CreateOrUpdateSkyboxMaterial();
+            RenderSettings.skybox = skyboxMat;
+
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.78f, 0.87f, 0.98f);
-            RenderSettings.ambientEquatorColor = new Color(0.68f, 0.66f, 0.60f);
-            RenderSettings.ambientGroundColor = new Color(0.36f, 0.42f, 0.28f);
+            RenderSettings.ambientSkyColor = new Color(0.76f, 0.87f, 0.98f);
+            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.70f, 0.63f);
+            RenderSettings.ambientGroundColor = new Color(0.42f, 0.48f, 0.34f);
+
+            // Subtle pastel horizon fog so far edges of the meadow melt smoothly into the gradient skybox
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.80f, 0.93f, 0.99f, 1f);
+            RenderSettings.fogStartDistance = 28f;
+            RenderSettings.fogEndDistance = 60f;
 
             var lightGo = new GameObject("Directional Light");
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(1.0f, 0.95f, 0.84f);
-            light.intensity = 1.35f;
+            light.color = new Color(1.0f, 0.96f, 0.87f);
+            light.intensity = 1.25f;
             light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.72f;
             lightGo.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
+            RenderSettings.sun = light;
+        }
+
+        private static Material CreateOrUpdateSkyboxMaterial()
+        {
+            Shader shader = Shader.Find("BlacksmithDream/SkyboxGradient") ?? Shader.Find("Skybox/Procedural");
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(VillageSkyboxMatPath);
+            var mat = existing != null ? existing : new Material(shader);
+            mat.shader = shader;
+
+            if (mat.HasProperty("_TopColor")) mat.SetColor("_TopColor", new Color(0.31f, 0.65f, 0.93f, 1f));
+            if (mat.HasProperty("_HorizonColor")) mat.SetColor("_HorizonColor", new Color(0.80f, 0.93f, 0.99f, 1f));
+            if (mat.HasProperty("_BottomColor")) mat.SetColor("_BottomColor", new Color(0.54f, 0.76f, 0.44f, 1f));
+            if (mat.HasProperty("_TopExponent")) mat.SetFloat("_TopExponent", 0.85f);
+            if (mat.HasProperty("_BottomExponent")) mat.SetFloat("_BottomExponent", 1.2f);
+            if (mat.HasProperty("_SunColor")) mat.SetColor("_SunColor", new Color(1.0f, 0.96f, 0.82f, 1f));
+            if (mat.HasProperty("_SunGlowStrength")) mat.SetFloat("_SunGlowStrength", 0.28f);
+
+            if (existing == null)
+                AssetDatabase.CreateAsset(mat, VillageSkyboxMatPath);
+            else
+                EditorUtility.SetDirty(mat);
+
+            return mat;
+        }
+
+        private static Texture2D ConfigureRepeatingGroundTexture(string assetPath, int maxSize = 1024)
+        {
+            var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer != null)
+            {
+                bool dirty = false;
+                if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
+                if (!importer.sRGBTexture) { importer.sRGBTexture = true; dirty = true; }
+                if (importer.wrapMode != TextureWrapMode.Repeat) { importer.wrapMode = TextureWrapMode.Repeat; dirty = true; }
+                if (!importer.mipmapEnabled) { importer.mipmapEnabled = true; dirty = true; }
+                if (importer.maxTextureSize != maxSize) { importer.maxTextureSize = maxSize; dirty = true; }
+                if (importer.anisoLevel != 4) { importer.anisoLevel = 4; dirty = true; }
+                if (dirty) importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+        }
+
+        private static Texture2D CreateOrUpdateGroundSplatMap(PrototypeConfig config)
+        {
+            const int res = 512;
+            var tex = new Texture2D(res, res, TextureFormat.RGBA32, false, linear: true);
+            var pixels = new Color[res * res];
+
+            Vector2 minePad = new Vector2(config.minePadPosition.x, config.minePadPosition.z);
+            Vector2 forgePad = new Vector2(config.forgePadPosition.x, config.forgePadPosition.z);
+            Vector2 shopPad = new Vector2(config.shopPadPosition.x, config.shopPadPosition.z);
+            Vector2 mercPad = new Vector2(config.mercenaryPadPosition.x, config.mercenaryPadPosition.z);
+
+            Vector2 mineFront = minePad + new Vector2(0f, 2.55f);
+            Vector2 forgeFront = forgePad + new Vector2(-1.45f, 2.25f);
+            Vector2 shopFront = shopPad + new Vector2(1.70f, 1.35f);
+            Vector2 mercFront = mercPad + new Vector2(1.45f, 2.25f);
+
+            for (int y = 0; y < res; y++)
+            {
+                float v = (y + 0.5f) / res;
+                float wz = (v - 0.5f) * GroundWorldSize;
+
+                for (int x = 0; x < res; x++)
+                {
+                    float u = (x + 0.5f) / res;
+                    float wx = (u - 0.5f) * GroundWorldSize;
+                    Vector2 p = new Vector2(wx, wz);
+
+                    // Subtle organic edge wobble so transitions look hand-painted rather than geometric
+                    float wobble = (Mathf.PerlinNoise(wx * 0.42f + 13.7f, wz * 0.42f + 5.3f) - 0.5f) * 0.45f;
+
+                    // 1) Central cobblestone plaza (StonePlaza = Green channel)
+                    float centerDist = p.magnitude + wobble * 0.55f;
+                    float stoneWeight = 1f - SmoothStep(3.05f, 3.65f, centerDist);
+
+                    // 2) Organic dirt roads & pad aprons (Dirt = Red channel)
+                    float dirtDist = centerDist - 3.95f; // gentle dirt collar around stone plaza
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, minePad) - 1.25f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, minePad, mineFront) - 1.35f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, forgePad) - 1.25f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, forgePad, forgeFront) - 1.35f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, shopPad) - 1.25f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, shopPad, shopFront) - 1.20f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, mercPad) - 1.25f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, mercPad, mercFront) - 1.35f);
+
+                    // Rounded dirt clearings beneath all 4 WorkPads
+                    dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, minePad) - 2.05f);
+                    dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, forgePad) - 2.05f);
+                    dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, shopPad) - 2.05f);
+                    dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, mercPad) - 2.05f);
+
+                    float dirtWeight = 1f - SmoothStep(0.0f, 0.72f, dirtDist + wobble);
+
+                    pixels[y * res + x] = new Color(dirtWeight, stoneWeight, 0f, 1f);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            Directory.CreateDirectory(GroundArtDir);
+            File.WriteAllBytes(GroundSplatTexPath, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(GroundSplatTexPath, ImportAssetOptions.ForceUpdate);
+
+            var importer = AssetImporter.GetAtPath(GroundSplatTexPath) as TextureImporter;
+            if (importer != null)
+            {
+                bool dirty = false;
+                if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
+                if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
+                if (importer.wrapMode != TextureWrapMode.Clamp) { importer.wrapMode = TextureWrapMode.Clamp; dirty = true; }
+                if (importer.mipmapEnabled) { importer.mipmapEnabled = false; dirty = true; }
+                if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
+                if (dirty) importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(GroundSplatTexPath);
+        }
+
+        private static Material CreateOrUpdateGroundSplatMaterial(PrototypeConfig config)
+        {
+            var grassTex = ConfigureRepeatingGroundTexture(GrassTexPath, 1024);
+            var dirtTex = ConfigureRepeatingGroundTexture(DirtTexPath, 1024);
+            var stoneTex = ConfigureRepeatingGroundTexture(StonePlazaTexPath, 1024);
+            var splatTex = CreateOrUpdateGroundSplatMap(config);
+
+            Shader shader = Shader.Find("BlacksmithDream/URP_GroundSplat") ?? Shader.Find("Universal Render Pipeline/Lit");
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(GroundSplatMatPath);
+            var mat = existing != null ? existing : new Material(shader);
+            mat.shader = shader;
+
+            if (mat.HasProperty("_GrassMap") && grassTex != null) mat.SetTexture("_GrassMap", grassTex);
+            if (mat.HasProperty("_DirtMap") && dirtTex != null) mat.SetTexture("_DirtMap", dirtTex);
+            if (mat.HasProperty("_StoneMap") && stoneTex != null) mat.SetTexture("_StoneMap", stoneTex);
+            if (mat.HasProperty("_SplatMap") && splatTex != null) mat.SetTexture("_SplatMap", splatTex);
+
+            // Tile sizes matched to 1.90m Blacksmith scale (cobblestones ~0.45m, grass & dirt organic non-repetitive)
+            if (mat.HasProperty("_GrassTileMeters")) mat.SetFloat("_GrassTileMeters", 4.0f);
+            if (mat.HasProperty("_DirtTileMeters")) mat.SetFloat("_DirtTileMeters", 3.6f);
+            if (mat.HasProperty("_StoneTileMeters")) mat.SetFloat("_StoneTileMeters", 2.25f);
+            if (mat.HasProperty("_GroundWorldSize")) mat.SetFloat("_GroundWorldSize", GroundWorldSize);
+            if (mat.HasProperty("_GrassTint")) mat.SetColor("_GrassTint", new Color(0.95f, 0.97f, 0.92f, 1f));
+            if (mat.HasProperty("_DirtTint")) mat.SetColor("_DirtTint", Color.white);
+            if (mat.HasProperty("_StoneTint")) mat.SetColor("_StoneTint", Color.white);
+            if (mat.HasProperty("_ShadowStrength")) mat.SetFloat("_ShadowStrength", 0.72f);
+
+            if (existing == null)
+                AssetDatabase.CreateAsset(mat, GroundSplatMatPath);
+            else
+                EditorUtility.SetDirty(mat);
+
+            return mat;
+        }
+
+        private static float DistToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 0.0001f) return Vector2.Distance(p, a);
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+            return Vector2.Distance(p, a + ab * t);
+        }
+
+        private static float SmoothStep(float edge0, float edge1, float x)
+        {
+            float t = Mathf.Clamp01((x - edge0) / Mathf.Max(0.0001f, edge1 - edge0));
+            return t * t * (3f - 2f * t);
         }
 
         private static void BuildEnvironment(PaletteMaterials mats, PrototypeConfig config)
         {
             var env = new GameObject("Environment");
 
-            // Main grass ground (expanded village footprint for spacious front-facing station layout)
-            var ground = CreatePrim(PrimitiveType.Cube, "GrassGround", env.transform, new Vector3(0f, -0.25f, 0f), new Vector3(42f, 0.5f, 42f), mats.Grass);
+            // Single seamless 3-layer splat-blended ground (Grass + Dirt Roads + StonePlaza, 1 draw call, zero Z-fighting)
+            var groundMat = CreateOrUpdateGroundSplatMaterial(config);
+            float planeScale = GroundWorldSize / 10f; // Unity Plane primitive is 10x10 units
+            var ground = CreatePrim(PrimitiveType.Plane, "VillageGround", env.transform, Vector3.zero, new Vector3(planeScale, 1f, planeScale), groundMat);
             DestroyImmediateSafe(ground.GetComponent<Collider>());
 
-            // Dirt central plaza + extended paths to all 4 cardinal stations
-            CreatePrimNoCol(PrimitiveType.Cylinder, "CenterPlaza", env.transform, new Vector3(0f, 0.01f, 0f), new Vector3(6.2f, 0.02f, 6.2f), mats.Dirt);
-            CreatePrimNoCol(PrimitiveType.Cube, "PathNorth", env.transform, new Vector3(0f, 0.015f, config.minePadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, Mathf.Abs(config.minePadPosition.z) + 1.0f), mats.Dirt);
-            CreatePrimNoCol(PrimitiveType.Cube, "PathWest", env.transform, new Vector3(config.forgePadPosition.x * 0.5f, 0.015f, 0f), new Vector3(Mathf.Abs(config.forgePadPosition.x) + 1.0f, 0.03f, 2.4f), mats.Dirt);
-            CreatePrimNoCol(PrimitiveType.Cube, "PathEast", env.transform, new Vector3(config.mercenaryPadPosition.x * 0.5f, 0.015f, 0f), new Vector3(Mathf.Abs(config.mercenaryPadPosition.x) + 1.0f, 0.03f, 2.4f), mats.Dirt);
-            CreatePrimNoCol(PrimitiveType.Cube, "PathSouth", env.transform, new Vector3(0f, 0.015f, config.shopPadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, Mathf.Abs(config.shopPadPosition.z) + 1.0f), mats.Dirt);
+            // Soft rolling meadow horizon hills far outside the playable area (ShadowCastingMode.Off so they never shadow the village)
+            var hillMat = CreateMat("Mat_HorizonHill", new Color(0.45f, 0.72f, 0.28f), metallic: 0f, smoothness: 0.05f);
+            GameObject[] hills =
+            {
+                CreatePrimNoCol(PrimitiveType.Sphere, "HorizonHill_NorthLeft", env.transform, new Vector3(-16f, -3.5f, 26f), new Vector3(28f, 12f, 18f), hillMat),
+                CreatePrimNoCol(PrimitiveType.Sphere, "HorizonHill_NorthCenter", env.transform, new Vector3(2f, -4.0f, 30f), new Vector3(34f, 13f, 20f), hillMat),
+                CreatePrimNoCol(PrimitiveType.Sphere, "HorizonHill_NorthRight", env.transform, new Vector3(20f, -3.5f, 25f), new Vector3(26f, 11.5f, 18f), hillMat),
+                CreatePrimNoCol(PrimitiveType.Sphere, "HorizonHill_FarWest", env.transform, new Vector3(-28f, -4.2f, 10f), new Vector3(22f, 11f, 28f), hillMat),
+                CreatePrimNoCol(PrimitiveType.Sphere, "HorizonHill_FarEast", env.transform, new Vector3(28f, -4.2f, 10f), new Vector3(22f, 11f, 28f), hillMat)
+            };
+            for (int h = 0; h < hills.Length; h++)
+            {
+                var r = hills[h].GetComponent<Renderer>();
+                if (r != null) r.shadowCastingMode = ShadowCastingMode.Off;
+            }
 
             // Decorative trees around expanded village perimeter (well clear of all 4 buildings)
             Vector3[] treePositions =
@@ -1264,7 +1465,7 @@ namespace BlacksmithDream.EditorTools
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = CameraClearFlags.Skybox;
             cam.backgroundColor = new Color(0.56f, 0.78f, 0.94f);
             cam.fieldOfView = 38f;
             cam.nearClipPlane = 0.3f;

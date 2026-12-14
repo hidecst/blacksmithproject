@@ -278,6 +278,13 @@ namespace BlacksmithDream.EditorTools
                     $"Facility '{vc.FacilityId}' missing Lv01 prefab reference for future upgrades");
             }
 
+            // 9. Verify Ground Splat Material (Grass/Dirt/StonePlaza) & Gradient Skybox
+            var groundMat = AssetDatabase.LoadAssetAtPath<Material>(BlacksmithSceneBuilder.GroundSplatMatPath);
+            Assert(groundMat != null && groundMat.GetTexture("_GrassMap") != null && groundMat.GetTexture("_DirtMap") != null &&
+                   groundMat.GetTexture("_StoneMap") != null && groundMat.GetTexture("_SplatMap") != null,
+                "Mat_GroundSplat missing one or more ground BaseColor or SplatMap textures");
+            Assert(RenderSettings.skybox != null, "MainGame.unity must have a gradient Skybox assigned");
+
             Assert(EditorBuildSettings.scenes.Length >= 1 && EditorBuildSettings.scenes[0].path == "Assets/BlacksmithDream/Scenes/MainGame.unity",
                 "MainGame.unity is not registered in EditorBuildSettings");
 

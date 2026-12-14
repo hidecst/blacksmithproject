@@ -106,6 +106,12 @@ namespace BlacksmithDream.Tests
             bs.transform.rotation = Quaternion.LookRotation(new Vector3(0.5f, 0f, 0.85f), Vector3.up);
             for (int f = 0; f < 30; f++) yield return null;
             yield return CaptureShot("04_mercenary_3oclock.png");
+
+            // 5. Center Stone Plaza overview (verify cobblestone scale vs Blacksmith boots + dirt road blending)
+            bs.transform.position = Vector3.zero;
+            bs.transform.rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
+            for (int f = 0; f < 30; f++) yield return null;
+            yield return CaptureShot("05_center_plaza.png");
         }
 
         private static IEnumerator CaptureShot(string fileName)
