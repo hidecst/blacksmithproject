@@ -83,27 +83,27 @@ namespace BlacksmithDream.Tests
             Assert.IsNotNull(shopPad);
             Assert.IsNotNull(mercPad);
 
-            // 1. 12 o'clock Mine (Blacksmith standing at south edge of 12 o'clock pad facing Mine)
-            bs.transform.position = minePad.transform.position + new Vector3(-0.9f, 0f, -0.7f);
+            // 1. 12 o'clock Mine (Blacksmith at 12 o'clock pad facing Mine front)
+            bs.transform.position = minePad.transform.position + new Vector3(-0.7f, 0f, -0.5f);
             bs.transform.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
             for (int f = 0; f < 30; f++) yield return null;
             yield return CaptureShot("01_mine_12oclock.png");
 
-            // 2. 9 o'clock Forge (Blacksmith standing right on/west of 9 o'clock pad so Forge + Pad + Hero all fit in 720x1280 portrait)
-            bs.transform.position = forgePad.transform.position + new Vector3(-0.6f, 0f, -0.6f);
-            bs.transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+            // 2. 9 o'clock Forge (Blacksmith on 9 o'clock pad looking NW toward Forge 3/4 front)
+            bs.transform.position = forgePad.transform.position + new Vector3(-0.3f, 0f, 0.2f);
+            bs.transform.rotation = Quaternion.LookRotation(new Vector3(-0.6f, 0f, 0.8f), Vector3.up);
             for (int f = 0; f < 30; f++) yield return null;
             yield return CaptureShot("02_forge_9oclock.png");
 
-            // 3. 6 o'clock Shop (Blacksmith at 6 o'clock pad to verify Shop roof NEVER hides the 6 o'clock pad!)
-            bs.transform.position = shopPad.transform.position + new Vector3(-0.8f, 0f, -0.4f);
-            bs.transform.rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
+            // 3. 6 o'clock Shop (Blacksmith on 6 o'clock pad looking NE toward Shop 3/4 front counter)
+            bs.transform.position = shopPad.transform.position + new Vector3(0.4f, 0f, 0.1f);
+            bs.transform.rotation = Quaternion.LookRotation(new Vector3(0.6f, 0f, 0.8f), Vector3.up);
             for (int f = 0; f < 30; f++) yield return null;
             yield return CaptureShot("03_shop_6oclock.png");
 
-            // 4. 3 o'clock Mercenary Office (keep slightly off pad so Offer UI doesn't open, or close it if opened)
-            bs.transform.position = mercPad.transform.position + new Vector3(0.5f, 0f, -1.6f);
-            bs.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            // 4. 3 o'clock Mercenary Office (just south of pad so Offer UI doesn't open, showing 3/4 front + pad together)
+            bs.transform.position = mercPad.transform.position + new Vector3(0.4f, 0f, -1.65f);
+            bs.transform.rotation = Quaternion.LookRotation(new Vector3(0.5f, 0f, 0.85f), Vector3.up);
             for (int f = 0; f < 30; f++) yield return null;
             yield return CaptureShot("04_mercenary_3oclock.png");
         }

@@ -1174,27 +1174,28 @@ namespace BlacksmithDream.EditorTools
         {
             var env = new GameObject("Environment");
 
-            // Main grass ground
-            var ground = CreatePrim(PrimitiveType.Cube, "GrassGround", env.transform, new Vector3(0f, -0.25f, 0f), new Vector3(28f, 0.5f, 28f), mats.Grass);
+            // Main grass ground (expanded village footprint for spacious front-facing station layout)
+            var ground = CreatePrim(PrimitiveType.Cube, "GrassGround", env.transform, new Vector3(0f, -0.25f, 0f), new Vector3(42f, 0.5f, 42f), mats.Grass);
             DestroyImmediateSafe(ground.GetComponent<Collider>());
 
-            // Dirt central plaza + paths to 12 o'clock Mine and 9 o'clock Forge
-            CreatePrimNoCol(PrimitiveType.Cylinder, "CenterPlaza", env.transform, new Vector3(0f, 0.01f, 0f), new Vector3(5.6f, 0.02f, 5.6f), mats.Dirt);
-            CreatePrimNoCol(PrimitiveType.Cube, "PathNorth", env.transform, new Vector3(0f, 0.015f, config.minePadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, config.minePadPosition.z + 1.0f), mats.Dirt);
+            // Dirt central plaza + extended paths to all 4 cardinal stations
+            CreatePrimNoCol(PrimitiveType.Cylinder, "CenterPlaza", env.transform, new Vector3(0f, 0.01f, 0f), new Vector3(6.2f, 0.02f, 6.2f), mats.Dirt);
+            CreatePrimNoCol(PrimitiveType.Cube, "PathNorth", env.transform, new Vector3(0f, 0.015f, config.minePadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, Mathf.Abs(config.minePadPosition.z) + 1.0f), mats.Dirt);
             CreatePrimNoCol(PrimitiveType.Cube, "PathWest", env.transform, new Vector3(config.forgePadPosition.x * 0.5f, 0.015f, 0f), new Vector3(Mathf.Abs(config.forgePadPosition.x) + 1.0f, 0.03f, 2.4f), mats.Dirt);
-            // Full paths to 3 o'clock Mercenary Office & 6 o'clock Shop
             CreatePrimNoCol(PrimitiveType.Cube, "PathEast", env.transform, new Vector3(config.mercenaryPadPosition.x * 0.5f, 0.015f, 0f), new Vector3(Mathf.Abs(config.mercenaryPadPosition.x) + 1.0f, 0.03f, 2.4f), mats.Dirt);
             CreatePrimNoCol(PrimitiveType.Cube, "PathSouth", env.transform, new Vector3(0f, 0.015f, config.shopPadPosition.z * 0.5f), new Vector3(2.4f, 0.03f, Mathf.Abs(config.shopPadPosition.z) + 1.0f), mats.Dirt);
 
-            // Decorative trees around village perimeter
+            // Decorative trees around expanded village perimeter (well clear of all 4 buildings)
             Vector3[] treePositions =
             {
-                new Vector3(-6.8f, 0f, 6.2f),
-                new Vector3(5.8f, 0f, 6.6f),
-                new Vector3(8.6f, 0f, 3.6f),
-                new Vector3(6.4f, 0f, -5.8f),
-                new Vector3(-6.8f, 0f, -6.0f),
-                new Vector3(-7.6f, 0f, 3.8f)
+                new Vector3(-9.2f, 0f, 9.6f),
+                new Vector3(8.6f, 0f, 9.8f),
+                new Vector3(12.2f, 0f, 4.8f),
+                new Vector3(9.4f, 0f, -7.8f),
+                new Vector3(-9.4f, 0f, -7.8f),
+                new Vector3(-12.2f, 0f, 4.6f),
+                new Vector3(-5.2f, 0f, 11.4f),
+                new Vector3(5.2f, 0f, 11.4f)
             };
 
             for (int i = 0; i < treePositions.Length; i++)
@@ -1327,7 +1328,8 @@ namespace BlacksmithDream.EditorTools
         private static ForgeStation BuildForgeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab, GameObject ironCratePrefab, GameObject forgeLv01Prefab)
         {
             var stationGo = new GameObject("ForgeStation_9OClock");
-            stationGo.transform.position = config.forgePadPosition + new Vector3(-3.50f, 0f, 0f);
+            // Placed north-west of the 9 o'clock pad & angled South-East (145 deg) so furnace arch & anvil show full 3/4 front to camera & pad
+            stationGo.transform.position = config.forgePadPosition + new Vector3(-2.05f, 0f, 3.15f);
 
             // Upgradeable Visual child (Forge-Lv01 includes stone arch, roof, chimney, and static anvil prop)
             var visualMount = AttachUpgradeableVisualMount(stationGo, "Forge", forgeLv01Prefab, config.forgeLv01Yaw);
@@ -1337,24 +1339,37 @@ namespace BlacksmithDream.EditorTools
                 CreatePrimNoCol(PrimitiveType.Cube, "TerracottaRoof", visualMount, new Vector3(0.1f, 2.25f, 0f), new Vector3(3.0f, 0.36f, 3.4f), mats.RoofTerracotta, Quaternion.Euler(0f, 0f, -14f));
             }
 
-            // Gameplay furnace fire glow handled separately from building mesh (per README)
-            CreatePrimNoCol(PrimitiveType.Sphere, "FurnaceFireGlow", stationGo.transform, new Vector3(-0.15f, 0.78f, 0f), new Vector3(0.55f, 0.50f, 0.72f), mats.FireGlow);
+            // Gameplay furnace fire glow & throw anchors aligned along the Forge's facing direction (separate from upgradeable Visual)
+            var forgeAnchors = new GameObject("ForgeAnchors");
+            forgeAnchors.transform.SetParent(stationGo.transform, false);
+            forgeAnchors.transform.localPosition = Vector3.zero;
+            forgeAnchors.transform.localRotation = Quaternion.Euler(0f, config.forgeLv01Yaw, 0f);
+
+            CreatePrimNoCol(PrimitiveType.Cube, "FurnaceCoalBed", forgeAnchors.transform, new Vector3(0f, 0.40f, -0.36f), new Vector3(0.95f, 0.20f, 0.55f), mats.FireGlow);
+            var hearthLightGo = new GameObject("FurnaceHearthLight");
+            hearthLightGo.transform.SetParent(forgeAnchors.transform, false);
+            hearthLightGo.transform.localPosition = new Vector3(0f, 0.78f, -0.05f);
+            var hearthLight = hearthLightGo.AddComponent<Light>();
+            hearthLight.type = LightType.Point;
+            hearthLight.color = new Color(1.0f, 0.56f, 0.14f);
+            hearthLight.intensity = 2.4f;
+            hearthLight.range = 3.6f;
 
             var mouth = new GameObject("FurnaceMouthPoint");
-            mouth.transform.SetParent(stationGo.transform, false);
-            mouth.transform.localPosition = new Vector3(0.45f, 0.95f, 0f);
+            mouth.transform.SetParent(forgeAnchors.transform, false);
+            mouth.transform.localPosition = new Vector3(0f, 0.95f, 0.45f);
 
             var crateSpawn = new GameObject("CrateSpawnOrigin");
-            crateSpawn.transform.SetParent(stationGo.transform, false);
-            crateSpawn.transform.localPosition = new Vector3(1.05f, 1.55f, 0f);
+            crateSpawn.transform.SetParent(forgeAnchors.transform, false);
+            crateSpawn.transform.localPosition = new Vector3(0f, 1.55f, 1.05f);
 
             var stackRoot = new GameObject("CrateOutputStackRoot");
             stackRoot.transform.SetParent(stationGo.transform, false);
-            stackRoot.transform.position = config.forgePadPosition + new Vector3(0.2f, 0f, -2.35f);
+            stackRoot.transform.position = config.forgePadPosition + new Vector3(0.2f, 0f, -2.45f);
 
             var progressAnchor = new GameObject("ProgressBarAnchor");
             progressAnchor.transform.SetParent(stationGo.transform, false);
-            progressAnchor.transform.localPosition = new Vector3(0.35f, 0f, 0f);
+            progressAnchor.transform.localPosition = new Vector3(0.2f, 0f, -0.35f);
 
             var pad = CreateCommonWorkPad(stationGo.transform, "ForgeWorkPad", "대장간", config.forgePadPosition, mats, blacksmith, config.workPadRadius);
 
@@ -1376,8 +1391,9 @@ namespace BlacksmithDream.EditorTools
         private static ShopStation BuildShopStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironCratePrefab, GameObject shopLv01Prefab)
         {
             var stationGo = new GameObject("ShopStation_6OClock");
-            // Placed south of the 6 o'clock pad with full quarter-view clearance so the canopy NEVER overlaps the WorkPad
-            stationGo.transform.position = config.shopPadPosition + new Vector3(0f, 0f, -3.25f);
+            // Placed north-east behind the 6 o'clock pad & angled South-West (-145 deg) so the display counter (helmet & shield)
+            // faces BOTH the 6 o'clock pad AND the quarter-view camera, and even taller future upgrades NEVER occlude the pad!
+            stationGo.transform.position = config.shopPadPosition + new Vector3(2.35f, 0f, 1.95f);
 
             // Upgradeable Visual child (Shop-Lv01 stall with striped awning, helmet & shield display)
             var visualMount = AttachUpgradeableVisualMount(stationGo, "Shop", shopLv01Prefab, config.shopLv01Yaw);
@@ -1389,7 +1405,7 @@ namespace BlacksmithDream.EditorTools
 
             var counterReceive = new GameObject("CounterReceivePoint");
             counterReceive.transform.SetParent(stationGo.transform, false);
-            counterReceive.transform.localPosition = new Vector3(0f, 1.05f, 0.45f);
+            counterReceive.transform.localPosition = new Vector3(-0.25f, 1.05f, -0.25f);
 
             var progressAnchor = new GameObject("ProgressBarAnchor");
             progressAnchor.transform.SetParent(stationGo.transform, false);
@@ -1410,7 +1426,8 @@ namespace BlacksmithDream.EditorTools
         private static MercenaryOfficeStation BuildMercenaryOfficeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, Sprite ringSprite, GameObject mercenaryLv01Prefab)
         {
             var stationGo = new GameObject("MercenaryOfficeStation_3OClock");
-            stationGo.transform.position = config.mercenaryPadPosition + new Vector3(3.40f, 0f, 0f);
+            // Placed north-east of the 3 o'clock pad & angled South-West (-145 deg) so doorway, lantern & banner show full 3/4 front to camera & pad
+            stationGo.transform.position = config.mercenaryPadPosition + new Vector3(2.05f, 0f, 3.15f);
 
             // Upgradeable Visual child (MercenaryOffice-Lv01 blue-tile roof cabin, lantern & banner)
             var visualMount = AttachUpgradeableVisualMount(stationGo, "MercenaryOffice", mercenaryLv01Prefab, config.mercenaryLv01Yaw);

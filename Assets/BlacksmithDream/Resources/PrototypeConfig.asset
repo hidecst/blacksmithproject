@@ -16,7 +16,7 @@ MonoBehaviour:
   turnSpeed: 14
   dragJoystickRadius: 74
   dragDeadZone: 0.08
-  arenaBoundsHalfExtent: 8.5
+  arenaBoundsHalfExtent: 12
   cameraOffset: {x: 0, y: 12.5, z: -9.2}
   cameraLookOffset: {x: 0, y: 0.7, z: 0.6}
   cameraFollowSmooth: 8
@@ -29,7 +29,7 @@ MonoBehaviour:
   sellStartDelaySeconds: 0
   sellTickSeconds: 0.35
   sellCrateArcHeight: 1.6
-  mercenaryPadPosition: {x: 4.2, y: 0, z: 0}
+  mercenaryPadPosition: {x: 6.2, y: 0, z: 0}
   mercenaryRevealShakeSeconds: 3
   overrideExpeditionSeconds: -1
   overrideExpeditionCooldownSeconds: -1
@@ -61,7 +61,15 @@ MonoBehaviour:
   minePickupDuration: 0.24
   oreArcHeight: 2
   cratePopDuration: 0.28
-  minePadPosition: {x: 0, y: 0, z: 4.6}
-  forgePadPosition: {x: -4.2, y: 0, z: 0}
-  shopPadPosition: {x: 0, y: 0, z: -4.6}
+  minePadPosition: {x: 0, y: 0, z: 6.2}
+  forgePadPosition: {x: -6.2, y: 0, z: 0}
+  shopPadPosition: {x: 0, y: 0, z: -6.2}
   workPadRadius: 1.45
+  mineLv01TargetHeight: 3.2
+  forgeLv01TargetHeight: 3.45
+  shopLv01TargetHeight: 2.65
+  mercenaryLv01TargetHeight: 3.45
+  mineLv01Yaw: 180
+  forgeLv01Yaw: 145
+  shopLv01Yaw: -145
+  mercenaryLv01Yaw: -145
