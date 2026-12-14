@@ -20,6 +20,7 @@ namespace BlacksmithDream.World
         [SerializeField] private Material crateWoodMaterial;
         [SerializeField] private Material crateIronMaterial;
 
+        public WorkPad Pad => workPad;
         public GameObject IronOrePrefab => ironOrePrefab;
         public GameObject IronCratePrefab => ironCratePrefab;
 
@@ -35,6 +36,7 @@ namespace BlacksmithDream.World
         private float _tickTimer;
         private GameObject _activeInFlightOre;
         private readonly List<GameObject> _visualCrates = new List<GameObject>();
+        private int _craftedCountThisVisit;
 
         private void OnEnable()
         {
@@ -57,6 +59,7 @@ namespace BlacksmithDream.World
         private void HandlePadEntered(BlacksmithController player)
         {
             _occupant = player;
+            _craftedCountThisVisit = 0;
             if (GameManager.Instance != null && GameManager.Instance.Config.resetTickOnPadExit)
                 CancelInProgressTick();
         }
@@ -67,6 +70,7 @@ namespace BlacksmithDream.World
                 _occupant.SetWorkState(WorkAnimState.Idle);
 
             _occupant = null;
+            _craftedCountThisVisit = 0;
             CancelInProgressTick();
         }
 
@@ -137,6 +141,7 @@ namespace BlacksmithDream.World
                 // Atomic commit: deduct ore + add crate together
                 if (gm.Inventory.TryConsumeAndCraft(_activeRecipe))
                 {
+                    _craftedCountThisVisit++;
                     SpawnCraftedCrateBubble(gm, _activeRecipe.resultItemIdx);
                 }
 
@@ -154,6 +159,11 @@ namespace BlacksmithDream.World
                 }
                 else
                 {
+                    if (_craftedCountThisVisit > 0)
+                    {
+                        _occupant.ReserveDepartureBoost(workPad);
+                        _craftedCountThisVisit = 0;
+                    }
                     _tickTimer = 0f;
                     TickProgress01 = 0f;
                     IsCrafting = false;

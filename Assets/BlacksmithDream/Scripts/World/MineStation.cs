@@ -27,6 +27,7 @@ namespace BlacksmithDream.World
         private float _tickTimer;
         private BlacksmithController _occupant;
         private bool _subscribedMineLevel;
+        private int _minedCountThisVisit;
 
         private void OnEnable()
         {
@@ -89,6 +90,7 @@ namespace BlacksmithDream.World
         private void HandlePadEntered(BlacksmithController player)
         {
             _occupant = player;
+            _minedCountThisVisit = 0;
             if (GameManager.Instance != null && GameManager.Instance.Config.resetTickOnPadExit)
                 _tickTimer = 0f;
         }
@@ -99,6 +101,7 @@ namespace BlacksmithDream.World
                 _occupant.SetWorkState(WorkAnimState.Idle);
 
             _occupant = null;
+            _minedCountThisVisit = 0;
             IsMining = false;
             IsBagFullBlocked = false;
             TickProgress01 = 0f;
@@ -158,11 +161,17 @@ namespace BlacksmithDream.World
                 MiningRow drop = gm.DataRepo.RollMiningDrop(levelGroupIdx);
                 if (drop != null && gm.Inventory.TryAddOre(drop.itemIdx, drop.cnt))
                 {
+                    _minedCountThisVisit++;
                     SpawnMinedOreVisual(drop.itemIdx, _occupant.OreSpawnPoint);
                 }
 
                 if (gm.Inventory.IsOreBagFull)
                 {
+                    if (_minedCountThisVisit > 0)
+                    {
+                        _occupant.ReserveDepartureBoost(workPad);
+                        _minedCountThisVisit = 0;
+                    }
                     _tickTimer = 0f;
                     TickProgress01 = 0f;
                     IsMining = false;

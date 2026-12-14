@@ -1,6 +1,7 @@
 using System;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
+using BlacksmithDream.Effects;
 using BlacksmithDream.Player;
 using BlacksmithDream.UI;
 using BlacksmithDream.World;
@@ -168,6 +169,8 @@ namespace BlacksmithDream.EditorTools
             var scene = EditorSceneManager.OpenScene("Assets/BlacksmithDream/Scenes/MainGame.unity", OpenSceneMode.Single);
             Assert(scene.IsValid(), "MainGame.unity failed to open");
             Assert(UnityEngine.Object.FindAnyObjectByType<GameManager>() != null, "Missing GameManager in scene");
+            Assert(UnityEngine.Object.FindAnyObjectByType<MovementFeedbackAudio>() != null, "Missing MovementFeedbackAudio in scene");
+            Assert(UnityEngine.Object.FindAnyObjectByType<MovementDustPool>() != null, "Missing MovementDustPool in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<BlacksmithController>() != null, "Missing BlacksmithController in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<QuarterViewCameraFollow>() != null, "Missing QuarterViewCameraFollow in scene");
 
@@ -247,7 +250,16 @@ namespace BlacksmithDream.EditorTools
                     $"Facility '{vc.FacilityId}' must gracefully fall back to Lv.1 prefab when Lv.10 art is not yet assigned");
             }
 
-            // 13. Verify Ground Splat Material & Gradient Skybox
+            // 13. Verify Movement Feedback Prototype default switches (Stage B ON, Stage C OFF by default)
+            var cfg = AssetDatabase.LoadAssetAtPath<PrototypeConfig>("Assets/BlacksmithDream/Resources/PrototypeConfig.asset");
+            Assert(cfg != null, "Missing PrototypeConfig.asset");
+            Assert(cfg.enableFootstepDustAndAudio && cfg.enableMotionTiltFeedback &&
+                   cfg.enableCrateStackFeedback && cfg.enableWorkPadImpactFeedback,
+                "Stage B movement feedback switches must default to ON");
+            Assert(!cfg.enableCompletionDepartureBoost,
+                "Stage C departure boost must default to OFF until enabled for comparison testing");
+
+            // 14. Verify Ground Splat Material & Gradient Skybox
             var groundMat = AssetDatabase.LoadAssetAtPath<Material>(BlacksmithSceneBuilder.GroundSplatMatPath);
             Assert(groundMat != null && groundMat.GetTexture("_GrassMap") != null && groundMat.GetTexture("_DirtMap") != null &&
                    groundMat.GetTexture("_StoneMap") != null && groundMat.GetTexture("_SplatMap") != null,

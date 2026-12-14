@@ -1,13 +1,17 @@
 using System;
+using System.Collections.Generic;
 using BlacksmithDream.Core;
+using BlacksmithDream.Effects;
 using BlacksmithDream.Player;
 using UnityEngine;
 
 namespace BlacksmithDream.World
 {
     /// <summary>
-    /// Common work pad shared by all buildings (Mine, Forge, Mercenary Office, Shop).
-    /// Uses horizontal distance check against the blacksmith for deterministic enter/exit behavior.
+    /// Common work pad shared by all buildings (Mine, Forge, Mercenary Office, Shop, UpgradePad).
+    /// Uses horizontal distance check against the blacksmith for deterministic enter/exit behavior,
+    /// and plays tactile entry feedback (3.4: visual-only 95% press/recover over 0.16s unscaled time,
+    /// landing dust, thud SFX, light mobile haptic with 0.35s anti-spam cooldown).
     /// </summary>
     public class WorkPad : MonoBehaviour
     {
@@ -26,13 +30,32 @@ namespace BlacksmithDream.World
         public bool IsOccupied { get; private set; }
         public BlacksmithController CurrentOccupant => IsOccupied ? blacksmith : null;
 
+        // Public inspectors for automated verification (3.4)
+        public bool IsPressAnimating => _isPressAnimating;
+        public float CurrentVisualScaleMultiplier => _currentVisualScaleMult;
+        public int EntryFeedbackCount { get; private set; }
+
         public event Action<BlacksmithController> OnEntered;
         public event Action<BlacksmithController> OnExited;
+        public static event Action<WorkPad, BlacksmithController> OnAnyPadEntered;
 
         private MaterialPropertyBlock _propBlock;
         private bool _useCustomRingVisual;
         private Color _customRingColor;
         private Color _customEmissionColor;
+
+        // 3.4 Visual-only press animation targets (excludes root transform & world-space Canvases)
+        private readonly List<Transform> _visualChildren = new List<Transform>();
+        private readonly List<Vector3> _visualChildBaseScales = new List<Vector3>();
+        private bool _visualChildrenCached;
+        private bool _isPressAnimating;
+        private float _pressElapsedUnscaled;
+        private float _pressDuration = 0.16f;
+        private float _pressTargetScale = 0.95f;
+        private float _currentVisualScaleMult = 1f;
+        private float _lastFeedbackUnscaledTime = -10f;
+        private bool _subscribedReset;
+
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
@@ -43,11 +66,81 @@ namespace BlacksmithDream.World
             if (blacksmith == null)
                 blacksmith = FindAnyObjectByType<BlacksmithController>();
 
+            CacheVisualChildren();
             ApplyRingVisual(false);
+        }
+
+        private void OnEnable()
+        {
+            CacheVisualChildren();
+            TryBindReset();
+        }
+
+        private void OnDisable()
+        {
+            UnbindReset();
+            RestoreVisualScaleImmediately();
+        }
+
+        private void Start()
+        {
+            TryBindReset();
+        }
+
+        private void TryBindReset()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || _subscribedReset)
+                return;
+            gm.OnResetForTesting += HandleResetForTesting;
+            _subscribedReset = true;
+        }
+
+        private void UnbindReset()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !_subscribedReset)
+                return;
+            gm.OnResetForTesting -= HandleResetForTesting;
+            _subscribedReset = false;
+        }
+
+        private void HandleResetForTesting()
+        {
+            RestoreVisualScaleImmediately();
+            _lastFeedbackUnscaledTime = -10f;
+            EntryFeedbackCount = 0;
+        }
+
+        private void CacheVisualChildren()
+        {
+            if (_visualChildrenCached)
+                return;
+
+            _visualChildren.Clear();
+            _visualChildBaseScales.Clear();
+
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                var child = transform.GetChild(i);
+                // Scale only 3D visual meshes/rings, never world-space Canvas labels/gauges or the root collider/radius
+                if (child.GetComponent<Canvas>() != null)
+                    continue;
+                _visualChildren.Add(child);
+                _visualChildBaseScales.Add(child.localScale);
+            }
+
+            _visualChildrenCached = true;
         }
 
         private void Update()
         {
+            if (!_subscribedReset)
+                TryBindReset();
+
+            // Always advance visual press recovery using unscaledDeltaTime so Time.timeScale == 0 modals never freeze it
+            UpdatePressAnimationUnscaled();
+
             if (blacksmith == null)
             {
                 blacksmith = FindAnyObjectByType<BlacksmithController>();
@@ -65,6 +158,8 @@ namespace BlacksmithDream.World
             {
                 IsOccupied = true;
                 ApplyRingVisual(true);
+                TriggerEntryImpactFeedback();
+                OnAnyPadEntered?.Invoke(this, blacksmith);
                 OnEntered?.Invoke(blacksmith);
             }
             else if (!inside && IsOccupied)
@@ -72,6 +167,96 @@ namespace BlacksmithDream.World
                 IsOccupied = false;
                 ApplyRingVisual(false);
                 OnExited?.Invoke(blacksmith);
+            }
+        }
+
+        private void TriggerEntryImpactFeedback()
+        {
+            var gm = GameManager.Instance;
+            var cfg = gm != null ? gm.Config : null;
+            if (cfg != null && !cfg.enableWorkPadImpactFeedback)
+                return;
+
+            float cooldown = cfg != null ? Mathf.Max(0.05f, cfg.workPadFeedbackCooldown) : 0.35f;
+            if (Time.unscaledTime - _lastFeedbackUnscaledTime < cooldown)
+                return;
+
+            _lastFeedbackUnscaledTime = Time.unscaledTime;
+            EntryFeedbackCount++;
+
+            // 1) Visual-only 95% press & recover (0.16s unscaled)
+            _pressTargetScale = cfg != null ? Mathf.Clamp(cfg.workPadPressScale, 0.85f, 1.0f) : 0.95f;
+            _pressDuration = cfg != null ? Mathf.Clamp(cfg.workPadPressDuration, 0.06f, 0.35f) : 0.16f;
+            _pressElapsedUnscaled = 0f;
+            _isPressAnimating = true;
+            ApplyVisualScaleMultiplier(Mathf.Lerp(1f, _pressTargetScale, 0.5f));
+
+            // 2) Short landing dust ring
+            MovementDustPool.GetOrCreate().EmitPadLandingDust(transform.position, GetEffectiveRadius());
+
+            // 3) Crisp tactile thud SFX
+            float vol = cfg != null ? cfg.workPadAudioVolume : 0.40f;
+            MovementFeedbackAudio.GetOrCreate().PlayPadImpact(vol);
+
+            // 4) Single light mobile haptic (safe no-op on Editor / unsupported hardware)
+            bool hapticEnabled = cfg == null || cfg.enableWorkPadHaptic;
+            MobileHapticHelper.TriggerLightImpact(hapticEnabled);
+        }
+
+        private void UpdatePressAnimationUnscaled()
+        {
+            if (!_isPressAnimating)
+                return;
+
+            _pressElapsedUnscaled += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(_pressElapsedUnscaled / Mathf.Max(0.01f, _pressDuration));
+
+            if (t >= 1f)
+            {
+                RestoreVisualScaleImmediately();
+                return;
+            }
+
+            // Crisp down-press over first 35%, smooth recovery over remaining 65%
+            const float downPortion = 0.35f;
+            float scaleMult;
+            if (t < downPortion)
+            {
+                float u = t / downPortion;
+                scaleMult = Mathf.Lerp(1f, _pressTargetScale, Mathf.SmoothStep(0f, 1f, u));
+            }
+            else
+            {
+                float u = (t - downPortion) / (1f - downPortion);
+                scaleMult = Mathf.Lerp(_pressTargetScale, 1f, Mathf.SmoothStep(0f, 1f, u));
+            }
+
+            ApplyVisualScaleMultiplier(scaleMult);
+        }
+
+        private void ApplyVisualScaleMultiplier(float mult)
+        {
+            _currentVisualScaleMult = mult;
+            for (int i = 0; i < _visualChildren.Count; i++)
+            {
+                var child = _visualChildren[i];
+                if (child == null) continue;
+                Vector3 baseScale = _visualChildBaseScales[i];
+                // Keep Y height crisp while compressing XZ footprint slightly so floor contact never shifts
+                child.localScale = new Vector3(baseScale.x * mult, baseScale.y * Mathf.Lerp(1f, mult, 0.65f), baseScale.z * mult);
+            }
+        }
+
+        public void RestoreVisualScaleImmediately()
+        {
+            _isPressAnimating = false;
+            _pressElapsedUnscaled = 0f;
+            _currentVisualScaleMult = 1f;
+            for (int i = 0; i < _visualChildren.Count; i++)
+            {
+                var child = _visualChildren[i];
+                if (child != null)
+                    child.localScale = _visualChildBaseScales[i];
             }
         }
 

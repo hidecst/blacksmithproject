@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
+using BlacksmithDream.Effects;
 using BlacksmithDream.Player;
 using BlacksmithDream.UI;
 using BlacksmithDream.World;
@@ -303,11 +304,17 @@ namespace BlacksmithDream.EditorTools
             SetupLighting();
             BuildEnvironment(mats, config);
 
-            // 2. Core GameManager
+            // 2. Core GameManager & Pooled Movement Feedback Systems (preserved across scene rebuilds)
             var gmGo = new GameObject("GameManager");
             var gm = gmGo.AddComponent<GameManager>();
             SetPrivateField(gm, "config", config);
             SetPrivateField(gm, "visualCatalog", visualCatalog);
+
+            var audioGo = new GameObject("MovementFeedbackAudio");
+            audioGo.AddComponent<MovementFeedbackAudio>();
+
+            var dustPoolGo = new GameObject("MovementDustPool");
+            dustPoolGo.AddComponent<MovementDustPool>();
 
             // 3. Blacksmith Player (uses rigged humanoid prefab if available, else stylized placeholder)
             BlacksmithController blacksmith = null;

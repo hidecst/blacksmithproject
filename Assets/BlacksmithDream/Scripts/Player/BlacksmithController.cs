@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
+using BlacksmithDream.Effects;
+using BlacksmithDream.World;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -41,6 +43,16 @@ namespace BlacksmithDream.Player
         public bool IsCarryingCrates { get; private set; }
         public int VisibleCarriedCrateCount => _carriedStack.Count;
 
+        // Movement Feedback read-only inspectors for testing & telemetry
+        public float CurrentRealSpeed { get; private set; }
+        public float CurrentSpeedMultiplier { get; private set; } = 1f;
+        public bool IsDepartureBoostReserved => _boostReserved;
+        public bool IsDepartureBoostActive => _boostActiveTimer > 0f;
+        public float CurrentLeanPitchDegrees => _currentLeanPitch;
+        public float CurrentLeanRollDegrees => _currentLeanRoll;
+        public float CurrentTopCrateTiltDegrees => _currentTopCrateTiltDeg;
+        public int MaxCrateCelebrationCount { get; private set; }
+
         private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
         private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
         private static readonly int PickupHash = Animator.StringToHash("Pickup");
@@ -57,21 +69,171 @@ namespace BlacksmithDream.Player
         private float _currentBobY;
         private float _swayPhase;
         private Vector3 _visualBaseLocalPos;
+        private Quaternion _visualBaseLocalRot = Quaternion.identity;
 
-        // Runtime ground-floor guard using rendered mesh bounds so boots never sink below Y=0
-        private Renderer[] _characterRenderers;
-        private float _currentFootLiftY;
+        // 3.1 Footstep & Dust state
+        private Vector3 _prevFramePos;
+        private float _footstepDistanceAccum;
+        private bool _leftFootNext = true;
+
+        // 3.2B Motion visual lean & brake feedback state
+        private bool _wasMovingLastFrame;
+        private float _continuousMoveTime;
+        private Vector3 _lastMoveDir = Vector3.forward;
+        private float _startLeanTimer;
+        private float _brakeTimer;
+        private float _currentLeanPitch;
+        private float _currentLeanRoll;
+        private float _targetTurnRateDegPerSec;
+
+        // 3.2C Stage C Departure Boost state (off by default unless config.enableCompletionDepartureBoost == true)
+        private bool _boostReserved;
+        private WorkPad _boostSourcePad;
+        private float _boostReserveTimer;
+        private bool _wasMovingWhenBoostReserved;
+        private float _boostActiveTimer;
+        private float _boostTrailCooldown;
+
+        // 3.3 Crate stack feedback state
+        private int _prevCrateCount;
+        private bool _maxCrateCelebratedThisCycle;
+        private float _maxCratePulseTimer;
+        private float _crateTurnTiltDeg;
+        private float _currentTopCrateTiltDeg;
+
+        private bool _subscribedGameManager;
 
         private void Awake()
         {
             if (visualRoot != null)
             {
                 _visualBaseLocalPos = visualRoot.localPosition;
-                _characterRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+                _visualBaseLocalRot = visualRoot.localRotation;
             }
 
             if (animator != null)
                 animator.applyRootMotion = false;
+
+            _prevFramePos = transform.position;
+        }
+
+        private void OnEnable()
+        {
+            WorkPad.OnAnyPadEntered += HandleAnyWorkPadEntered;
+            TryBindGameManager();
+        }
+
+        private void OnDisable()
+        {
+            WorkPad.OnAnyPadEntered -= HandleAnyWorkPadEntered;
+            UnbindGameManager();
+        }
+
+        private void Start()
+        {
+            TryBindGameManager();
+            _prevFramePos = transform.position;
+        }
+
+        private void TryBindGameManager()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || _subscribedGameManager)
+                return;
+
+            gm.OnResetForTesting += HandleResetForTesting;
+            _subscribedGameManager = true;
+        }
+
+        private void UnbindGameManager()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !_subscribedGameManager)
+                return;
+
+            gm.OnResetForTesting -= HandleResetForTesting;
+            _subscribedGameManager = false;
+        }
+
+        private void HandleResetForTesting()
+        {
+            ClearDepartureBoost(clearReservation: true);
+            _footstepDistanceAccum = 0f;
+            _wasMovingLastFrame = false;
+            _continuousMoveTime = 0f;
+            _startLeanTimer = 0f;
+            _brakeTimer = 0f;
+            _currentLeanPitch = 0f;
+            _currentLeanRoll = 0f;
+            _targetTurnRateDegPerSec = 0f;
+            _crateTurnTiltDeg = 0f;
+            _currentTopCrateTiltDeg = 0f;
+            _prevCrateCount = 0;
+            _maxCrateCelebratedThisCycle = false;
+            _maxCratePulseTimer = 0f;
+            MaxCrateCelebrationCount = 0;
+            CurrentRealSpeed = 0f;
+            CurrentSpeedMultiplier = 1f;
+            _prevFramePos = transform.position;
+
+            if (visualRoot != null)
+            {
+                visualRoot.localPosition = _visualBaseLocalPos;
+                visualRoot.localRotation = _visualBaseLocalRot;
+            }
+        }
+
+        private void HandleAnyWorkPadEntered(WorkPad pad, BlacksmithController occupant)
+        {
+            if (occupant != this)
+                return;
+
+            // Entering a different work pad cancels any active departure boost (and stale reservation from another pad)
+            if (pad != _boostSourcePad)
+            {
+                if (_boostActiveTimer > 0f)
+                    _boostActiveTimer = 0f;
+                if (_boostReserved)
+                {
+                    _boostReserved = false;
+                    _boostSourcePad = null;
+                    _boostReserveTimer = 0f;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Called by MineStation / ForgeStation / ShopStation strictly on a valid work completion
+        /// (real quantity delta occurred). Only reserves a 1-shot Stage C departure boost when enabled in config.
+        /// </summary>
+        public void ReserveDepartureBoost(WorkPad sourcePad)
+        {
+            var gm = GameManager.Instance;
+            var cfg = gm != null ? gm.Config : null;
+            if (cfg == null || !cfg.enableCompletionDepartureBoost)
+                return;
+
+            if (gm != null && gm.IsGameplayInputBlocked)
+                return;
+
+            _boostReserved = true;
+            _boostSourcePad = sourcePad;
+            _boostReserveTimer = Mathf.Max(0.1f, cfg.departureBoostReserveTimeout);
+            _wasMovingWhenBoostReserved = MoveInput.sqrMagnitude > 0.01f;
+        }
+
+        public void ClearDepartureBoost(bool clearReservation)
+        {
+            _boostActiveTimer = 0f;
+            _boostTrailCooldown = 0f;
+            if (clearReservation)
+            {
+                _boostReserved = false;
+                _boostSourcePad = null;
+                _boostReserveTimer = 0f;
+                _wasMovingWhenBoostReserved = false;
+            }
+            CurrentSpeedMultiplier = 1f;
         }
 
         public void SetWorkState(WorkAnimState state)
@@ -119,8 +281,16 @@ namespace BlacksmithDream.Player
 
         private void Update()
         {
+            if (!_subscribedGameManager)
+                TryBindGameManager();
+
+            var gm = GameManager.Instance;
+            var cfg = gm != null ? gm.Config : null;
+
             ReadInput();
-            ApplyMovement();
+            UpdateDepartureBoost(gm, cfg);
+            Vector3 desiredMoveDir = ApplyMovement(cfg);
+            UpdateMovementVisualAndAudioFeedback(gm, cfg, desiredMoveDir);
             UpdateCarryingStackAndAnimator();
         }
 
@@ -232,13 +402,94 @@ namespace BlacksmithDream.Player
             return EventSystem.current.IsPointerOverGameObject();
         }
 
-        private void ApplyMovement()
+        private void UpdateDepartureBoost(GameManager gm, PrototypeConfig cfg)
+        {
+            if (cfg == null || !cfg.enableCompletionDepartureBoost)
+            {
+                if (_boostReserved || _boostActiveTimer > 0f)
+                    ClearDepartureBoost(clearReservation: true);
+                CurrentSpeedMultiplier = 1f;
+                return;
+            }
+
+            if (gm != null && gm.IsGameplayInputBlocked)
+            {
+                // Opening any modal immediately cancels both active boost and pending reservation
+                ClearDepartureBoost(clearReservation: true);
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            bool hasMoveInput = MoveInput.sqrMagnitude > 0.01f;
+
+            // Manage pending reservation (expires after departureBoostReserveTimeout = 5s)
+            if (_boostReserved)
+            {
+                _boostReserveTimer -= dt;
+                if (_boostReserveTimer <= 0f)
+                {
+                    _boostReserved = false;
+                    _boostSourcePad = null;
+                    _boostReserveTimer = 0f;
+                }
+                else if (hasMoveInput)
+                {
+                    bool exitedSourcePad = _boostSourcePad == null || !_boostSourcePad.IsOccupied;
+                    if (!_wasMovingWhenBoostReserved || exitedSourcePad)
+                    {
+                        _boostReserved = false;
+                        _boostReserveTimer = 0f;
+                        _boostActiveTimer = Mathf.Max(0.05f, cfg.departureBoostDuration);
+                        _boostTrailCooldown = 0f;
+                        MovementFeedbackAudio.GetOrCreate().PlayBoostWhoosh(0.28f);
+                    }
+                }
+            }
+
+            // Manage active departure boost (ends immediately on stop; eases out during final 0.15s)
+            if (_boostActiveTimer > 0f)
+            {
+                if (!hasMoveInput)
+                {
+                    _boostActiveTimer = 0f;
+                }
+                else
+                {
+                    _boostActiveTimer = Mathf.Max(0f, _boostActiveTimer - dt);
+                    _boostTrailCooldown -= dt;
+                    if (_boostTrailCooldown <= 0f)
+                    {
+                        _boostTrailCooldown = 0.07f;
+                        MovementDustPool.GetOrCreate().EmitBoostStreak(transform.position, _lastMoveDir);
+                    }
+                }
+            }
+
+            CurrentSpeedMultiplier = ComputeEffectiveSpeedMultiplier(cfg);
+        }
+
+        private float ComputeEffectiveSpeedMultiplier(PrototypeConfig cfg)
+        {
+            if (cfg == null || !cfg.enableCompletionDepartureBoost || _boostActiveTimer <= 0f)
+                return 1f;
+
+            float peak = Mathf.Max(1f, cfg.departureBoostMultiplier);
+            float fadeOut = Mathf.Clamp(cfg.departureBoostFadeOutSeconds, 0f, Mathf.Max(0.01f, cfg.departureBoostDuration));
+            float departureMult = (fadeOut > 0.001f && _boostActiveTimer < fadeOut)
+                ? Mathf.Lerp(1f, peak, _boostActiveTimer / fadeOut)
+                : peak;
+
+            // Max-only rule: future speed boosts never stack multiplicatively or additively
+            return Mathf.Max(1f, departureMult);
+        }
+
+        private Vector3 ApplyMovement(PrototypeConfig cfg)
         {
             if (MoveInput.sqrMagnitude <= 0.0001f)
-                return;
+                return Vector3.zero;
 
-            var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
-            float speed = cfg != null ? cfg.moveSpeed : 5.2f;
+            float baseSpeed = cfg != null ? cfg.moveSpeed : 5.2f;
+            float speed = baseSpeed * CurrentSpeedMultiplier;
             float turnSpeed = cfg != null ? cfg.turnSpeed : 14f;
             float bounds = cfg != null ? cfg.arenaBoundsHalfExtent : 8.5f;
 
@@ -268,6 +519,169 @@ namespace BlacksmithDream.Player
             {
                 Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, turnSpeed * Time.deltaTime);
+            }
+
+            return moveDir;
+        }
+
+        private void UpdateMovementVisualAndAudioFeedback(GameManager gm, PrototypeConfig cfg, Vector3 moveDir)
+        {
+            float dt = Time.deltaTime;
+            bool blockedOrPaused = (gm != null && gm.IsGameplayInputBlocked) || Time.timeScale <= 0.001f || dt <= 0.00001f;
+
+            Vector3 curPos = transform.position;
+            Vector3 delta = curPos - _prevFramePos;
+            delta.y = 0f;
+            _prevFramePos = curPos;
+
+            float horizDist = blockedOrPaused ? 0f : delta.magnitude;
+            CurrentRealSpeed = (!blockedOrPaused && dt > 0.00001f) ? (horizDist / dt) : 0f;
+
+            bool hasInput = !blockedOrPaused && MoveInput.sqrMagnitude > 0.01f;
+            float minRealSpeed = cfg != null ? Mathf.Max(0.05f, cfg.footstepMinRealSpeed) : 0.20f;
+            bool isActuallyMoving = hasInput && CurrentRealSpeed >= minRealSpeed;
+
+            if (blockedOrPaused)
+            {
+                _footstepDistanceAccum = 0f;
+                _wasMovingLastFrame = false;
+                _continuousMoveTime = 0f;
+                _startLeanTimer = 0f;
+                _brakeTimer = 0f;
+                _targetTurnRateDegPerSec = 0f;
+                _currentLeanPitch = 0f;
+                _currentLeanRoll = 0f;
+                if (visualRoot != null)
+                    visualRoot.localRotation = _visualBaseLocalRot;
+                return;
+            }
+
+            GroundSurfaceType surface = MovementDustPool.SampleGroundSurface(curPos, cfg);
+
+            // 1) 3.1 Distance-based Footstep Dust & Dry Procedural Audio (only when moving with input & real speed >= 0.20 m/s)
+            bool dustAudioOn = cfg == null || cfg.enableFootstepDustAndAudio;
+            if (dustAudioOn && isActuallyMoving)
+            {
+                float stepDist = cfg != null ? Mathf.Max(0.25f, cfg.footstepDistanceInterval) : 1.0f;
+                _footstepDistanceAccum += horizDist;
+
+                int safetySteps = 0;
+                while (_footstepDistanceAccum >= stepDist && safetySteps < 2)
+                {
+                    _footstepDistanceAccum -= stepDist;
+                    safetySteps++;
+
+                    float sideOffset = _leftFootNext ? -0.17f : 0.17f;
+                    _leftFootNext = !_leftFootNext;
+                    Vector3 footPos = curPos + transform.right * sideOffset - transform.forward * 0.12f + Vector3.up * 0.04f;
+
+                    int minPuffs = cfg != null ? cfg.footstepDustMinCount : 2;
+                    int maxPuffs = cfg != null ? cfg.footstepDustMaxCount : 4;
+                    float minLife = cfg != null ? cfg.footstepDustLifetimeMin : 0.25f;
+                    float maxLife = cfg != null ? cfg.footstepDustLifetimeMax : 0.45f;
+                    MovementDustPool.GetOrCreate().EmitFootstepDust(footPos, delta, surface, minPuffs, maxPuffs, minLife, maxLife);
+
+                    float vol = cfg != null ? cfg.footstepAudioVolume : 0.34f;
+                    float pMin = cfg != null ? cfg.footstepPitchMin : 0.95f;
+                    float pMax = cfg != null ? cfg.footstepPitchMax : 1.05f;
+                    MovementFeedbackAudio.GetOrCreate().PlayFootstep(surface, vol, pMin, pMax);
+                }
+            }
+            else if (!hasInput)
+            {
+                _footstepDistanceAccum = 0f;
+            }
+
+            // 2) 3.2B Visual Start Lean, Turn Banking & Short Brake Feedback (never alters root/collider/IK sockets!)
+            bool tiltOn = cfg == null || cfg.enableMotionTiltFeedback;
+            float recoverySec = cfg != null ? Mathf.Clamp(cfg.leanRecoverySeconds, 0.08f, 0.30f) : 0.16f;
+            float brakeDur = cfg != null ? Mathf.Clamp(cfg.brakeFeedbackDuration, 0.06f, 0.25f) : 0.12f;
+            float maxFwdLean = cfg != null ? Mathf.Clamp(cfg.startForwardLeanMaxDegrees, 0f, 6f) : 4.0f;
+            float maxBank = cfg != null ? Mathf.Clamp(cfg.turnBankMaxDegrees, 0f, 7f) : 5.0f;
+
+            if (hasInput && moveDir.sqrMagnitude > 0.001f)
+            {
+                Vector3 normDir = moveDir.normalized;
+                if (!_wasMovingLastFrame)
+                {
+                    _startLeanTimer = recoverySec;
+                    _brakeTimer = 0f;
+                    _continuousMoveTime = 0f;
+                    if (dustAudioOn)
+                    {
+                        MovementDustPool.GetOrCreate().EmitFootstepDust(
+                            curPos - normDir * 0.15f + Vector3.up * 0.04f,
+                            normDir, surface, 2, 3, 0.24f, 0.36f);
+                    }
+                }
+                else
+                {
+                    float signedAngle = Vector3.SignedAngle(_lastMoveDir, normDir, Vector3.up);
+                    _targetTurnRateDegPerSec = Mathf.Clamp(signedAngle / Mathf.Max(0.005f, dt), -540f, 540f);
+                }
+
+                _continuousMoveTime += dt;
+                _lastMoveDir = normDir;
+            }
+            else
+            {
+                if (_wasMovingLastFrame && _continuousMoveTime >= 0.14f)
+                {
+                    _brakeTimer = brakeDur;
+                    if (dustAudioOn)
+                        MovementDustPool.GetOrCreate().EmitBrakeDust(curPos, _lastMoveDir, surface);
+                }
+
+                _continuousMoveTime = 0f;
+                _targetTurnRateDegPerSec = Mathf.Lerp(_targetTurnRateDegPerSec, 0f, 1f - Mathf.Exp(-dt * 18f));
+            }
+
+            _wasMovingLastFrame = hasInput;
+
+            if (_startLeanTimer > 0f)
+                _startLeanTimer = Mathf.Max(0f, _startLeanTimer - dt);
+            if (_brakeTimer > 0f)
+                _brakeTimer = Mathf.Max(0f, _brakeTimer - dt);
+
+            float targetPitch = 0f;
+            float targetRoll = 0f;
+
+            if (tiltOn)
+            {
+                if (hasInput)
+                {
+                    float startBurst01 = recoverySec > 0.001f ? (_startLeanTimer / recoverySec) : 0f;
+                    float boostBonus = _boostActiveTimer > 0f ? 1.0f : 0f;
+                    targetPitch = Mathf.Clamp(1.4f + startBurst01 * (maxFwdLean - 1.4f) + boostBonus, 0f, maxFwdLean);
+
+                    // Opposite-side subtle upper-body lean on sharp direction change (clamped strictly to +-maxBank)
+                    float bankNorm = Mathf.Clamp(_targetTurnRateDegPerSec / 260f, -1f, 1f);
+                    targetRoll = bankNorm * maxBank;
+                }
+                else if (_brakeTimer > 0f)
+                {
+                    float brake01 = brakeDur > 0.001f ? (_brakeTimer / brakeDur) : 0f;
+                    targetPitch = -Mathf.Sin(brake01 * Mathf.PI) * Mathf.Min(2.4f, maxFwdLean * 0.6f);
+                    targetRoll = 0f;
+                }
+            }
+
+            float dampRate = 3.2f / Mathf.Max(0.05f, recoverySec);
+            float dampT = 1f - Mathf.Exp(-dampRate * dt);
+            _currentLeanPitch = Mathf.Lerp(_currentLeanPitch, targetPitch, dampT);
+            _currentLeanRoll = Mathf.Lerp(_currentLeanRoll, targetRoll, dampT);
+
+            if (!hasInput && _brakeTimer <= 0f)
+            {
+                if (Mathf.Abs(_currentLeanPitch) < 0.02f) _currentLeanPitch = 0f;
+                if (Mathf.Abs(_currentLeanRoll) < 0.02f) _currentLeanRoll = 0f;
+            }
+
+            if (visualRoot != null)
+            {
+                visualRoot.localRotation = tiltOn
+                    ? _visualBaseLocalRot * Quaternion.Euler(_currentLeanPitch, 0f, _currentLeanRoll)
+                    : _visualBaseLocalRot;
             }
         }
 
@@ -300,12 +714,15 @@ namespace BlacksmithDream.Player
             int maxStack = cfg != null && cfg.carriedCrateMaxVisualStack > 0 ? cfg.carriedCrateMaxVisualStack : 10;
             float crateScale = cfg != null ? Mathf.Max(0.1f, cfg.carriedCrateScale) : 0.68f;
             float stepY = cfg != null ? Mathf.Max(0.1f, cfg.carriedCrateStackStepY) : 0.40f;
-            float bobAmp = cfg != null ? Mathf.Max(0f, cfg.carriedCrateRunBobAmplitude) : 0.045f;
+            float bobAmp = cfg != null ? Mathf.Max(0f, cfg.carriedCrateRunBobAmplitude) : 0.035f;
             float bobSpeed = cfg != null ? Mathf.Max(1f, cfg.carriedCrateRunBobSpeed) : 12f;
-            float swayAmp = cfg != null ? Mathf.Max(0f, cfg.carriedCrateStackSway) : 0.03f;
+            bool stackFeedbackOn = cfg == null || cfg.enableCrateStackFeedback;
+            float maxUpperBounce = cfg != null ? Mathf.Clamp(cfg.crateStackBounceMaxAmplitude, 0f, 0.045f) : 0.035f;
+            float maxUpperTilt = cfg != null ? Mathf.Clamp(cfg.crateStackTurnTiltMaxDegrees, 0f, 6f) : 4.0f;
+            float settleSec = cfg != null ? Mathf.Clamp(cfg.crateStackSettleSeconds, 0.08f, 0.25f) : 0.18f;
 
             // Keep socket attached at fixed chest-front anchor under root, fixed yaw, small vertical-only bob when running
-            Vector3 baseOffset = cfg != null ? cfg.carriedCrateLocalOffset : new Vector3(0f, 0.84f, 0.54f);
+            Vector3 baseOffset = cfg != null ? cfg.carriedCrateLocalOffset : new Vector3(0f, 0.78f, 0.42f);
             if (isMoving && totalCrates > 0)
             {
                 _runBobPhase += Time.deltaTime * bobSpeed;
@@ -314,7 +731,7 @@ namespace BlacksmithDream.Player
             }
             else
             {
-                _currentBobY = Mathf.Lerp(_currentBobY, 0f, 14f * Time.deltaTime);
+                _currentBobY = Mathf.Lerp(_currentBobY, 0f, (4.5f / settleSec) * Time.deltaTime);
             }
 
             carryCrateSocket.localPosition = baseOffset + new Vector3(0f, _currentBobY, 0f);
@@ -377,35 +794,106 @@ namespace BlacksmithDream.Player
                 _cratePopTimers.Add(0f);
             }
 
-            // Animate pop-in bounce + keep layer 0 locked to hand handles + preserve upper-stack sway when running
+            // 3.3 Edge-triggered 10/10 Full Stack celebration (fires ONCE only on <=9 -> 10 transition)
+            if (totalCrates < maxStack)
+            {
+                _maxCrateCelebratedThisCycle = false;
+            }
+            else if (stackFeedbackOn && _prevCrateCount < maxStack && !_maxCrateCelebratedThisCycle)
+            {
+                _maxCrateCelebratedThisCycle = true;
+                _maxCratePulseTimer = 0.28f;
+                MaxCrateCelebrationCount++;
+
+                MovementDustPool.GetOrCreate().EmitMaxCrateSparkle(GetTopCarriedCrateWorldPos());
+                float chimeVol = cfg != null ? cfg.maxCrateChimeVolume : 0.44f;
+                MovementFeedbackAudio.GetOrCreate().PlayMaxCrateChime(chimeVol);
+            }
+            _prevCrateCount = totalCrates;
+
+            if (_maxCratePulseTimer > 0f)
+                _maxCratePulseTimer = Mathf.Max(0f, _maxCratePulseTimer - Time.deltaTime);
+
+            // Unified single calculation path for crate stack motion (replaces legacy double-sway cleanly)
             if (isMoving)
-                _swayPhase += Time.deltaTime * 10f;
+                _swayPhase += Time.deltaTime * 11f;
+
+            float dt = Time.deltaTime;
+            float targetTurnTilt = (stackFeedbackOn && isMoving && desiredCount >= 7)
+                ? Mathf.Clamp(_targetTurnRateDegPerSec / 240f, -1f, 1f) * maxUpperTilt
+                : 0f;
+            float settleRate = 4.2f / Mathf.Max(0.06f, settleSec);
+            _crateTurnTiltDeg = Mathf.Lerp(_crateTurnTiltDeg, targetTurnTilt, 1f - Mathf.Exp(-settleRate * dt));
+            if (!isMoving && Mathf.Abs(_crateTurnTiltDeg) < 0.02f)
+                _crateTurnTiltDeg = 0f;
+
+            // Tier scaling per section 3.3 table:
+            // 1~3: stable, 4~6: gentle upper vertical elasticity, 7~9 & 10: upper vertical elasticity + turn tilt
+            float bounceTier = 0f;
+            float tiltTier = 0f;
+            if (stackFeedbackOn && desiredCount >= 2)
+            {
+                if (desiredCount <= 3)
+                {
+                    bounceTier = 0.18f;
+                    tiltTier = 0f;
+                }
+                else if (desiredCount <= 6)
+                {
+                    bounceTier = 0.72f;
+                    tiltTier = 0.15f;
+                }
+                else
+                {
+                    bounceTier = 1.0f;
+                    tiltTier = 1.0f;
+                }
+            }
+
+            _currentTopCrateTiltDeg = 0f;
 
             for (int i = 0; i < _carriedStack.Count; i++)
             {
                 var tr = _carriedStack[i];
                 if (tr == null) continue;
 
-                float popT = Mathf.Clamp01(_cratePopTimers[i] + Time.deltaTime * 6.5f);
+                float popT = Mathf.Clamp01(_cratePopTimers[i] + dt * 6.8f);
                 _cratePopTimers[i] = popT;
 
-                float punch = popT < 1f ? (1f + Mathf.Sin(popT * Mathf.PI) * 0.22f) : 1f;
-                tr.localScale = Vector3.one * (crateScale * Mathf.Lerp(0.35f, 1f, popT) * punch);
-                tr.localRotation = Quaternion.identity; // Keep yaw/horizontal rotation strictly fixed
+                float punch = popT < 1f ? (1f + Mathf.Sin(popT * Mathf.PI) * 0.24f) : 1f;
+                float popHopY = popT < 1f ? Mathf.Sin(popT * Mathf.PI) * 0.09f : 0f;
+
+                // Brief golden scale pulse on top crate right when reaching 10/10
+                float maxPulse = (i == _carriedStack.Count - 1 && _maxCratePulseTimer > 0f)
+                    ? (1f + Mathf.Sin((_maxCratePulseTimer / 0.28f) * Mathf.PI) * 0.14f)
+                    : 1f;
+
+                tr.localScale = Vector3.one * (crateScale * Mathf.Lerp(0.35f, 1f, popT) * punch * maxPulse);
 
                 if (i == 0)
                 {
-                    // Bottom crate stays locked at socket origin so Left/Right hand IK never detaches
+                    // Bottom crate stays strictly locked at socket origin so Left/Right hand IK never detaches
                     tr.localPosition = Vector3.zero;
+                    tr.localRotation = Quaternion.identity;
                 }
                 else
                 {
-                    float heightFactor = i * i * 0.08f; // Upper crates sway smoothly while moving
-                    float swayX = isMoving ? Mathf.Sin(_swayPhase) * swayAmp * heightFactor : 0f;
-                    float swayZ = isMoving ? -Mathf.Abs(swayAmp) * heightFactor * 0.65f : 0f;
+                    float heightNorm = (float)i / Mathf.Max(1, desiredCount - 1);
+                    float elasticY = (stackFeedbackOn && isMoving)
+                        ? Mathf.Sin(_swayPhase - i * 0.42f) * maxUpperBounce * heightNorm * bounceTier
+                        : 0f;
 
-                    Vector3 targetPos = new Vector3(swayX, i * stepY, swayZ);
-                    tr.localPosition = Vector3.Lerp(tr.localPosition, targetPos, 14f * Time.deltaTime);
+                    float layerTiltZ = stackFeedbackOn ? (_crateTurnTiltDeg * heightNorm * tiltTier) : 0f;
+                    float swayX = stackFeedbackOn && isMoving
+                        ? (-Mathf.Sin(layerTiltZ * Mathf.Deg2Rad) * (i * stepY * 0.22f) + Mathf.Sin(_swayPhase * 0.85f) * 0.012f * heightNorm * bounceTier)
+                        : 0f;
+
+                    Vector3 targetPos = new Vector3(swayX, i * stepY + elasticY + popHopY, 0f);
+                    tr.localPosition = Vector3.Lerp(tr.localPosition, targetPos, 1f - Mathf.Exp(-settleRate * dt));
+                    tr.localRotation = Quaternion.Slerp(tr.localRotation, Quaternion.Euler(0f, 0f, layerTiltZ), 1f - Mathf.Exp(-settleRate * dt));
+
+                    if (i == _carriedStack.Count - 1)
+                        _currentTopCrateTiltDeg = layerTiltZ;
                 }
             }
         }

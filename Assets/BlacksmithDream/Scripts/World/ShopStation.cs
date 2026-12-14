@@ -19,6 +19,7 @@ namespace BlacksmithDream.World
         [SerializeField] private GameObject ironCratePrefab;
         [SerializeField] private Material goldCoinMaterial;
 
+        public WorkPad Pad => workPad;
         public GameObject IronCratePrefab => ironCratePrefab;
         public Transform ProgressBarAnchor => progressBarAnchor != null ? progressBarAnchor : transform;
         public bool IsSelling { get; private set; }
@@ -30,6 +31,7 @@ namespace BlacksmithDream.World
         private float _entryDelayTimer;
         private float _tickTimer;
         private GameObject _activeInFlightCrate;
+        private int _soldCountThisVisit;
 
         private void OnEnable()
         {
@@ -52,6 +54,7 @@ namespace BlacksmithDream.World
         private void HandlePadEntered(BlacksmithController player)
         {
             _occupant = player;
+            _soldCountThisVisit = 0;
             _entryDelayTimer = GameManager.Instance != null
                 ? GameManager.Instance.GetEffectiveSellStartDelaySeconds()
                 : 0f;
@@ -63,6 +66,7 @@ namespace BlacksmithDream.World
         private void HandlePadExited(BlacksmithController player)
         {
             _occupant = null;
+            _soldCountThisVisit = 0;
             _entryDelayTimer = 0f;
             CancelInProgressSale();
         }
@@ -132,6 +136,7 @@ namespace BlacksmithDream.World
                 // Atomic commit: consume 1 crate -> pay SellPrice.GoldCnt -> 0 EXP (per BlackSmith.SellPrice spec)
                 if (gm.Inventory.TryConsumeItem(_activeSellRow.itemIdx, 1))
                 {
+                    _soldCountThisVisit++;
                     int goldPaid = _activeSellRow.goldCnt;
                     if (goldPaid > 0)
                     {
@@ -154,6 +159,11 @@ namespace BlacksmithDream.World
                 }
                 else
                 {
+                    if (_soldCountThisVisit > 0)
+                    {
+                        _occupant.ReserveDepartureBoost(workPad);
+                        _soldCountThisVisit = 0;
+                    }
                     _tickTimer = 0f;
                     TickProgress01 = 0f;
                     IsSelling = false;

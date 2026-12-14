@@ -193,5 +193,107 @@ namespace BlacksmithDream.Data
         public float forgeLv01Yaw = 180f;
         public float shopLv01Yaw = 180f;
         public float mercenaryLv01Yaw = 180f;
+
+        [Header("Movement Feedback Prototype — Feature Switches")]
+        [Tooltip("[Stage B] 달리기 먼지 이펙트 및 발소리 (기본 켜기)")]
+        public bool enableFootstepDustAndAudio = true;
+
+        [Tooltip("[Stage B] 출발/정지/방향 전환 시각 피드백 (기본 켜기)")]
+        public bool enableMotionTiltFeedback = true;
+
+        [Tooltip("[Stage B] 상자 적재 수량별 시각 피드백 및 10개 달성 연출 (기본 켜기)")]
+        public bool enableCrateStackFeedback = true;
+
+        [Tooltip("[Stage B] 작업 발판 진입 눌림/먼지/타격음/햅틱 피드백 (기본 켜기)")]
+        public bool enableWorkPadImpactFeedback = true;
+
+        [Tooltip("[Stage C] 작업 완료 후 출발 부스트 (실제 이동속도 +30%, 기본 끄기 — B 검수 후 별도 활성화)")]
+        public bool enableCompletionDepartureBoost = false;
+
+        [Header("Movement Feedback — 3.1 Footstep & Dust")]
+        [Tooltip("이동 판정 최소 실제 속도 (m/s)")]
+        public float footstepMinRealSpeed = 0.20f;
+
+        [Tooltip("거리 기반 발걸음 발생 간격 (m)")]
+        public float footstepDistanceInterval = 1.0f;
+
+        [Tooltip("발소리 랜덤 피치 최소 배율")]
+        public float footstepPitchMin = 0.95f;
+
+        [Tooltip("발소리 랜덤 피치 최대 배율")]
+        public float footstepPitchMax = 1.05f;
+
+        [Tooltip("1회 발걸음당 먼지 입자 최소 개수")]
+        public int footstepDustMinCount = 2;
+
+        [Tooltip("1회 발걸음당 먼지 입자 최대 개수")]
+        public int footstepDustMaxCount = 4;
+
+        [Tooltip("먼지 입자 최소 수명 (초)")]
+        public float footstepDustLifetimeMin = 0.25f;
+
+        [Tooltip("먼지 입자 최대 수명 (초)")]
+        public float footstepDustLifetimeMax = 0.45f;
+
+        [Tooltip("발소리 볼륨 (0~1)")]
+        [Range(0f, 1f)]
+        public float footstepAudioVolume = 0.34f;
+
+        [Header("Movement Feedback — 3.2 Motion Tilt & Brake (Stage B)")]
+        [Tooltip("출발 시 진행 방향 전방 기울임 최대 각도 (도)")]
+        public float startForwardLeanMaxDegrees = 4.0f;
+
+        [Tooltip("급격한 방향 전환 시 반대 방향 좌우 기울임 최대 각도 (도)")]
+        public float turnBankMaxDegrees = 5.0f;
+
+        [Tooltip("기울임 복원 시간 (초)")]
+        public float leanRecoverySeconds = 0.16f;
+
+        [Tooltip("정지 제동 피드백 지속시간 (초)")]
+        public float brakeFeedbackDuration = 0.12f;
+
+        [Header("Movement Feedback — 3.2 Departure Boost (Stage C)")]
+        [Tooltip("작업 완료 후 출발 부스트 속도 배율 (+30% = 1.30)")]
+        public float departureBoostMultiplier = 1.30f;
+
+        [Tooltip("출발 부스트 전체 지속시간 (초)")]
+        public float departureBoostDuration = 0.50f;
+
+        [Tooltip("부스트 종료 전 완만 복귀 구간 (초)")]
+        public float departureBoostFadeOutSeconds = 0.15f;
+
+        [Tooltip("작업 완료 후 이동 시작 전 부스트 예약 유효시간 (초)")]
+        public float departureBoostReserveTimeout = 5.0f;
+
+        [Header("Movement Feedback — 3.3 Crate Stack Feedback")]
+        [Tooltip("4~6개 이상 이동 시 상단 상자 최대 상하 탄성 진폭 (m)")]
+        public float crateStackBounceMaxAmplitude = 0.035f;
+
+        [Tooltip("7~9개 이상 방향 전환 시 상단 상자 최대 기울임 각도 (도)")]
+        public float crateStackTurnTiltMaxDegrees = 4.0f;
+
+        [Tooltip("정지 후 상자 더미 안정 복귀 시간 (초)")]
+        public float crateStackSettleSeconds = 0.18f;
+
+        [Tooltip("10개 최대 적재 완료음 볼륨 (0~1)")]
+        [Range(0f, 1f)]
+        public float maxCrateChimeVolume = 0.44f;
+
+        [Header("Movement Feedback — 3.4 WorkPad Impact & Haptic")]
+        [Tooltip("발판 진입 시 시각 모델 눌림 배율 (기본 0.95)")]
+        public float workPadPressScale = 0.95f;
+
+        [Tooltip("발판 눌림 및 복원 총시간 (초, unscaledDeltaTime)")]
+        public float workPadPressDuration = 0.16f;
+
+        [Tooltip("동일 발판 경계 연타 방지 최소 재생 간격 (초)")]
+        public float workPadFeedbackCooldown = 0.35f;
+
+        [Tooltip("지원 모바일 기기에서 발판 진입 시 약한 햅틱 1회 재생")]
+        public bool enableWorkPadHaptic = true;
+
+        [Tooltip("발판 진입 타격음 볼륨 (0~1)")]
+        [Range(0f, 1f)]
+        public float workPadAudioVolume = 0.40f;
     }
 }
