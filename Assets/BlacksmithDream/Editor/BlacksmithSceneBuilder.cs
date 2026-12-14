@@ -25,6 +25,7 @@ namespace BlacksmithDream.EditorTools
         private const string SpritesDir = RootDir + "/Sprites";
         private const string PrefabsItemsDir = RootDir + "/Prefabs/Items";
         private const string PrefabsCharactersDir = RootDir + "/Prefabs/Characters";
+        private const string PrefabsBuildingsDir = RootDir + "/Prefabs/Buildings";
         private const string ResourcesDir = RootDir + "/Resources";
         private const string ScenesDir = RootDir + "/Scenes";
         private const string ConfigAssetPath = ResourcesDir + "/PrototypeConfig.asset";
@@ -169,6 +170,56 @@ namespace BlacksmithDream.EditorTools
         public const string BlacksmithAnimatorPath = BlacksmithArtDir + "/BlacksmithAnimator.controller";
         public const string BlacksmithPrefabPath = PrefabsCharactersDir + "/Blacksmith.prefab";
 
+        private struct BuildingAssetSpec
+        {
+            public string Key;
+            public string FbxPath;
+            public string TexPath;
+            public string MatPath;
+            public string PrefabPath;
+        }
+
+        private static readonly BuildingAssetSpec[] AllBuildingSpecs =
+        {
+            new BuildingAssetSpec
+            {
+                Key = "Mine_Lv01",
+                FbxPath = RootDir + "/Art/Buildings/Mine/Lv01/Mine-Lv01.fbx",
+                TexPath = RootDir + "/Art/Buildings/Mine/Lv01/Mine-Lv01-BaseColor.png",
+                MatPath = MaterialsDir + "/Mat_Mine_Lv01.mat",
+                PrefabPath = PrefabsBuildingsDir + "/Mine_Lv01_Visual.prefab"
+            },
+            new BuildingAssetSpec
+            {
+                Key = "Forge_Lv01",
+                FbxPath = RootDir + "/Art/Buildings/Forge/Lv01/Forge-Lv01.fbx",
+                TexPath = RootDir + "/Art/Buildings/Forge/Lv01/Forge-Lv01-BaseColor.png",
+                MatPath = MaterialsDir + "/Mat_Forge_Lv01.mat",
+                PrefabPath = PrefabsBuildingsDir + "/Forge_Lv01_Visual.prefab"
+            },
+            new BuildingAssetSpec
+            {
+                Key = "Shop_Lv01",
+                FbxPath = RootDir + "/Art/Buildings/Shop/Lv01/Shop-Lv01.fbx",
+                TexPath = RootDir + "/Art/Buildings/Shop/Lv01/Shop-Lv01-BaseColor.png",
+                MatPath = MaterialsDir + "/Mat_Shop_Lv01.mat",
+                PrefabPath = PrefabsBuildingsDir + "/Shop_Lv01_Visual.prefab"
+            },
+            new BuildingAssetSpec
+            {
+                Key = "MercenaryOffice_Lv01",
+                FbxPath = RootDir + "/Art/Buildings/MercenaryOffice/Lv01/MercenaryOffice-Lv01.fbx",
+                TexPath = RootDir + "/Art/Buildings/MercenaryOffice/Lv01/MercenaryOffice-Lv01-BaseColor.png",
+                MatPath = MaterialsDir + "/Mat_MercenaryOffice_Lv01.mat",
+                PrefabPath = PrefabsBuildingsDir + "/MercenaryOffice_Lv01_Visual.prefab"
+            }
+        };
+
+        public const string MineLv01PrefabPath = PrefabsBuildingsDir + "/Mine_Lv01_Visual.prefab";
+        public const string ForgeLv01PrefabPath = PrefabsBuildingsDir + "/Forge_Lv01_Visual.prefab";
+        public const string ShopLv01PrefabPath = PrefabsBuildingsDir + "/Shop_Lv01_Visual.prefab";
+        public const string MercenaryLv01PrefabPath = PrefabsBuildingsDir + "/MercenaryOffice_Lv01_Visual.prefab";
+
         [MenuItem("BlacksmithDream/Build All 5 Ore & 5 Crate Prefabs")]
         public static void BuildAllOrePrefabsMenu()
         {
@@ -221,6 +272,11 @@ namespace BlacksmithDream.EditorTools
             cratePrefabs.TryGetValue(ItemIds.IronCrate, out var ironCratePrefab);
             var visualCatalog = CreateOrUpdateVisualCatalog(orePrefabs, cratePrefabs);
             var blacksmithPrefab = CreateOrUpdateBlacksmithPrefab(config, ironCratePrefab);
+            var buildingPrefabs = CreateOrUpdateAllBuildingPrefabs(config);
+            buildingPrefabs.TryGetValue("Mine_Lv01", out var mineLv01Prefab);
+            buildingPrefabs.TryGetValue("Forge_Lv01", out var forgeLv01Prefab);
+            buildingPrefabs.TryGetValue("Shop_Lv01", out var shopLv01Prefab);
+            buildingPrefabs.TryGetValue("MercenaryOffice_Lv01", out var mercenaryLv01Prefab);
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -252,10 +308,10 @@ namespace BlacksmithDream.EditorTools
 
             // 5. Stations (12 o'clock Mine, 9 o'clock Forge, 6 o'clock Shop, 3 o'clock Mercenary Office)
             var ringSprite = CreateOrLoadRingSprite();
-            var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab);
-            var forgeStation = BuildForgeStation(mats, config, blacksmith, ironOrePrefab, ironCratePrefab);
-            var shopStation = BuildShopStation(mats, config, blacksmith, ironCratePrefab);
-            var mercenaryStation = BuildMercenaryOfficeStation(mats, config, blacksmith, ringSprite);
+            var mineStation = BuildMineStation(mats, config, blacksmith, ironOrePrefab, mineLv01Prefab);
+            var forgeStation = BuildForgeStation(mats, config, blacksmith, ironOrePrefab, ironCratePrefab, forgeLv01Prefab);
+            var shopStation = BuildShopStation(mats, config, blacksmith, ironCratePrefab, shopLv01Prefab);
+            var mercenaryStation = BuildMercenaryOfficeStation(mats, config, blacksmith, ringSprite, mercenaryLv01Prefab);
 
             // 6. UI Canvas & EventSystem
             BuildEventSystem();
@@ -277,6 +333,7 @@ namespace BlacksmithDream.EditorTools
             Directory.CreateDirectory(SpritesDir);
             Directory.CreateDirectory(PrefabsItemsDir);
             Directory.CreateDirectory(PrefabsCharactersDir);
+            Directory.CreateDirectory(PrefabsBuildingsDir);
             Directory.CreateDirectory(ResourcesDir);
             Directory.CreateDirectory(ScenesDir);
         }
@@ -647,6 +704,128 @@ namespace BlacksmithDream.EditorTools
             var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, BlacksmithPrefabPath);
             Object.DestroyImmediate(root);
             return savedPrefab;
+        }
+
+        public static Dictionary<string, GameObject> CreateOrUpdateAllBuildingPrefabs(PrototypeConfig config)
+        {
+            var result = new Dictionary<string, GameObject>();
+            for (int i = 0; i < AllBuildingSpecs.Length; i++)
+            {
+                var spec = AllBuildingSpecs[i];
+                var prefab = CreateOrUpdateBuildingPrefab(spec, config);
+                if (prefab != null)
+                    result[spec.Key] = prefab;
+            }
+            return result;
+        }
+
+        private static GameObject CreateOrUpdateBuildingPrefab(BuildingAssetSpec spec, PrototypeConfig config)
+        {
+            // 1. Configure BaseColor PNG texture (sRGB, 1024px mobile-ready URP)
+            var texImporter = AssetImporter.GetAtPath(spec.TexPath) as TextureImporter;
+            if (texImporter != null)
+            {
+                bool dirty = false;
+                if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
+                if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
+                if (texImporter.maxTextureSize != 1024) { texImporter.maxTextureSize = 1024; dirty = true; }
+                if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
+                if (dirty) texImporter.SaveAndReimport();
+            }
+
+            // 2. Configure static building FBX cleanly (no legacy materials/animations)
+            var modelImporter = AssetImporter.GetAtPath(spec.FbxPath) as ModelImporter;
+            if (modelImporter != null)
+            {
+                bool dirty = false;
+                if (modelImporter.importAnimation) { modelImporter.importAnimation = false; dirty = true; }
+                if (modelImporter.materialImportMode != ModelImporterMaterialImportMode.None)
+                {
+                    modelImporter.materialImportMode = ModelImporterMaterialImportMode.None;
+                    dirty = true;
+                }
+                if (dirty) modelImporter.SaveAndReimport();
+            }
+
+            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(spec.FbxPath);
+            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(spec.TexPath);
+            if (fbxAsset == null || texAsset == null)
+            {
+                Debug.LogWarning($"[BlacksmithSceneBuilder] Building FBX/Texture not found for {spec.Key} at {spec.FbxPath}; falling back to placeholder.");
+                return null;
+            }
+
+            var mat = CreateOrUpdateTexturedUrpMat(spec.MatPath, texAsset, 0.05f, 0.25f);
+            float targetHeight = GetTargetBuildingHeight(spec.Key, config);
+
+            var root = new GameObject($"{spec.Key}_Visual");
+            var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+            modelInstance.name = "Model";
+            modelInstance.transform.SetParent(root.transform, false);
+            modelInstance.transform.localPosition = Vector3.zero;
+            // Meshy building FBXs are exported Z-up with front on +Y; rotate -90 on X so building stands upright (+Y) and front faces +Z (North)
+            modelInstance.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            modelInstance.transform.localScale = Vector3.one;
+
+            foreach (var col in modelInstance.GetComponentsInChildren<Collider>(true))
+                DestroyImmediateSafe(col);
+
+            if (ApplyMaterialAndComputeBounds(modelInstance, mat, out Bounds rawBounds))
+            {
+                float height = rawBounds.size.y > 0.0001f ? rawBounds.size.y : 1f;
+                float uniformScale = targetHeight / height;
+                modelInstance.transform.localScale = Vector3.one * uniformScale;
+                modelInstance.transform.localPosition = new Vector3(
+                    -rawBounds.center.x * uniformScale,
+                    -rawBounds.min.y * uniformScale,
+                    -rawBounds.center.z * uniformScale
+                );
+                Vector3 finalSize = rawBounds.size * uniformScale;
+                Debug.Log($"[BlacksmithSceneBuilder] Building {spec.Key} rawSize={rawBounds.size} -> scale={uniformScale:F4}, finalSize={finalSize}");
+            }
+
+            var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, spec.PrefabPath);
+            Object.DestroyImmediate(root);
+            return savedPrefab;
+        }
+
+        private static float GetTargetBuildingHeight(string key, PrototypeConfig config)
+        {
+            if (config == null) return 3.2f;
+            switch (key)
+            {
+                case "Mine_Lv01": return config.mineLv01TargetHeight > 0.5f ? config.mineLv01TargetHeight : 3.20f;
+                case "Forge_Lv01": return config.forgeLv01TargetHeight > 0.5f ? config.forgeLv01TargetHeight : 3.45f;
+                case "Shop_Lv01": return config.shopLv01TargetHeight > 0.5f ? config.shopLv01TargetHeight : 2.60f;
+                case "MercenaryOffice_Lv01": return config.mercenaryLv01TargetHeight > 0.5f ? config.mercenaryLv01TargetHeight : 3.45f;
+                default: return 3.2f;
+            }
+        }
+
+        private static Transform AttachUpgradeableVisualMount(GameObject stationGo, string facilityId, GameObject lv01Prefab, float yawDegrees)
+        {
+            var visualMount = new GameObject("Visual");
+            visualMount.transform.SetParent(stationGo.transform, false);
+            visualMount.transform.localPosition = Vector3.zero;
+            visualMount.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            visualMount.transform.localScale = Vector3.one;
+
+            if (lv01Prefab != null)
+            {
+                var visualInstance = (GameObject)PrefabUtility.InstantiatePrefab(lv01Prefab, visualMount.transform);
+                visualInstance.name = $"{facilityId}_Lv01_Visual";
+                visualInstance.transform.localPosition = Vector3.zero;
+                visualInstance.transform.localRotation = Quaternion.identity;
+                visualInstance.transform.localScale = Vector3.one;
+            }
+
+            var visualCtrl = stationGo.AddComponent<FacilityVisualController>();
+            SetPrivateField(visualCtrl, "facilityId", facilityId);
+            SetPrivateField(visualCtrl, "visualMount", visualMount.transform);
+            SetPrivateField(visualCtrl, "levelVisualPrefabs", lv01Prefab != null ? new[] { lv01Prefab } : new GameObject[0]);
+            SetPrivateField(visualCtrl, "currentVisualLevel", 1);
+
+            return visualMount.transform;
         }
 
         private static Avatar LoadAvatarFromAsset(string assetPath)
@@ -1117,48 +1296,22 @@ namespace BlacksmithDream.EditorTools
             return pad;
         }
 
-        private static MineStation BuildMineStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab)
+        private static MineStation BuildMineStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab, GameObject mineLv01Prefab)
         {
             var stationGo = new GameObject("MineStation_12OClock");
-            stationGo.transform.position = config.minePadPosition + new Vector3(0f, 0f, 2.3f);
+            stationGo.transform.position = config.minePadPosition + new Vector3(0f, 0f, 3.65f);
 
-            // Rock mountain backdrop
-            CreatePrimNoCol(PrimitiveType.Sphere, "RockMain", stationGo.transform, new Vector3(0f, 1.5f, 1.3f), new Vector3(4.8f, 3.4f, 3.0f), mats.StoneDark);
-            CreatePrimNoCol(PrimitiveType.Sphere, "RockLeft", stationGo.transform, new Vector3(-2.1f, 0.9f, 0.4f), new Vector3(2.2f, 2.0f, 2.0f), mats.Stone);
-            CreatePrimNoCol(PrimitiveType.Sphere, "RockRight", stationGo.transform, new Vector3(2.0f, 0.85f, 0.5f), new Vector3(2.0f, 1.8f, 1.9f), mats.Stone);
-
-            // Timber tunnel arch
-            CreatePrimNoCol(PrimitiveType.Cube, "PostLeft", stationGo.transform, new Vector3(-1.05f, 1.15f, -0.3f), new Vector3(0.38f, 2.3f, 0.42f), mats.Wood);
-            CreatePrimNoCol(PrimitiveType.Cube, "PostRight", stationGo.transform, new Vector3(1.05f, 1.15f, -0.3f), new Vector3(0.38f, 2.3f, 0.42f), mats.Wood);
-            CreatePrimNoCol(PrimitiveType.Cube, "TopBeam", stationGo.transform, new Vector3(0f, 2.25f, -0.3f), new Vector3(2.6f, 0.42f, 0.54f), mats.Wood);
-            CreatePrimNoCol(PrimitiveType.Cube, "TunnelDark", stationGo.transform, new Vector3(0f, 1.0f, 0.1f), new Vector3(1.7f, 2.0f, 0.8f), mats.WoodDark);
-            CreatePrimNoCol(PrimitiveType.Cube, "LanternGlow", stationGo.transform, new Vector3(1.05f, 1.65f, -0.62f), new Vector3(0.26f, 0.34f, 0.26f), mats.FireGlow);
-
-            // Wooden ore cart with iron ore chunks
-            CreatePrimNoCol(PrimitiveType.Cube, "OreCart", stationGo.transform, new Vector3(-1.8f, 0.45f, -0.9f), new Vector3(1.1f, 0.72f, 0.9f), mats.Wood);
-            if (ironOrePrefab != null)
+            // Upgradeable Visual child (swappable per facility level without touching WorkPad or logic)
+            var visualMount = AttachUpgradeableVisualMount(stationGo, "Mine", mineLv01Prefab, config.mineLv01Yaw);
+            if (mineLv01Prefab == null)
             {
-                var p1 = (GameObject)PrefabUtility.InstantiatePrefab(ironOrePrefab, stationGo.transform);
-                p1.name = "OrePile1";
-                p1.transform.localPosition = new Vector3(-1.95f, 0.95f, -0.92f);
-                p1.transform.localRotation = Quaternion.Euler(0f, 25f, 0f);
-                p1.transform.localScale = Vector3.one * 1.15f;
-
-                var p2 = (GameObject)PrefabUtility.InstantiatePrefab(ironOrePrefab, stationGo.transform);
-                p2.name = "OrePile2";
-                p2.transform.localPosition = new Vector3(-1.55f, 0.93f, -0.82f);
-                p2.transform.localRotation = Quaternion.Euler(0f, 140f, 0f);
-                p2.transform.localScale = Vector3.one * 1.05f;
-            }
-            else
-            {
-                CreatePrimNoCol(PrimitiveType.Sphere, "OrePile1", stationGo.transform, new Vector3(-1.95f, 0.9f, -0.9f), new Vector3(0.55f, 0.48f, 0.52f), mats.IronMetal);
-                CreatePrimNoCol(PrimitiveType.Sphere, "OrePile2", stationGo.transform, new Vector3(-1.55f, 0.88f, -0.82f), new Vector3(0.5f, 0.44f, 0.48f), mats.IronMetal);
+                CreatePrimNoCol(PrimitiveType.Sphere, "RockMain", visualMount, new Vector3(0f, 1.5f, 1.3f), new Vector3(4.8f, 3.4f, 3.0f), mats.StoneDark);
+                CreatePrimNoCol(PrimitiveType.Cube, "TopBeam", visualMount, new Vector3(0f, 2.25f, -0.3f), new Vector3(2.6f, 0.42f, 0.54f), mats.Wood);
             }
 
             var oreOrigin = new GameObject("OreOriginPoint");
             oreOrigin.transform.SetParent(stationGo.transform, false);
-            oreOrigin.transform.localPosition = new Vector3(0f, 1.0f, -0.4f);
+            oreOrigin.transform.localPosition = new Vector3(0f, 1.0f, -1.35f);
 
             var pad = CreateCommonWorkPad(stationGo.transform, "MineWorkPad", "광산", config.minePadPosition, mats, blacksmith, config.workPadRadius);
 
@@ -1171,33 +1324,29 @@ namespace BlacksmithDream.EditorTools
             return mine;
         }
 
-        private static ForgeStation BuildForgeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab, GameObject ironCratePrefab)
+        private static ForgeStation BuildForgeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironOrePrefab, GameObject ironCratePrefab, GameObject forgeLv01Prefab)
         {
             var stationGo = new GameObject("ForgeStation_9OClock");
-            stationGo.transform.position = config.forgePadPosition + new Vector3(-2.3f, 0f, 0f);
+            stationGo.transform.position = config.forgePadPosition + new Vector3(-3.50f, 0f, 0f);
 
-            // Stone forge furnace body & chimney
-            CreatePrimNoCol(PrimitiveType.Cube, "ForgeBase", stationGo.transform, new Vector3(-0.2f, 1.0f, 0f), new Vector3(2.4f, 2.0f, 2.8f), mats.Stone);
-            CreatePrimNoCol(PrimitiveType.Cube, "Chimney", stationGo.transform, new Vector3(-0.6f, 2.8f, 0.3f), new Vector3(1.1f, 2.2f, 1.1f), mats.StoneDark);
-            CreatePrimNoCol(PrimitiveType.Cube, "TerracottaRoof", stationGo.transform, new Vector3(0.1f, 2.25f, 0f), new Vector3(3.0f, 0.36f, 3.4f), mats.RoofTerracotta, Quaternion.Euler(0f, 0f, -14f));
+            // Upgradeable Visual child (Forge-Lv01 includes stone arch, roof, chimney, and static anvil prop)
+            var visualMount = AttachUpgradeableVisualMount(stationGo, "Forge", forgeLv01Prefab, config.forgeLv01Yaw);
+            if (forgeLv01Prefab == null)
+            {
+                CreatePrimNoCol(PrimitiveType.Cube, "ForgeBase", visualMount, new Vector3(-0.2f, 1.0f, 0f), new Vector3(2.4f, 2.0f, 2.8f), mats.Stone);
+                CreatePrimNoCol(PrimitiveType.Cube, "TerracottaRoof", visualMount, new Vector3(0.1f, 2.25f, 0f), new Vector3(3.0f, 0.36f, 3.4f), mats.RoofTerracotta, Quaternion.Euler(0f, 0f, -14f));
+            }
 
-            // Glowing fire mouth facing the pad (+X)
-            CreatePrimNoCol(PrimitiveType.Cube, "FurnaceFire", stationGo.transform, new Vector3(0.95f, 0.88f, 0f), new Vector3(0.32f, 0.92f, 1.1f), mats.FireGlow);
-
-            // Anvil on wooden stump beside pad
-            CreatePrimNoCol(PrimitiveType.Cylinder, "AnvilStump", stationGo.transform, new Vector3(1.1f, 0.35f, -1.25f), new Vector3(0.78f, 0.35f, 0.78f), mats.Wood);
-            CreatePrimNoCol(PrimitiveType.Cube, "AnvilBody", stationGo.transform, new Vector3(1.1f, 0.82f, -1.25f), new Vector3(0.56f, 0.36f, 0.92f), mats.IronMetal);
-
-            // Forge banner
-            CreatePrimNoCol(PrimitiveType.Cube, "ForgeBanner", stationGo.transform, new Vector3(1.05f, 1.2f, 1.35f), new Vector3(0.12f, 0.9f, 0.56f), mats.BannerRed);
+            // Gameplay furnace fire glow handled separately from building mesh (per README)
+            CreatePrimNoCol(PrimitiveType.Sphere, "FurnaceFireGlow", stationGo.transform, new Vector3(-0.15f, 0.78f, 0f), new Vector3(0.55f, 0.50f, 0.72f), mats.FireGlow);
 
             var mouth = new GameObject("FurnaceMouthPoint");
             mouth.transform.SetParent(stationGo.transform, false);
-            mouth.transform.localPosition = new Vector3(1.0f, 1.0f, 0f);
+            mouth.transform.localPosition = new Vector3(0.45f, 0.95f, 0f);
 
             var crateSpawn = new GameObject("CrateSpawnOrigin");
             crateSpawn.transform.SetParent(stationGo.transform, false);
-            crateSpawn.transform.localPosition = new Vector3(1.2f, 1.6f, 0f);
+            crateSpawn.transform.localPosition = new Vector3(1.05f, 1.55f, 0f);
 
             var stackRoot = new GameObject("CrateOutputStackRoot");
             stackRoot.transform.SetParent(stationGo.transform, false);
@@ -1205,7 +1354,7 @@ namespace BlacksmithDream.EditorTools
 
             var progressAnchor = new GameObject("ProgressBarAnchor");
             progressAnchor.transform.SetParent(stationGo.transform, false);
-            progressAnchor.transform.localPosition = new Vector3(0.3f, 0f, 0f);
+            progressAnchor.transform.localPosition = new Vector3(0.35f, 0f, 0f);
 
             var pad = CreateCommonWorkPad(stationGo.transform, "ForgeWorkPad", "대장간", config.forgePadPosition, mats, blacksmith, config.workPadRadius);
 
@@ -1224,44 +1373,23 @@ namespace BlacksmithDream.EditorTools
             return forge;
         }
 
-        private static ShopStation BuildShopStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironCratePrefab)
+        private static ShopStation BuildShopStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironCratePrefab, GameObject shopLv01Prefab)
         {
             var stationGo = new GameObject("ShopStation_6OClock");
-            // Placed south of the 6 o'clock pad with low profile (~1.75m) so it never blocks quarter-view sightline
-            stationGo.transform.position = config.shopPadPosition + new Vector3(0f, 0f, -2.15f);
+            // Placed south of the 6 o'clock pad with full quarter-view clearance so the canopy NEVER overlaps the WorkPad
+            stationGo.transform.position = config.shopPadPosition + new Vector3(0f, 0f, -3.25f);
 
-            // Wooden counter & display base
-            CreatePrimNoCol(PrimitiveType.Cube, "ShopCounterBase", stationGo.transform, new Vector3(0f, 0.48f, 0f), new Vector3(3.2f, 0.96f, 1.25f), mats.Wood);
-            CreatePrimNoCol(PrimitiveType.Cube, "ShopCounterTop", stationGo.transform, new Vector3(0f, 1.0f, 0.06f), new Vector3(3.45f, 0.16f, 1.45f), mats.WoodDark);
-
-            // Corner support posts (compact height for unobstructed camera view)
-            CreatePrimNoCol(PrimitiveType.Cube, "PostLeft", stationGo.transform, new Vector3(-1.42f, 1.2f, -0.45f), new Vector3(0.22f, 1.55f, 0.22f), mats.WoodDark);
-            CreatePrimNoCol(PrimitiveType.Cube, "PostRight", stationGo.transform, new Vector3(1.42f, 1.2f, -0.45f), new Vector3(0.22f, 1.55f, 0.22f), mats.WoodDark);
-
-            // Striped red & brass awning roof slanted gently backward
-            CreatePrimNoCol(PrimitiveType.Cube, "AwningMain", stationGo.transform, new Vector3(0f, 1.85f, -0.35f), new Vector3(3.55f, 0.22f, 1.55f), mats.BannerRed, Quaternion.Euler(14f, 0f, 0f));
-            CreatePrimNoCol(PrimitiveType.Cube, "AwningStripeCenter", stationGo.transform, new Vector3(0f, 1.89f, -0.35f), new Vector3(0.85f, 0.23f, 1.56f), mats.BrassGold, Quaternion.Euler(14f, 0f, 0f));
-
-            // Golden shop coin emblem on front of counter
-            CreatePrimNoCol(PrimitiveType.Cylinder, "GoldShopSign", stationGo.transform, new Vector3(0f, 0.56f, 0.68f), new Vector3(0.62f, 0.08f, 0.62f), mats.BrassGold, Quaternion.Euler(90f, 0f, 0f));
-
-            // Decorative equipment crate display on left side of counter
-            if (ironCratePrefab != null)
+            // Upgradeable Visual child (Shop-Lv01 stall with striped awning, helmet & shield display)
+            var visualMount = AttachUpgradeableVisualMount(stationGo, "Shop", shopLv01Prefab, config.shopLv01Yaw);
+            if (shopLv01Prefab == null)
             {
-                var displayCrate = (GameObject)PrefabUtility.InstantiatePrefab(ironCratePrefab, stationGo.transform);
-                displayCrate.name = "DisplayIronCrate";
-                displayCrate.transform.localPosition = new Vector3(-1.05f, 1.08f, 0.05f);
-                displayCrate.transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
-                displayCrate.transform.localScale = Vector3.one * 0.72f;
+                CreatePrimNoCol(PrimitiveType.Cube, "ShopCounterBase", visualMount, new Vector3(0f, 0.48f, 0f), new Vector3(3.2f, 0.96f, 1.25f), mats.Wood);
+                CreatePrimNoCol(PrimitiveType.Cube, "AwningMain", visualMount, new Vector3(0f, 1.85f, -0.35f), new Vector3(3.55f, 0.22f, 1.55f), mats.BannerRed, Quaternion.Euler(14f, 0f, 0f));
             }
-
-            // Gold coin stack props on right side of counter
-            CreatePrimNoCol(PrimitiveType.Cylinder, "CoinStack1", stationGo.transform, new Vector3(0.95f, 1.18f, 0.1f), new Vector3(0.32f, 0.14f, 0.32f), mats.BrassGold);
-            CreatePrimNoCol(PrimitiveType.Cylinder, "CoinStack2", stationGo.transform, new Vector3(1.22f, 1.14f, -0.05f), new Vector3(0.28f, 0.09f, 0.28f), mats.BrassGold);
 
             var counterReceive = new GameObject("CounterReceivePoint");
             counterReceive.transform.SetParent(stationGo.transform, false);
-            counterReceive.transform.localPosition = new Vector3(0f, 1.15f, 0.2f);
+            counterReceive.transform.localPosition = new Vector3(0f, 1.05f, 0.45f);
 
             var progressAnchor = new GameObject("ProgressBarAnchor");
             progressAnchor.transform.SetParent(stationGo.transform, false);
@@ -1279,33 +1407,20 @@ namespace BlacksmithDream.EditorTools
             return shop;
         }
 
-        private static MercenaryOfficeStation BuildMercenaryOfficeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, Sprite ringSprite)
+        private static MercenaryOfficeStation BuildMercenaryOfficeStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, Sprite ringSprite, GameObject mercenaryLv01Prefab)
         {
             var stationGo = new GameObject("MercenaryOfficeStation_3OClock");
-            stationGo.transform.position = config.mercenaryPadPosition + new Vector3(2.35f, 0f, 0f);
+            stationGo.transform.position = config.mercenaryPadPosition + new Vector3(3.40f, 0f, 0f);
 
-            // Stylized Mercenary Office building (warm plaster walls, terracotta sloped roof, dark doorway, blue guild banner)
-            CreatePrimNoCol(PrimitiveType.Cube, "FoundationPlinth", stationGo.transform, new Vector3(0.20f, 0.20f, 0f), new Vector3(2.65f, 0.40f, 3.05f), mats.StoneDark);
-            CreatePrimNoCol(PrimitiveType.Cube, "OfficeWalls", stationGo.transform, new Vector3(0.20f, 1.32f, 0f), new Vector3(2.42f, 1.86f, 2.82f), mats.PlasterWall);
-            CreatePrimNoCol(PrimitiveType.Cube, "TerracottaRoof", stationGo.transform, new Vector3(0.10f, 2.46f, 0f), new Vector3(3.15f, 0.36f, 3.45f), mats.RoofTerracotta, Quaternion.Euler(0f, 0f, 14f));
-            CreatePrimNoCol(PrimitiveType.Cube, "RoofRidge", stationGo.transform, new Vector3(0.26f, 2.74f, 0f), new Vector3(0.55f, 0.24f, 3.38f), mats.WoodDark);
+            // Upgradeable Visual child (MercenaryOffice-Lv01 blue-tile roof cabin, lantern & banner)
+            var visualMount = AttachUpgradeableVisualMount(stationGo, "MercenaryOffice", mercenaryLv01Prefab, config.mercenaryLv01Yaw);
+            if (mercenaryLv01Prefab == null)
+            {
+                CreatePrimNoCol(PrimitiveType.Cube, "OfficeWalls", visualMount, new Vector3(0.20f, 1.32f, 0f), new Vector3(2.42f, 1.86f, 2.82f), mats.PlasterWall);
+                CreatePrimNoCol(PrimitiveType.Cube, "TerracottaRoof", visualMount, new Vector3(0.10f, 2.46f, 0f), new Vector3(3.15f, 0.36f, 3.45f), mats.RoofTerracotta, Quaternion.Euler(0f, 0f, 14f));
+            }
 
-            // Wooden doorway facing the 3 o'clock pad (-X)
-            CreatePrimNoCol(PrimitiveType.Cube, "DoorFrame", stationGo.transform, new Vector3(-1.02f, 0.92f, 0f), new Vector3(0.14f, 1.44f, 1.04f), mats.Wood);
-            CreatePrimNoCol(PrimitiveType.Cube, "DoorPanel", stationGo.transform, new Vector3(-1.06f, 0.88f, 0f), new Vector3(0.10f, 1.30f, 0.82f), mats.WoodDark);
-
-            // Guild sign board above door
-            CreatePrimNoCol(PrimitiveType.Cube, "SignBoardTrim", stationGo.transform, new Vector3(-1.05f, 1.92f, 0f), new Vector3(0.10f, 0.48f, 1.72f), mats.BrassGold);
-            CreatePrimNoCol(PrimitiveType.Cube, "SignBoard", stationGo.transform, new Vector3(-1.09f, 1.92f, 0f), new Vector3(0.12f, 0.40f, 1.62f), mats.WoodDark);
-
-            // Royal-blue guild banner + gold emblem on front-south side
-            CreatePrimNoCol(PrimitiveType.Cube, "GuildBanner", stationGo.transform, new Vector3(-1.07f, 1.24f, -0.96f), new Vector3(0.10f, 1.02f, 0.56f), mats.BannerBlue);
-            CreatePrimNoCol(PrimitiveType.Cube, "BannerEmblem", stationGo.transform, new Vector3(-1.12f, 1.30f, -0.96f), new Vector3(0.06f, 0.28f, 0.28f), mats.BrassGold, Quaternion.Euler(45f, 0f, 0f));
-
-            // Warm lantern beside entrance
-            CreatePrimNoCol(PrimitiveType.Cube, "OfficeLantern", stationGo.transform, new Vector3(-1.08f, 1.38f, 0.86f), new Vector3(0.22f, 0.30f, 0.22f), mats.FireGlow);
-
-            // Common WorkPad at 3 o'clock
+            // Common WorkPad at 3 o'clock (preserved unchanged)
             var pad = CreateCommonWorkPad(stationGo.transform, "MercenaryWorkPad", "용병소", config.mercenaryPadPosition, mats, blacksmith, config.workPadRadius);
 
             // World-Space Radial Progress Gauge & Status Label on top of the pad (above InnerStone top y=0.135)
@@ -1347,10 +1462,10 @@ namespace BlacksmithDream.EditorTools
             statusOutline.effectColor = new Color(0.06f, 0.08f, 0.07f, 0.95f);
             statusOutline.effectDistance = new Vector2(3f, -3f);
 
-            // Overhead building title sign facing camera cleanly
+            // Overhead building title sign floating cleanly centered above the Lv01 roof
             var signCanvasGo = new GameObject("OfficeTitleCanvas");
             signCanvasGo.transform.SetParent(stationGo.transform, false);
-            signCanvasGo.transform.localPosition = new Vector3(-0.35f, 3.05f, 0f);
+            signCanvasGo.transform.localPosition = new Vector3(0f, 3.85f, 0f);
             signCanvasGo.transform.localRotation = Quaternion.Euler(42f, 0f, 0f);
             var signCanvas = signCanvasGo.AddComponent<Canvas>();
             signCanvas.renderMode = RenderMode.WorldSpace;

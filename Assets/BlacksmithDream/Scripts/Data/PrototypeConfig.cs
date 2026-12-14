@@ -171,5 +171,24 @@ namespace BlacksmithDream.Data
 
         [Tooltip("공통 작업 발판 반경 (m)")]
         public float workPadRadius = 1.45f;
+
+        [Header("Building Lv01 Visual Scale & Orientation (Relative to 1.90m Blacksmith)")]
+        [Tooltip("12시 광산 Lv01 목표 높이 (m)")]
+        public float mineLv01TargetHeight = 3.20f;
+
+        [Tooltip("9시 포지 Lv01 목표 높이 (m)")]
+        public float forgeLv01TargetHeight = 3.45f;
+
+        [Tooltip("6시 장비 상점 Lv01 목표 높이 (m)")]
+        public float shopLv01TargetHeight = 2.60f;
+
+        [Tooltip("3시 용병 사무소 Lv01 목표 높이 (m)")]
+        public float mercenaryLv01TargetHeight = 3.45f;
+
+        [Tooltip("각 시설 Lv01 모델 Y 회전 보정각 (도) — 기본 정면(+Z)을 각 작업 발판 방향으로 정렬")]
+        public float mineLv01Yaw = 180f;
+        public float forgeLv01Yaw = 90f;
+        public float shopLv01Yaw = 0f;
+        public float mercenaryLv01Yaw = -90f;
     }
 }

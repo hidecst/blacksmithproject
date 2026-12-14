@@ -245,6 +245,39 @@ namespace BlacksmithDream.EditorTools
             var cfg = AssetDatabase.LoadAssetAtPath<PrototypeConfig>("Assets/BlacksmithDream/Resources/PrototypeConfig.asset");
             Assert(cfg != null && cfg.initialMineLevel == 1, "PrototypeConfig.initialMineLevel must be 1 for Iron Ore / Mercenary inspection");
 
+            // 8. Verify ALL 4 Lv01 Building Prefabs & Upgradeable FacilityVisualController mounts
+            string[] buildingPaths =
+            {
+                BlacksmithSceneBuilder.MineLv01PrefabPath,
+                BlacksmithSceneBuilder.ForgeLv01PrefabPath,
+                BlacksmithSceneBuilder.ShopLv01PrefabPath,
+                BlacksmithSceneBuilder.MercenaryLv01PrefabPath
+            };
+            for (int b = 0; b < buildingPaths.Length; b++)
+            {
+                var bp = AssetDatabase.LoadAssetAtPath<GameObject>(buildingPaths[b]);
+                Assert(bp != null, $"Missing building visual prefab at {buildingPaths[b]}");
+                Assert(bp.GetComponentsInChildren<Collider>(true).Length == 0, $"Building visual prefab {buildingPaths[b]} must not contain colliders");
+                var renderers = bp.GetComponentsInChildren<MeshRenderer>(true);
+                Assert(renderers.Length > 0, $"Building visual prefab {buildingPaths[b]} missing MeshRenderer");
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    var mat = renderers[r].sharedMaterial;
+                    Assert(mat != null && mat.GetTexture("_BaseMap") != null, $"Building prefab {buildingPaths[b]} missing _BaseMap");
+                    Assert(mat.GetColor("_BaseColor") == Color.white, $"Building prefab {buildingPaths[b]} _BaseColor must be white");
+                }
+            }
+
+            var visualControllers = UnityEngine.Object.FindObjectsByType<FacilityVisualController>();
+            Assert(visualControllers.Length == 4, $"Expected 4 FacilityVisualControllers (Mine/Forge/Shop/MercenaryOffice), got {visualControllers.Length}");
+            for (int v = 0; v < visualControllers.Length; v++)
+            {
+                var vc = visualControllers[v];
+                Assert(vc.VisualMount != null && vc.VisualMount.childCount == 1, $"Facility '{vc.FacilityId}' must have dedicated Visual child with Lv01 model");
+                Assert(vc.LevelVisualPrefabs != null && vc.LevelVisualPrefabs.Length >= 1 && vc.LevelVisualPrefabs[0] != null,
+                    $"Facility '{vc.FacilityId}' missing Lv01 prefab reference for future upgrades");
+            }
+
             Assert(EditorBuildSettings.scenes.Length >= 1 && EditorBuildSettings.scenes[0].path == "Assets/BlacksmithDream/Scenes/MainGame.unity",
                 "MainGame.unity is not registered in EditorBuildSettings");
 
