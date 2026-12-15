@@ -47,7 +47,8 @@
 | `5862b0b` | 이동 재미 강화 1차 프로토타입: Stage B(먼지·발소리, 시각 기울임, 적재 피드백, 발판 진입 눌림/타격음/햅틱) 기본 ON, Stage C(출발 부스트) 토글 OFF, Stage D 보류 |
 | `2383c8f` | 1차 인수인계 문서 및 시연 영상 정리 |
 | `01024e1` | 이동·운반·판매 피드백 2차 프로토타입(P0~P3): P0 6시 상점 발판 광장 쪽 재배치·정북(0°) 회전·직선 흙길, P1 상자 감쇠 스프링 관성, P2 일반 작업 발판 고속 진입 시각 슬라이딩·충격파·고대비 카툰 먼지, P3 판매 상자 풀링 투척·코인 HUD 흡수·상승 피치 판매음·방문 합계 팝업(`+150 G`)·HUD 골드 팝, 비교 프리셋 메뉴 및 `Phase2FeedbackPlayModeTests` 추가 |
-| *(최신 커밋)* | **구루마(Hand Cart Lv.1) 상시 장착 시스템 통합**: `Blacksmith-Cart-Lv01` 3D 모델/2K BaseColor/CartPull 애니 적용, 독립 프리팹(`BlacksmithCart.prefab` + 10슬롯 `Cart_Lv01_Visual.prefab`), Z-up 보정·11.0° 손잡이 들림 정렬·`1:1` 무스케일 계약 앵커, 상시 양손 IK 파지(Idle/Run 오차 `0.000m`), 이동 거리 기반 양쪽 바퀴 회전(`WheelLeft`/`WheelRight`), `CargoSocket` 내 광석(전방)/장비 상자(후방) 비겹침 동시 적재, Stage B·P1~P3 호환 및 `HandCartPlayModeTests` 추가 (PlayMode **7/7 통과**) |
+| `0af149d` | **구루마(Hand Cart Lv.1) 상시 장착 시스템 통합**: `Blacksmith-Cart-Lv01` 3D 모델/2K BaseColor/CartPull 애니 적용, 독립 프리팹(`BlacksmithCart.prefab` + 10슬롯 `Cart_Lv01_Visual.prefab`), Z-up 보정·11.0° 손잡이 들림 정렬·`1:1` 무스케일 계약 앵커, 상시 양손 IK 파지(Idle/Run 오차 `0.000m`), 이동 거리 기반 양쪽 바퀴 회전(`WheelLeft`/`WheelRight`), `CargoSocket` 내 광석(전방)/장비 상자(후방) 비겹침 동시 적재, Stage B·P1~P3 호환 및 `HandCartPlayModeTests` 추가 (PlayMode **7/7 통과**) |
+| `e33456b` | **구루마 파지 자세(P0-A) 및 채광 진입 판정(P0-B) 수정**: `CartGripUpperBody` 상체 AvatarMask 레이어(IK Pass ON) 추가, 손목-손바닥 분리 오프셋 및 손바닥 내측 파지 회전 보정, 바퀴 축(로컬 X) 폭 1.36배 확장·정밀 버텍스 접지·`±12°` 트레일러 상한, Scene View 파지 Gizmo 추가, `MineWorkPad` 진입 반경 `1.55m`·활성 녹색 링 및 스테이션 점유 방어 동기화 |
 
 ---
 
@@ -82,16 +83,44 @@
   - `Blacksmith-Cart-Lv01.fbx`, `Blacksmith-Cart-Lv01-BaseColor.png` (2K sRGB → 모바일 1024px mipmap, `Mat_Cart_Lv01.mat`), `Blacksmith-CartPull-Idle.fbx`, `Blacksmith-CartPull-Run.fbx`
   - 참조 문서 사본: [Blacksmith-Cart-Lv01-README.md](file:///D:/blacksmithproject/docs/Blacksmith-Cart-Lv01-README.md)
 - **프리팹 계약 및 Z-up / 앵커 보정 (`BlacksmithSceneBuilder.cs`)**:
-  - `Cart_Lv01_Visual.prefab`: Blender Z-up(cm 스케일) FBX를 Unity Y-up으로 자동 보정 후 길이 `2.00m` 균일 스케일링, 바퀴 축 기준 앞손잡이 `11.0°` 들림 적용(`minY = 0.000` 바퀴 접지 유지, 최종 크기 `1.23 × 1.16 × 2.06m`).
-  - `Model` 하위 `~210×` cm 스케일 전파를 원천 차단하기 위해 `Cart_Lv01_Visual` 직속 `scale=(1,1,1)` 앵커 **`LeftHandHandle`**, **`RightHandHandle`**(`Y=0.74m`), 수직 정렬 **`CargoSocket`**(`0°` 직립, `Y=0.61m`) 생성(원본 FBX 빈 노드는 `*_Raw`로 이름 변경).
+  - `Cart_Lv01_Visual.prefab`: Blender Z-up(cm 스케일) FBX를 Unity Y-up으로 자동 보정 후 길이 `1.95m`, 바퀴 축(로컬 X) 폭 배율 `1.36x`, 앞손잡이 `13.0°` 들림, 실제 메쉬 버텍스 기반 `minY = 0.000` 바퀴 접지 적용.
+  - `Model` 하위 cm 스케일 전파를 원천 차단하기 위해 `Cart_Lv01_Visual` 직속 `scale=(1,1,1)` 앵커 **`LeftHandHandle`**, **`RightHandHandle`**(`X=±0.279m, Y=0.713m, Z=0.891m`), 수직 정렬 **`CargoSocket`**(`0°` 직립, `Y=0.537m, Z=-0.418m`) 유지(원본 FBX 빈 노드는 `*_Raw`로 이름 변경).
   - `BlacksmithCart.prefab`: 대장장이 Animator 본에 페어런팅하지 않는 독립 형제 루트 + `Visual` 마운트 + 10레벨 외형 교체 슬롯 `levelVisualPrefabs[10]` (Lv.1 할당, 미제작 상위 레벨은 하위 최고 레벨로 안전 폴백).
 - **독립 추종·바퀴 회전·비겹침 적재 ([BlacksmithCartController.cs](file:///D:/blacksmithproject/Assets/BlacksmithDream/Scripts/Player/BlacksmithCartController.cs))**:
-  - **상시 장착(`useHandCartMode = true`)**: 빈 상태·적재 상태 모두 대장장이 뒤에서 구루마를 끌고 다니며, 손잡이 중심 기준점(`cartHandleAnchorLocalOffset = (0, 0, -0.22)`) 축으로 트레일러 꺾임각을 `±18°` 이내로 제한해 급회전/정지 시에도 손잡이 이탈 방지.
-  - **결정론적 바퀴 회전**: 프레임 이동 거리(`signedDist / wheelRadius`)로 `WheelLeft`/`WheelRight` 회전(`wheelSpinLocalAxis = (-1,0,0)`), 정지 시 `0°`, 텔레포트/리셋 시 초기화.
+  - **상시 장착(`useHandCartMode = true`)**: 빈 상태·적재 상태 모두 대장장이 뒤에서 구루마를 끌고 다니며, 손잡이 중심 기준점(`cartHandleAnchorLocalOffset = (0, 0, -0.15)`) 축으로 트레일러 꺾임각을 `±12°` 이내로 제한해 급회전/정지 시에도 양팔 가동 범위 유지 및 몸통 관통 방지.
+  - **결정론적 바퀴 회전**: 프레임 이동 거리(`signedDist / wheelRadius`, `0.330m`)로 `WheelLeft`/`WheelRight` 회전(`wheelSpinLocalAxis = (-1,0,0)`), 정지 시 `0°`, 텔레포트/리셋 시 초기화.
   - **광석·장비 상자 비겹침 동시 표시**: `CargoSocket` 하위 `OreCargoZone`(전방 `+Z = 0.24m`, 5종 광석 `scale 0.44`)과 `CrateCargoZone`(후방 `-Z = -0.18m`, 5종 상자 `scale 0.50`, `stepY 0.24m`, 최대 10층 수직 적재 + 10/10 반짝임/차임 + P1 감쇠 스프링 관성)으로 완전 분리.
-- **양손 IK & 기존 시스템 호환 (`BlacksmithCarryHandIK.cs`, `BlacksmithController.cs`, `ForgeStation.cs`)**:
-  - 기존 Humanoid Avatar 및 골반 Y축 클램프(`lockBodyHeightDuringMotion`) 100% 유지한 채 `LeftHandHandle`/`RightHandHandle` 상시 양손 IK 파지(Idle `0.000m`, Run/Turn `0.000~0.001m` 오차) + 후방 팔꿈치 힌트 적용.
-  - 채광 광석은 구루마 `OreCargoZone`으로 비행, 포지 제작 상자는 `CrateCargoZone`으로 비행, 6시 상점 판매(P3)는 구루마 최상단 상자 좌표에서 카운터로 투척.
+
+---
+
+## 3-C. 구루마 파지 자세(P0-A) 및 채광 동작(P0-B) 수정 내역 (`e33456b`, 2026-12-15)
+
+- **기준 문서**: `Blacksmith-Cart-Grip-CoreLoop-Fix.md` (구현 수정만 수행; 기획자 직접 플레이 확인 요청에 따라 별도 자동 테스트·PlayMode 테스트·영상 녹화 미실행)
+- **수정 파일**:
+  - `Assets/BlacksmithDream/Scripts/Data/PrototypeConfig.cs`
+  - `Assets/BlacksmithDream/Scripts/Player/BlacksmithCarryHandIK.cs`
+  - `Assets/BlacksmithDream/Scripts/Player/BlacksmithCartController.cs`
+  - `Assets/BlacksmithDream/Scripts/Player/BlacksmithController.cs`
+  - `Assets/BlacksmithDream/Scripts/World/MineStation.cs`, `ForgeStation.cs`, `ShopStation.cs`
+  - `Assets/BlacksmithDream/Editor/BlacksmithSceneBuilder.cs`
+  - `Assets/BlacksmithDream/Art/Characters/Blacksmith/BlacksmithCartUpperBody.mask` (+ `.meta`)
+  - `Assets/BlacksmithDream/Art/Characters/Blacksmith/BlacksmithAnimator.controller`
+  - `Assets/BlacksmithDream/Prefabs/Vehicles/Cart_Lv01_Visual.prefab`, `BlacksmithCart.prefab`
+  - `Assets/BlacksmithDream/Scenes/MainGame.unity`
+- **P0-A (양손 파지 자세) 원인 및 적용값**:
+  - **원인**: ① 기존 `cartLeftHandGripLocalEuler=(0,90,90)`/`(0,-90,-90)`이 Unity Humanoid IK 기준 손가락을 몸통 안쪽(`±X`)·손바닥을 뒤(`-Z`)로 비틀었음, ② `LeftHand` 손목 본 원점을 손잡이 중심에 직접 꽂아 `0.28m` 길이의 주먹/손바닥이 손잡이를 관통, ③ 기존 손잡이 간격(`±0.210m`)과 뒤쪽 오프셋(`Z=-0.22m`)이 대장장이 허리폭(`±0.242m`)·팔 최대 가동거리(`0.372m`)와 충돌해 팔이 과신전됨, ④ 달리기(`Blacksmith_Run`) 팔 스윙/어깨 회전이 파지와 충돌.
+  - **적용한 IK·앵커·레이어 보정**:
+    - 구루마 지오메트리: 길이 `1.95m`, 바퀴 축(로컬 X) 폭 배율 **`1.36x`**(바퀴 원형 100% 유지, 손잡이 `X=±0.279m`로 허리 바깥 확보), 들림각 **`13.0°`**, 실제 메쉬 버텍스 기반 `Y=0.000` 접지(`Left/RightHandHandle = (±0.279, 0.713, 0.891)`, `CargoSocket = (0, 0.537, -0.418)`).
+    - 앵커·트레일러: `cartHandleAnchorLocalOffset = (0, 0, -0.15)`, `cartMaxTrailYawDegrees = 12°`, `cartTrailFollowSpeed = 11` (좌/우팔 가동률 75%~93%, 팔꿈치 굽힘 44°~78° 유지), `BlacksmithController`의 `visualRoot` 슬라이드 오프셋을 `OnAnimatorIK` 직전 동일 프레임으로 동기화.
+    - 손목-손바닥 분리 오프셋: `cartLeftWristLocalOffset = (-0.026, 0.095, -0.020)`, `cartRightWristLocalOffset = (+0.026, 0.095, -0.020)` + 해부학적 팔 최대 길이(`97%`) 안전 클램프(본 스케일 무변경).
+    - 파지 회전 & 팔꿈치 힌트: `cartLeftHandGripLocalEuler = (77, 0, 92)`, `cartRightHandGripLocalEuler = (77, 0, -92)`(손바닥 내측 밀착·손가락 하향 감쌈·엄지 13° 손잡이 축 전방 정렬), `cartLeft/RightElbowHintLocalPos = (±0.42, 0.90, -0.22)`, 가중치 `Pos=1.00 / Rot=0.96 / Elbow=0.75`.
+    - 상·하체 분리: `BlacksmithCartUpperBody.mask`(좌/우 팔·손가락·HandIK 활성, 하체/루트 비활성) 기반 Layer 1 `CartGripUpperBody`(`iKPass=1`, `CartPullIdle` 포즈) 추가 — 구루마 모드에서 Layer 1 weight `1.0`, 레거시 가슴 운반 모드에서 `0.0` 전환, Base Layer 골반 Y축 클램프(`lockBodyHeightDuringMotion`) 100% 보존.
+    - Scene View Gizmo: `BlacksmithCarryHandIK` 및 `BlacksmithCartController`에 손잡이 접촉점·로컬축·손목 IK 타깃·팔꿈치 힌트·실제 손 본 축 Gizmo 추가.
+  - **28본 리그 손가락 본 확인 결과**: `Blacksmith-Rig.fbx`는 `LeftHand→LeftHand_End`, `RightHand→RightHand_End`만 있는 28본 리그로 **개별 손가락 본이 없음**. 쿼터뷰 카메라 거리에서는 손목 오프셋·손바닥 회전 보정만으로 충분하나, 클로즈업에서 실제 손가락 감쌈이 필요할 경우 Blender에서 좌/우 손가락 본(최소 엄지+검지/중지 통합 2~3체인) 웨이트 페인팅 및 Humanoid Avatar 재매핑 작업(약 0.5~1일)이 필요함.
+- **P0-B (채광 미시작) 원인 및 수정**:
+  - **원인**: `Blacksmith-Cart-Lv01-Demo.mp4` 프레임(`00:02`~`00:13`) 및 씬/코드 대조 결과, `ForgeWorkPad`/`ShopWorkPad`(`radius = 1.45m`)와 달리 `MineWorkPad`만 `overrideRadius = 1.32m`로 더 좁게 설정되어 있었고, 발판 남쪽 돌 테두리(`중심 기준 ~1.35~1.48m`, `"채광"` 라벨 위)에 정지할 때 시각적으로는 발판 가장자리에 서 있으나 수평 거리 판정(`<= 1.32m`)을 통과하지 못해 `WorkPad.IsOccupied`가 `false`로 유지됨(활성 링 색상도 기본 금색과 대비가 약해 구분이 어려웠음).
+  - **수정**: `MineWorkPad` 시각 지름(`MineDualPadRadius = 1.32m`)은 유지하면서 진입 판정 반경만 **`MineMiningPadTriggerRadius = 1.55m`**로 조정(`MineUpgradePad` `1.32m`와 합산 `2.87m < 중심간격 3.50m`, 비겹침 여백 `0.63m` 확보), `MineWorkPad` 활성 링 색상을 다른 발판과 동일한 선명한 녹색 `(0.28, 0.94, 0.39)`으로 통일, `MineStation`/`ForgeStation`/`ShopStation`에 `workPad.IsOccupied && _occupant == null` 방어 동기화 추가. 기존 Lv.1 채광 1.0초·제작 0.3초·판매 0.35초 및 용량·테이블·이탈 중지 규칙 100% 유지.
+- **Git 푸시 상태 및 로컬 확인 안내**: 원격 Linux VM 내 `main` 브랜치에 커밋(`e33456b`) 완료. 다만 현재 대화가 프로젝트에 속하지 않아 GitHub 스코프 토큰의 `origin/main` 푸시가 HTTP 403으로 차단되어 원격 반영 전 상태임. 프로젝트를 생성해 `hidecst/blacksmithproject` 저장소를 연결하거나 로컬에서 패치 적용 후 `BlacksmithDream → Build Stage 1 Prototype Scene` 없이도 바로 플레이 확인 가능(필요 시 재빌드도 동일 결과 보장).
 
 ---
 
@@ -100,7 +129,7 @@
 | 구분 | 설정 필드 | 기본값 | 활성화 / 비교 방법 |
 |---|---|---:|---|
 | **Hand Cart Lv.1** | `useHandCartMode` | **`true`** | 상시 구루마 장착 ON (`false`로 전환 시 기존 가슴 운반 레거시 모드 즉시 복구 가능) |
-| **Hand Cart Lv.1** | `cartLv01TargetLength`, `cartPullPitchUpDegrees`, `cartMaxTrailYawDegrees` | `2.00m` / `11.0°` / `18°` | `PrototypeConfig` 인스펙터에서 크기·들림각·최대 꺾임각·화물 스케일(`0.50`/`0.44`) 즉시 조정 |
+| **Hand Cart Lv.1** | `cartLv01TargetLength`, `cartLv01WidthMultiplier`, `cartPullPitchUpDegrees`, `cartMaxTrailYawDegrees` | `1.95m` / `1.36x` / `13.0°` / `12°` | `PrototypeConfig` 인스펙터에서 크기·폭·들림각·최대 꺾임각·손목 오프셋·파지 회전·팔꿈치 힌트·화물 스케일(`0.50`/`0.44`) 즉시 조정 |
 | Stage B | `enableFootstepDustAndAudio`, `enableMotionTiltFeedback`, `enableCrateStackFeedback`, `enableWorkPadImpactFeedback` | `true` | 기본 활성화 유지 |
 | Stage C | `enableCompletionDepartureBoost` | `false` | `PrototypeConfig.asset` 인스펙터에서 별도 토글 (+30%, 0.5초) |
 | **Phase 2 (P1)** | `enableEnhancedStackInertia` | `false` | 메뉴 **`BlacksmithDream → Presets → Phase 2 Feedback — Comparison ON`** 또는 인스펙터 개별 체크 |
