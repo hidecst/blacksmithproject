@@ -22,7 +22,9 @@
 | **`Blacksmith-Movement-Feedback-Prototype.md`** | `17woVUp-jIK_LawZByQzO-6iM0dRpFLCB` | 1차 이동 재미 강화 프로토타입(Stage A~D) 기획 |
 | **`Blacksmith-First-3-Minutes.md`** | `1t9_gvJIx_rQraUgoSHxI3T81heYe0DOj` | 첫 3분 플레이 테스트 관찰 항목 |
 | **`Blacksmith-Cart-Lv01-Unity.zip`** | `1rpP7OWcucQbwIsRmJPUP55ygPXqDa5D4` | 구루마 Lv.1 3D 모델·2K 텍스처·CartPull 클립·README 패키지 (ChatGPT 관리) |
-| **`Blacksmith-Cart-Lv01-WideGrip-Demo.mp4`** | `1zDQ8vLwL3tXoi55uFw1nSWexrZH-VsqN` | **[구루마 Lv.1 확장 손잡이·전방 파지] 1배속 코어 루프 시연 영상** (채광 10개→대장간 10상자 동시 적재→6시 판매 `+150 G`, 720×1280, 30fps, 약 24초, `record/` 폴더) |
+| **`Blacksmith-Cart-V2-Unity.zip`** | `10LwyRJB_ClYwdVTlgh4oR4Nl_70MQs89` | 구루마 V2 사이드 그립 수레·고정 장갑 대장장이·`CartV2Builder`·`CartV2DistanceDriver` 패키지 |
+| **`Blacksmith-Cart-V2-Demo.mp4`** | `1iaE_UmV-Gbw2WFHJHKv8hug64l1YLJvA` | **[구루마 V2] 1배속 코어 루프 시연 영상** (연장·확장 손잡이, 장갑 파지, 이동 거리 동기화 달리기, 채광10→제작10→판매 `+150 G`, 720×1280, 30fps, 약 24초, `record/` 폴더) |
+| **`Blacksmith-Cart-Lv01-WideGrip-Demo.mp4`** | `1zDQ8vLwL3tXoi55uFw1nSWexrZH-VsqN` | [구루마 V1 확장 손잡이] 1배속 코어 루프 시연 영상 (비교 보존용) |
 | **`Blacksmith-Cart-Lv01-Demo.mp4`** | `1Nj2QUoEK5MDX4iKIc9tgQ3Knv531CrNE` | [구루마 Lv.1 초기] 1배속 상시 장착 시연 영상 (비교 보존용) |
 | **`Blacksmith-Compare-Before-StageB.mp4`** | `1phqr_fHZi8zi9Wj6XOKgRVn9bY4kSi-b` | **[개선 전] 1배속 정상 플레이 비교 영상** (Stage B ON, Stage C & P1~P3 OFF, 720×1280, 30fps, 약 28초) |
 | **`Blacksmith-Compare-After-Phase2.mp4`** | `1ixf-Nk2cnR2dfDvDufbMxYZWyo-bBW4u` | **[개선 후] 1배속 정상 플레이 비교 영상** (Stage B + P1·P2·P3 ON, Stage C OFF, 720×1280, 30fps, 약 28초) |
@@ -51,7 +53,8 @@
 | `0af149d` | **구루마(Hand Cart Lv.1) 상시 장착 시스템 통합**: `Blacksmith-Cart-Lv01` 3D 모델/2K BaseColor/CartPull 애니 적용, 독립 프리팹(`BlacksmithCart.prefab` + 10슬롯 `Cart_Lv01_Visual.prefab`), Z-up 보정·11.0° 손잡이 들림 정렬·`1:1` 무스케일 계약 앵커, 상시 양손 IK 파지(Idle/Run 오차 `0.000m`), 이동 거리 기반 양쪽 바퀴 회전(`WheelLeft`/`WheelRight`), `CargoSocket` 내 광석(전방)/장비 상자(후방) 비겹침 동시 적재, Stage B·P1~P3 호환 및 `HandCartPlayModeTests` 추가 (PlayMode **7/7 통과**) |
 | `d2b0f1a` | **구루마 파지 자세(P0-A) 및 채광 진입 판정(P0-B) 수정** (구 `e33456b` 패치 반영): `CartGripUpperBody` 상체 AvatarMask 레이어(IK Pass ON) 추가, 손목-손바닥 분리 오프셋 및 손바닥 내측 파지 회전 보정, 정밀 버텍스 접지·`±12°` 트레일러 상한, Scene View 파지 Gizmo 추가, `MineWorkPad` 진입 반경 `1.55m`·활성 녹색 링 및 스테이션 점유 방어 동기화 |
 | `fdb56be` | **구루마 Prime-Grip 모션 교체 및 최소 보정 IK·손잡이 접점 정렬**: Blender 팔 자세 보정 FBX 2종(`Blacksmith-CartPull-Idle-Prime-Grip.fbx`, `Blacksmith-CartPull-Run-Prime-Grip.fbx`) 추가(기존 Swift 클립 복구용 보존), Blender cm 스케일 정규화(`CreateFromThisModel` → 기존 28본 Humanoid Avatar 리타게팅), Base Layer `CartPullIdle`/`CartPullRun` + `IsCartMode` 연결 |
-| `7ce3400` | **구루마 손잡이 간격 확장 및 손잡이 사이 배치·전방 측면 파지 보정**: 구루마 길이 `2.15m`·가로폭 배율 `1.56x`(손잡이 `X=±0.35m`, 내부 여유 폭 확보), `cartHandleAnchorLocalOffset = (0, 0, +0.08)`로 대장장이를 두 손잡이 사이에 배치, 팔이 뒤로 젖혀지지 않도록 측면 팔꿈치 힌트 `(±0.42, 0.94, 0.00)` 및 양손 IK(`Pos=1.00/Rot=0.92/Elbow=0.78`)·트레일러 상한 `±10°` 적용, Play Mode 실시간 길이/폭 조정 지원 |
+| `7ce3400` | **구루마 손잡이 간격 확장 및 손잡이 사이 배치·전방 측면 파지 보정**: V1 구루마 길이 `2.15m`·가로폭 배율 `1.56x`, 손잡이 사이 배치 및 측면 팔꿈치 힌트·Play Mode 실시간 조정 지원 |
+| `a817c16` | **구루마 V2 통합 (`Cart_Lv01_V2.prefab`, 장갑 파지, 거리 기반 달리기 동기화)**: `CartV2/`(`Cart_Lv01_SideGrip.fbx`, `Smith_CartV2.fbx`, `CartV2Builder.cs`, `CartV2DistanceDriver.cs`) 적용 및 `BlacksmithCart.prefab` 슬롯 0 연결(V1 보존), `RiderOrigin`(플레이어 발밑 + 수평 제동 1회 오프셋)·플레이어 수평 회전 일치·`+0.020m` 기준 정렬, `Bind`/`Unbind`/`ResetDistance` 라이프사이클 연동, V2 활성 시 기존 `CartGripUpperBody` 가중치 0 및 `BlacksmithCarryHandIK` 수레 IK 스킵, 바퀴 회전축 자동 판별(`+X`), `SetVisualLevel` 지연 파괴 보정 및 `MineStation` 진입 프레임 동기화 (`Stage1Verifier` + PlayMode **7/7 통과**) |
 
 ---
 
@@ -168,18 +171,18 @@
 
 ## 5. 자동 검증 결과, 판매 금액 정합성 근거 & 미실행 항목
 
-### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드, `7ce3400` 기준 재검증 완료)
-- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (구루마 확장 손잡이 `±0.35m`·`minY=0.000`·계약 앵커·10슬롯·씬 배치 포함)
+### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드, `a817c16` V2 기준 재검증 완료)
+- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (`CartV2Builder.Build()` → `Cart_Lv01_V2.prefab` 생성·슬롯 0 연결·`CartV2DistanceDriver` 바인딩·V1 보존 포함)
 - PlayMode 테스트 **7 / 7 전원 통과 (`FAILED=0`)**:
   1. `BuildingVisualsPlayModeTests.VerifyAll4Lv01BuildingsPlacementScaleAndSightlines` — Passed
-  2. `CarryRunPlayModeTests.VerifyCarryRunGroundAndPalmUpIK` — Passed (골반 Y축 유지, 양손 IK 접합)
-  3. **`HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap`** — Passed (상시 장착, 손잡이 `Y=0.745m`·`hipsY=0.756m`, 손목-손잡이 오프셋 유지 `Idle 0.108~0.117m / Run·Turn 0.108~0.109m`, 주행 바퀴 회전 `610.1°`/정지 `0°`, 트레일러 꺾임 `≤10.0°`, 광석 5 + 상자 5 비겹침 동시 표시, 상자 10개 수직 적재, `Lv.1→Lv.5→Lv.1` 외형 교체 앵커 유지)
+  2. `CarryRunPlayModeTests.VerifyCarryRunGroundAndPalmUpIK` — Passed
+  3. **`HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap`** — Passed (V2 `handleSpan=0.744m`, `handleY=0.723m`, `riderOriginErr=0.0000m`, 기존 본체 렌더러 숨김/해제 복원, `CartGripUpperBody=0`, 트레일러 오차 `0.00°`, 바퀴 회전 `886.5°`/정지 `0°`, 광석 5 + 상자 5 비겹침 및 10상자 적재, `Lv.1→Lv.5→Lv.1` 교체 유지)
   4. `MercenaryPlayModeTests.VerifyFullMercenaryOfficeFlowAndChecklist` — Passed
   5. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — Passed
   6. `MovementFeedbackPlayModeTests.VerifyStageBMovementFeedbackAndStageCDepartureBoost` — Passed
-  7. `Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback` — Passed (구루마 확장 손잡이·Prime-Grip 상태에서도 P0~P3 전 항목 정상 통과)
-- **1배속 시연 영상 녹화 검증 (`Blacksmith-Cart-Lv01-WideGrip-Demo.mp4`, Drive ID `1zDQ8vLwL3tXoi55uFw1nSWexrZH-VsqN`)**:
-  - 12시 채광 `10/10` (`9.70초`) → 9시 대장간 제작 `10/10` (`2.73초`, 광석/상자 비겹침 동시 적재) → 6시 상점 전량 판매 `150 G` (`3.20초`, `+150 G` 팝업 및 코인 흡수) 전 과정 정상 확인.
+  7. `Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback` — Passed
+- **1배속 V2 시연 영상 녹화 검증 (`Blacksmith-Cart-V2-Demo.mp4`, Drive ID `1iaE_UmV-Gbw2WFHJHKv8hug64l1YLJvA`)**:
+  - 12시 채광 `10/10` (`9.70초`) → 9시 대장간 제작 `10/10` (`2.73초`, 광석/상자 비겹침 동시 적재) → 6시 상점 전량 판매 `150 G` (`3.23초`, `+150 G` 팝업 및 코인 흡수) 전 과정 정상 확인.
 
 ### 판매 금액 정합성 및 이탈/재진입 검증 근거 (`Phase2FeedbackPlayModeTests`)
 - **철제 상자 10개 전량 판매**: 실제 골드 정확히 **`150 G`** (`15 G × 10`), 투척 `10회`, 판매음 `10회`(피치 `1.00 → 1.20`), 완료 합계 팝업 `1회("+150 G")`, 최종 인벤토리 `0개` (공중 복제본 미포함).
