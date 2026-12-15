@@ -94,6 +94,9 @@ namespace BlacksmithDream.World
             if (gm != null && gm.Inventory != null)
                 SyncVisualStackWithInventory(gm.Inventory.GetTotalCrateCount());
 
+            if (_occupant == null && workPad != null && workPad.IsOccupied && workPad.CurrentOccupant != null)
+                HandlePadEntered(workPad.CurrentOccupant);
+
             if (gm == null || _occupant == null || workPad == null || !workPad.IsOccupied)
             {
                 if (IsCrafting)

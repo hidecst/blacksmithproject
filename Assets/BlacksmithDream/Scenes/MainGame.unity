@@ -2122,13 +2122,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BlacksmithDream.World.WorkPad
   stationLabel: "\uCC44\uAD11"
-  overrideRadius: 1.32
+  overrideRadius: 1.55
   blacksmith: {fileID: 360598058}
   allowSlideEntryFeedback: 1
   ringRenderer: {fileID: 12166197}
   idleRingColor: {r: 0.92, g: 0.72, b: 0.22, a: 1}
-  activeRingColor: {r: 1, g: 0.88, b: 0.38, a: 1}
-  activeEmissionColor: {r: 0.95, g: 0.72, b: 0.16, a: 1}
+  activeRingColor: {r: 0.28, g: 0.94, b: 0.39, a: 1}
+  activeEmissionColor: {r: 0.18, g: 0.85, b: 0.28, a: 1}
 --- !u!1 &176365855
 GameObject:
   m_ObjectHideFlags: 0

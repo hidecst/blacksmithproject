@@ -389,33 +389,53 @@ namespace BlacksmithDream.Data
         [Tooltip("구루마 상시 장착 모드 (true: 대장장이가 항상 뒤에서 구루마를 끌고 다니며 광석/상자를 구루마에 적재)")]
         public bool useHandCartMode = true;
 
-        [Tooltip("구루마 Lv01 목표 전체 길이 (m, 1.90m 대장장이 기준 손잡이 포함 약 2.00m)")]
-        public float cartLv01TargetLength = 2.00f;
+        [Tooltip("구루마 Lv01 목표 전체 길이 (m, 1.90m 대장장이 기준 손잡이 포함 약 1.95m)")]
+        public float cartLv01TargetLength = 1.95f;
 
-        [Tooltip("구루마 주행 시 손잡이 들림 각도 (도, 양수 = 앞손잡이를 위로 들어 대장장이 손 높이에 맞춤, 바퀴는 지면 Y=0 유지)")]
+        [Tooltip("구루마 가로폭 배율 (바퀴 축 로컬 X 방향만 확장해 바퀴 원형을 유지하면서 손잡이 간격을 대장장이 허리폭 ±0.24m 바깥으로 확보)")]
+        [Range(0.9f, 1.6f)]
+        public float cartLv01WidthMultiplier = 1.36f;
+
+        [Tooltip("구루마 주행 시 손잡이 들림 각도 (도, 양수 = 앞손잡이를 위로 들어 대장장이 허리~엉덩이 파지 높이에 맞춤, 바퀴는 지면 Y=0 유지)")]
         [Range(0f, 25f)]
-        public float cartPullPitchUpDegrees = 11.0f;
+        public float cartPullPitchUpDegrees = 13.0f;
 
         [Tooltip("구루마 손잡이 중심 기준점 오프셋 (대장장이 루트 로컬 좌표, Y는 지면 0 고정)")]
-        public Vector3 cartHandleAnchorLocalOffset = new Vector3(0f, 0f, -0.22f);
+        public Vector3 cartHandleAnchorLocalOffset = new Vector3(0f, 0f, -0.15f);
 
-        [Tooltip("급회전 시 구루마 최대 추종 꺾임각 (도, 손잡이 이탈 방지 상한)")]
+        [Tooltip("급회전 시 구루마 최대 추종 꺾임각 (도, 양팔 가동 범위 유지 및 몸통 관통 방지 상한)")]
         [Range(0f, 35f)]
-        public float cartMaxTrailYawDegrees = 18f;
+        public float cartMaxTrailYawDegrees = 12f;
 
         [Tooltip("구루마 추종 회전 복원 속도")]
-        public float cartTrailFollowSpeed = 9f;
+        public float cartTrailFollowSpeed = 11f;
 
         [Tooltip("구루마 바퀴 회전 반경 (m, 0 이하이면 바퀴 메시 경계에서 자동 계산)")]
         public float cartWheelRadiusOverride = -1f;
 
-        [Tooltip("구루마 손잡이 왼손/오른손 IK 목표 회전 오일러각 (구루마 로컬 기준)")]
-        public Vector3 cartLeftHandGripLocalEuler = new Vector3(0f, 90f, 90f);
-        public Vector3 cartRightHandGripLocalEuler = new Vector3(0f, -90f, -90f);
+        [Tooltip("손잡이 접촉 중심 대비 왼손/오른손 손목(Wrist) IK 위치 오프셋 (구루마 로컬 기준 — 손목 본 원점과 손바닥 파지 중심 분리)")]
+        public Vector3 cartLeftWristLocalOffset = new Vector3(-0.026f, 0.095f, -0.020f);
+        public Vector3 cartRightWristLocalOffset = new Vector3(0.026f, 0.095f, -0.020f);
 
-        [Tooltip("구루마 손잡이 파지 시 좌/우 팔꿈치 힌트 위치 (대장장이 루트 로컬 좌표)")]
-        public Vector3 cartLeftElbowHintLocalPos = new Vector3(-0.62f, 0.96f, -0.28f);
-        public Vector3 cartRightElbowHintLocalPos = new Vector3(0.62f, 0.96f, -0.28f);
+        [Tooltip("구루마 손잡이 왼손/오른손 IK 목표 회전 오일러각 (구루마 로컬 기준 — 손바닥 안쪽 밀착, 손가락 아래로 감쌈, 엄지 손잡이 축 전방 정렬)")]
+        public Vector3 cartLeftHandGripLocalEuler = new Vector3(77f, 0f, 92f);
+        public Vector3 cartRightHandGripLocalEuler = new Vector3(77f, 0f, -92f);
+
+        [Tooltip("구루마 손잡이 파지 시 좌/우 팔꿈치 힌트 위치 (대장장이 루트 로컬 좌표 — 어깨/몸통 옆에서 자연스럽게 약간 뒤로 구부림)")]
+        public Vector3 cartLeftElbowHintLocalPos = new Vector3(-0.42f, 0.90f, -0.22f);
+        public Vector3 cartRightElbowHintLocalPos = new Vector3(0.42f, 0.90f, -0.22f);
+
+        [Tooltip("구루마 양손 IK 위치 / 회전 / 팔꿈치 힌트 가중치")]
+        [Range(0f, 1f)]
+        public float cartHandIkPositionWeight = 1.0f;
+        [Range(0f, 1f)]
+        public float cartHandIkRotationWeight = 0.96f;
+        [Range(0f, 1f)]
+        public float cartElbowHintWeight = 0.75f;
+
+        [Tooltip("구루마 상체 파지 Avatar Mask 레이어 가중치 (달리기 팔 스윙과 파지 자세 충돌 방지)")]
+        [Range(0f, 1f)]
+        public float cartUpperBodyLayerWeight = 1.0f;
 
         [Tooltip("구루마 CargoSocket 내 상자 스케일 및 층간 높이")]
         public float cartCrateScale = 0.50f;

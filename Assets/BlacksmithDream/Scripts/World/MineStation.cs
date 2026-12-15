@@ -115,6 +115,10 @@ namespace BlacksmithDream.World
             if (!_subscribedMineLevel)
                 TryBindMineLevel();
 
+            // Defensive sync: if WorkPad became occupied before OnEnable subscribed (or across a reset), bind occupant immediately
+            if (_occupant == null && workPad != null && workPad.IsOccupied && workPad.CurrentOccupant != null)
+                HandlePadEntered(workPad.CurrentOccupant);
+
             var gm = GameManager.Instance;
             if (gm == null || _occupant == null || workPad == null || !workPad.IsOccupied)
             {

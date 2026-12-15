@@ -146,6 +146,9 @@ namespace BlacksmithDream.World
             if (!_subscribedReset)
                 TryBindReset();
 
+            if (_occupant == null && workPad != null && workPad.IsOccupied && workPad.CurrentOccupant != null)
+                HandlePadEntered(workPad.CurrentOccupant);
+
             var gm = GameManager.Instance;
             if (gm == null || gm.IsGameplayInputBlocked || Time.timeScale <= 0.001f || _occupant == null || workPad == null || !workPad.IsOccupied)
             {

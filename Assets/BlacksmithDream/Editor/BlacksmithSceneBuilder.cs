@@ -171,6 +171,7 @@ namespace BlacksmithDream.EditorTools
         private const string BlacksmithPickupFbxPath = BlacksmithArtDir + "/Blacksmith-Pickup.fbx";
         private const string BlacksmithMatPath = MaterialsDir + "/Mat_Blacksmith.mat";
         public const string BlacksmithAnimatorPath = BlacksmithArtDir + "/BlacksmithAnimator.controller";
+        public const string BlacksmithCartUpperBodyMaskPath = BlacksmithArtDir + "/BlacksmithCartUpperBody.mask";
         public const string BlacksmithPrefabPath = PrefabsCharactersDir + "/Blacksmith.prefab";
 
         private const string CartLv01ArtDir = RootDir + "/Art/Vehicles/Cart/Lv01";
@@ -241,6 +242,7 @@ namespace BlacksmithDream.EditorTools
         public const string MiningPadVisualPrefabPath = PrefabsEnvironmentDir + "/MiningPad_Visual.prefab";
         public const string UpgradePadPrefabPath = PrefabsEnvironmentDir + "/UpgradePad.prefab";
         private const float MineDualPadRadius = 1.32f;
+        private const float MineMiningPadTriggerRadius = 1.55f;
 
         private const string GrassTexPath = GroundArtDir + "/Grass-BaseColor.png";
         private const string DirtTexPath = GroundArtDir + "/Dirt-BaseColor.png";
@@ -688,12 +690,20 @@ namespace BlacksmithDream.EditorTools
 
             // Use CartPullIdle (arms hanging down by sides cleanly) when available, else fallback to standard Idle
             var effectiveIdleClip = cartPullIdleClip != null ? cartPullIdleClip : idleClip;
+            var cartUpperBodyMask = CreateOrUpdateCartUpperBodyMask();
 
-            // 4. Build AnimatorController (Idle / Run / CarryIdle / CarryRun / Pickup)
+            // 4. Build AnimatorController (Base Layer: Idle/Run/CarryIdle/CarryRun/Pickup + Layer 1: CartGripUpperBody masked layer)
             var effectiveCarryRunClip = (config != null && config.useCleanRunClipForCarryRun && runClip != null)
                 ? runClip
                 : carryRunClip;
-            var animController = CreateOrRebuildBlacksmithAnimator(effectiveIdleClip, runClip, carryIdleClip, effectiveCarryRunClip, pickupClip);
+            var animController = CreateOrRebuildBlacksmithAnimator(
+                effectiveIdleClip,
+                runClip,
+                carryIdleClip,
+                effectiveCarryRunClip,
+                pickupClip,
+                cartPullIdleClip != null ? cartPullIdleClip : idleClip,
+                cartUpperBodyMask);
 
             // 5. Create URP Lit material with Blacksmith-BaseColor.png
             var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(BlacksmithTexPath);
@@ -917,27 +927,29 @@ namespace BlacksmithDream.EditorTools
                 }
             }
 
-            // Uniformly scale Cart Lv01 along its +Z length to match 1.90m Blacksmith (~2.00m total length including handles)
-            float targetLen = config != null && config.cartLv01TargetLength > 0.5f ? config.cartLv01TargetLength : 2.00f;
+            // Uniformly scale Cart Lv01 along its +Z length to match 1.90m Blacksmith (~1.95m total length including handles),
+            // and widen ONLY along local X (the wheel axle) so wheels remain 100% circular while handle shafts clear the waist cleanly.
+            float targetLen = config != null && config.cartLv01TargetLength > 0.5f ? config.cartLv01TargetLength : 1.95f;
+            float widthMult = config != null ? Mathf.Clamp(config.cartLv01WidthMultiplier, 0.9f, 1.6f) : 1.36f;
             float rawLen = rawBounds.size.z > 0.0005f ? rawBounds.size.z : Mathf.Max(rawBounds.size.z, rawBounds.size.x);
             float uniformScale = rawLen > 0.0005f ? (targetLen / rawLen) : 1.9f;
-            modelInst.transform.localScale = Vector3.one * uniformScale;
+            modelInst.transform.localScale = new Vector3(uniformScale * widthMult, uniformScale, uniformScale);
 
             // Pitch the 2-wheeled cart slightly nose-up around its X axis (-pitchUp deg in Unity left-handed X)
-            // so the wooden handles lift cleanly into the Blacksmith's hands (~0.70m) while wheels stay flush at Y=0!
-            float pitchUpDeg = config != null ? Mathf.Clamp(config.cartPullPitchUpDegrees, 0f, 25f) : 14.5f;
+            // so the wooden handles lift cleanly into the Blacksmith's waist/hip grip height while wheels stay flush at Y=0!
+            float pitchUpDeg = config != null ? Mathf.Clamp(config.cartPullPitchUpDegrees, 0f, 25f) : 13.0f;
             if (pitchUpDeg > 0.1f)
                 modelInst.transform.localRotation = Quaternion.Euler(-pitchUpDeg, 0f, 0f) * modelInst.transform.localRotation;
 
-            // Ground lowest point (wheel bottoms) flush to Y = 0 and center X = 0, Z = 0
-            if (ComputeHierarchyBounds(modelInst, out Bounds scaledBounds))
+            // Ground lowest actual mesh vertex (circular wheel bottoms, not rotated AABB corners) flush to Y = 0
+            if (ComputeExactMeshBounds(modelInst, out Bounds scaledBounds) || ComputeHierarchyBounds(modelInst, out scaledBounds))
             {
                 modelInst.transform.localPosition = new Vector3(
                     -scaledBounds.center.x,
                     -scaledBounds.min.y,
                     -scaledBounds.center.z);
-                ComputeHierarchyBounds(modelInst, out Bounds finalBounds);
-                Debug.Log($"[BlacksmithSceneBuilder] Cart_Lv01 rawSize={rawBounds.size} -> scale={uniformScale:F3}, pitchUp={pitchUpDeg:F1}deg, finalSize={finalBounds.size}, minY={finalBounds.min.y:F3}");
+                ComputeExactMeshBounds(modelInst, out Bounds finalBounds);
+                Debug.Log($"[BlacksmithSceneBuilder] Cart_Lv01 rawSize={rawBounds.size} -> scale=({uniformScale * widthMult:F3}, {uniformScale:F3}, {uniformScale:F3}), pitchUp={pitchUpDeg:F1}deg, finalSize={finalBounds.size}, minY={finalBounds.min.y:F3}");
             }
 
             // Create clean UNSCALED (1,1,1) contract anchors directly under visRoot at the exact measured positions
@@ -1367,6 +1379,69 @@ namespace BlacksmithDream.EditorTools
             return true;
         }
 
+        private static bool ComputeExactMeshBounds(GameObject root, out Bounds totalBounds)
+        {
+            totalBounds = default;
+            bool hasPoint = false;
+            var filters = root.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                var mf = filters[i];
+                if (mf == null || mf.sharedMesh == null)
+                    continue;
+
+                var verts = mf.sharedMesh.vertices;
+                if (verts == null || verts.Length == 0)
+                    continue;
+
+                Matrix4x4 l2w = mf.transform.localToWorldMatrix;
+                for (int v = 0; v < verts.Length; v++)
+                {
+                    Vector3 wp = l2w.MultiplyPoint3x4(verts[v]);
+                    if (!hasPoint)
+                    {
+                        totalBounds = new Bounds(wp, Vector3.zero);
+                        hasPoint = true;
+                    }
+                    else
+                    {
+                        totalBounds.Encapsulate(wp);
+                    }
+                }
+            }
+
+            return hasPoint;
+        }
+
+        private static AvatarMask CreateOrUpdateCartUpperBodyMask()
+        {
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(BlacksmithCartUpperBodyMaskPath);
+            bool isNew = mask == null;
+            if (isNew)
+                mask = new AvatarMask();
+
+            // Mask strictly the arms/shoulders/hands so lower-body Run locomotion stays 100% grounded
+            // while CartGripUpperBody eliminates running arm-swing & shoulder-shrug conflicts with cart grip IK.
+            for (int i = 0; i < (int)AvatarMaskBodyPart.LastBodyPart; i++)
+            {
+                var part = (AvatarMaskBodyPart)i;
+                bool active = part == AvatarMaskBodyPart.LeftArm
+                           || part == AvatarMaskBodyPart.RightArm
+                           || part == AvatarMaskBodyPart.LeftFingers
+                           || part == AvatarMaskBodyPart.RightFingers
+                           || part == AvatarMaskBodyPart.LeftHandIK
+                           || part == AvatarMaskBodyPart.RightHandIK;
+                mask.SetHumanoidBodyPartActive(part, active);
+            }
+
+            if (isNew)
+                AssetDatabase.CreateAsset(mask, BlacksmithCartUpperBodyMaskPath);
+            else
+                EditorUtility.SetDirty(mask);
+
+            return mask;
+        }
+
         private static Avatar LoadAvatarFromAsset(string assetPath)
         {
             var assets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
@@ -1436,7 +1511,9 @@ namespace BlacksmithDream.EditorTools
             AnimationClip runClip,
             AnimationClip carryIdleClip,
             AnimationClip carryRunClip,
-            AnimationClip pickupClip)
+            AnimationClip pickupClip,
+            AnimationClip cartUpperGripClip,
+            AvatarMask cartUpperBodyMask)
         {
             if (File.Exists(BlacksmithAnimatorPath))
                 AssetDatabase.DeleteAsset(BlacksmithAnimatorPath);
@@ -1446,7 +1523,7 @@ namespace BlacksmithDream.EditorTools
             controller.AddParameter("IsCarrying", AnimatorControllerParameterType.Bool);
             controller.AddParameter("Pickup", AnimatorControllerParameterType.Trigger);
 
-            // Enable IK Pass on Base Layer so OnAnimatorIK runs for Two-Hand Crate Carry IK
+            // Enable IK Pass on Base Layer so OnAnimatorIK runs for pelvis Y-lock and legacy Two-Hand Crate Carry IK
             var layers = controller.layers;
             layers[0].iKPass = true;
             controller.layers = layers;
@@ -1506,6 +1583,33 @@ namespace BlacksmithDream.EditorTools
             AddPickupExitTransition(pickupState, carryIdleState, isMoving: false, isCarrying: true);
             AddPickupExitTransition(pickupState, runState, isMoving: true, isCarrying: false);
             AddPickupExitTransition(pickupState, idleState, isMoving: false, isCarrying: false);
+
+            // Layer 1: Upper-body AvatarMask layer for Hand Cart grip (overrides arm swing during Run, keeps legs/root clean, IK Pass ON)
+            if (cartUpperBodyMask != null)
+            {
+                var upperSm = new AnimatorStateMachine
+                {
+                    name = BlacksmithCarryHandIK.CartUpperBodyLayerName,
+                    hideFlags = HideFlags.HideInHierarchy
+                };
+                AssetDatabase.AddObjectToAsset(upperSm, controller);
+
+                var gripState = upperSm.AddState("CartGripPose", new Vector3(260f, 80f, 0f));
+                gripState.motion = cartUpperGripClip != null ? cartUpperGripClip : idleClip;
+                upperSm.defaultState = gripState;
+
+                var upperLayer = new AnimatorControllerLayer
+                {
+                    name = BlacksmithCarryHandIK.CartUpperBodyLayerName,
+                    stateMachine = upperSm,
+                    avatarMask = cartUpperBodyMask,
+                    blendingMode = AnimatorLayerBlendingMode.Override,
+                    defaultWeight = 0f,
+                    iKPass = true,
+                    syncedLayerIndex = -1
+                };
+                controller.AddLayer(upperLayer);
+            }
 
             EditorUtility.SetDirty(controller);
             return controller;
@@ -2096,14 +2200,16 @@ namespace BlacksmithDream.EditorTools
             if (miningPad == null)
                 miningPad = miningPadGo.AddComponent<WorkPad>();
             SetPrivateField(miningPad, "stationLabel", "채광");
-            SetPrivateField(miningPad, "overrideRadius", MineDualPadRadius);
+            // Keep visual pad diameter at MineDualPadRadius (1.32m) while giving front-rim trigger forgiveness (1.55m)
+            // without overlapping MineUpgradePad (1.55 + 1.32 = 2.87m < 3.50m center spacing).
+            SetPrivateField(miningPad, "overrideRadius", MineMiningPadTriggerRadius);
             SetPrivateField(miningPad, "blacksmith", blacksmith);
             if (miningRingRenderer != null)
             {
                 SetPrivateField(miningPad, "ringRenderer", miningRingRenderer);
                 SetPrivateField(miningPad, "idleRingColor", new Color(0.92f, 0.72f, 0.22f, 1f));
-                SetPrivateField(miningPad, "activeRingColor", new Color(1.0f, 0.88f, 0.38f, 1f));
-                SetPrivateField(miningPad, "activeEmissionColor", new Color(0.95f, 0.72f, 0.16f, 1f));
+                SetPrivateField(miningPad, "activeRingColor", new Color(0.28f, 0.94f, 0.39f, 1f));
+                SetPrivateField(miningPad, "activeEmissionColor", new Color(0.18f, 0.85f, 0.28f, 1f));
             }
             AttachPadWorldLabel(miningPadGo.transform, "채광", FantasyUiBuilder.Hex("#FFE48F"), MineDualPadRadius, uiPalette);
 

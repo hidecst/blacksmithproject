@@ -1,19 +1,24 @@
 using BlacksmithDream.Core;
+using BlacksmithDream.Data;
 using UnityEngine;
 
 namespace BlacksmithDream.Player
 {
     /// <summary>
     /// Attached directly on the Humanoid Animator GameObject so Unity invokes OnAnimatorIK.
-    /// 1) Stabilizes Humanoid pelvis/body height (bodyPosition.y) so generative run/carry clips
+    /// 1) Stabilizes Humanoid pelvis/body height (bodyPosition.y) on Base Layer so generative run/carry clips
     ///    never sink downward below normal standing height.
     /// 2) When Hand Cart mode is active (default ON), continuously locks both hands onto the cart's
-    ///    LeftHandHandle and RightHandHandle with rear-outward elbow hints throughout Idle, Run, Turn, and Stop.
+    ///    LeftHandHandle and RightHandHandle using a dedicated wrist-to-palm offset, mirrored palm-inward
+    ///    grip orientation, natural shoulder-referenced elbow hints, and an anatomical reach safety clamp.
+    ///    Applies on the CartGripUpperBody AvatarMask layer when present (falling back cleanly to Base Layer).
     /// 3) When legacy chest-carry mode is active, keeps both hands locked onto the bottom crate handles.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     public class BlacksmithCarryHandIK : MonoBehaviour
     {
+        public const string CartUpperBodyLayerName = "CartGripUpperBody";
+
         [SerializeField] private BlacksmithController controller;
         [SerializeField] private Transform leftHandHandle;
         [SerializeField] private Transform rightHandHandle;
@@ -24,25 +29,90 @@ namespace BlacksmithDream.Player
         [SerializeField] private float blendInSpeed = 16f;
         [SerializeField] private float blendOutSpeed = 12f;
 
+        [Header("Scene View Debug Gizmos")]
+        [SerializeField] private bool drawGripGizmos = true;
+
         [Header("Debug Readout (Read-Only)")]
         [SerializeField] private float calibratedIdleBodyY;
         [SerializeField] private float currentRawBodyY;
         [SerializeField] private float currentClampedBodyY;
+        [SerializeField] private int cartUpperBodyLayerIndex = -1;
 
         public Transform LeftHandHandle => leftHandHandle;
         public Transform RightHandHandle => rightHandHandle;
         public float CurrentIkWeight => _currentWeight;
+        public int CartUpperBodyLayerIndex => cartUpperBodyLayerIndex;
 
         private Animator _animator;
         private float _currentWeight;
         private bool _bodyYCalibrated;
         private int _idleCalibFrames;
 
+        // Cached bone references for anatomical arm-reach safety check & Gizmos (never modifies bone scale)
+        private Transform _leftUpperArm;
+        private Transform _leftLowerArm;
+        private Transform _leftHandBone;
+        private Transform _rightUpperArm;
+        private Transform _rightLowerArm;
+        private Transform _rightHandBone;
+        private float _leftMaxReach;
+        private float _rightMaxReach;
+        private bool _armReachCached;
+
+        // Same-frame cached IK targets for Scene View Gizmos
+        private Vector3 _lastLeftWristTarget;
+        private Vector3 _lastRightWristTarget;
+        private Quaternion _lastLeftWristRot = Quaternion.identity;
+        private Quaternion _lastRightWristRot = Quaternion.identity;
+        private Vector3 _lastLeftElbowHint;
+        private Vector3 _lastRightElbowHint;
+        private bool _hasLastCartIk;
+
         private void Awake()
         {
             _animator = GetComponent<Animator>();
             if (controller == null)
                 controller = GetComponentInParent<BlacksmithController>();
+
+            CacheAnimatorLayerAndArmBones();
+        }
+
+        private void OnEnable()
+        {
+            if (_animator == null)
+                _animator = GetComponent<Animator>();
+            CacheAnimatorLayerAndArmBones();
+        }
+
+        private void CacheAnimatorLayerAndArmBones()
+        {
+            if (_animator == null)
+                return;
+
+            cartUpperBodyLayerIndex = _animator.GetLayerIndex(CartUpperBodyLayerName);
+
+            if (!_animator.isHuman)
+                return;
+
+            _leftUpperArm = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            _leftLowerArm = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            _leftHandBone = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            _rightUpperArm = _animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            _rightLowerArm = _animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            _rightHandBone = _animator.GetBoneTransform(HumanBodyBones.RightHand);
+
+            if (_leftUpperArm != null && _leftLowerArm != null && _leftHandBone != null)
+            {
+                _leftMaxReach = Vector3.Distance(_leftUpperArm.position, _leftLowerArm.position)
+                              + Vector3.Distance(_leftLowerArm.position, _leftHandBone.position);
+            }
+            if (_rightUpperArm != null && _rightLowerArm != null && _rightHandBone != null)
+            {
+                _rightMaxReach = Vector3.Distance(_rightUpperArm.position, _rightLowerArm.position)
+                               + Vector3.Distance(_rightLowerArm.position, _rightHandBone.position);
+            }
+
+            _armReachCached = _leftMaxReach > 0.1f && _rightMaxReach > 0.1f;
         }
 
         private void Update()
@@ -74,7 +144,41 @@ namespace BlacksmithDream.Player
             var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
             bool cartMode = controller != null && controller.IsHandCartModeActive;
 
-            // 1. Calibrate upright Idle pelvis height and prevent Y-axis sinking during Run / CarryRun / CartPull
+            // 1. Calibrate upright Idle pelvis height and prevent Y-axis sinking on Base Layer (layerIndex == 0)
+            if (layerIndex == 0)
+            {
+                StabilizePelvisHeight(cfg);
+            }
+
+            // 2. Determine which Animator layer should execute Two-Hand IK:
+            //    - In Hand Cart mode: run on CartGripUpperBody layer (when active with weight > 0) so IK runs AFTER
+            //      the masked upper-body grip pose and cannot be overwritten; fall back to Base Layer (0) if absent.
+            //    - In Legacy chest-carry mode: always run on Base Layer (0).
+            bool useUpperBodyLayerForCart = cartMode
+                && cartUpperBodyLayerIndex > 0
+                && cartUpperBodyLayerIndex < _animator.layerCount
+                && _animator.GetLayerWeight(cartUpperBodyLayerIndex) > 0.01f;
+
+            if (cartMode)
+            {
+                int targetCartIkLayer = useUpperBodyLayerForCart ? cartUpperBodyLayerIndex : 0;
+                if (layerIndex != targetCartIkLayer)
+                    return;
+
+                ApplyHandCartGripIK(cfg);
+                return;
+            }
+
+            // Legacy chest-carry Two-Hand IK only runs on Base Layer
+            if (layerIndex != 0)
+                return;
+
+            _hasLastCartIk = false;
+            ApplyLegacyChestCarryIK(cfg);
+        }
+
+        private void StabilizePelvisHeight(PrototypeConfig cfg)
+        {
             Vector3 bodyPos = _animator.bodyPosition;
             currentRawBodyY = bodyPos.y;
 
@@ -107,46 +211,91 @@ namespace BlacksmithDream.Player
             }
 
             currentClampedBodyY = _animator.bodyPosition.y;
+        }
 
-            // 2. Two-Hand IK (Cart Handles when cart mode is active, else legacy chest-crate handles)
-            float activeWeight = cartMode ? 1f : _currentWeight;
-            if (activeWeight <= 0.001f)
-                return;
-
-            if (cartMode)
+        private void ApplyHandCartGripIK(PrototypeConfig cfg)
+        {
+            var cart = controller != null ? controller.ActiveCart : null;
+            if (cart == null || cart.LeftHandHandle == null || cart.RightHandHandle == null)
             {
-                var cart = controller.ActiveCart;
-                if (cart == null || cart.LeftHandHandle == null || cart.RightHandHandle == null)
-                    return;
-
-                float posWeight = activeWeight * (cfg != null ? Mathf.Clamp01(cfg.carryHandIkPositionWeight) : 1f);
-                float rotWeight = activeWeight * (cfg != null ? Mathf.Clamp01(cfg.carryHandIkRotationWeight) : 0.90f);
-                float elbowWeight = activeWeight * 0.55f;
-
-                Quaternion leftRot = cart.transform.rotation * Quaternion.Euler(cfg != null ? cfg.cartLeftHandGripLocalEuler : new Vector3(0f, 90f, 90f));
-                Quaternion rightRot = cart.transform.rotation * Quaternion.Euler(cfg != null ? cfg.cartRightHandGripLocalEuler : new Vector3(0f, -90f, -90f));
-
-                _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, posWeight);
-                _animator.SetIKPosition(AvatarIKGoal.LeftHand, cart.LeftHandHandle.position);
-                _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, rotWeight);
-                _animator.SetIKRotation(AvatarIKGoal.LeftHand, leftRot);
-
-                _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, posWeight);
-                _animator.SetIKPosition(AvatarIKGoal.RightHand, cart.RightHandHandle.position);
-                _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, rotWeight);
-                _animator.SetIKRotation(AvatarIKGoal.RightHand, rightRot);
-
-                Vector3 lHintWorld = controller.transform.TransformPoint(cfg != null ? cfg.cartLeftElbowHintLocalPos : new Vector3(-0.62f, 0.96f, -0.28f));
-                Vector3 rHintWorld = controller.transform.TransformPoint(cfg != null ? cfg.cartRightElbowHintLocalPos : new Vector3(0.62f, 0.96f, -0.28f));
-
-                _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, elbowWeight);
-                _animator.SetIKHintPosition(AvatarIKHint.LeftElbow, lHintWorld);
-                _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, elbowWeight);
-                _animator.SetIKHintPosition(AvatarIKHint.RightElbow, rHintWorld);
+                _hasLastCartIk = false;
                 return;
             }
 
-            // Legacy chest-crate Two-Hand IK
+            if (!_armReachCached)
+                CacheAnimatorLayerAndArmBones();
+
+            float posWeight = cfg != null ? Mathf.Clamp01(cfg.cartHandIkPositionWeight) : 1.0f;
+            float rotWeight = cfg != null ? Mathf.Clamp01(cfg.cartHandIkRotationWeight) : 0.96f;
+            float elbowWeight = cfg != null ? Mathf.Clamp01(cfg.cartElbowHintWeight) : 0.75f;
+
+            // Compute both handles in the exact same frame using Cart's unscaled root rotation (never raw FBX scale)
+            Quaternion cartRot = cart.transform.rotation;
+            Vector3 leftHandlePos = cart.LeftHandHandle.position;
+            Vector3 rightHandlePos = cart.RightHandHandle.position;
+
+            // Separate wrist bone origin from geometric palm contact center so the chunky fist wraps the cylinder
+            // instead of impaling the wrist/forearm on the shaft.
+            Vector3 leftWristOffset = cfg != null ? cfg.cartLeftWristLocalOffset : new Vector3(-0.026f, 0.095f, -0.020f);
+            Vector3 rightWristOffset = cfg != null ? cfg.cartRightWristLocalOffset : new Vector3(0.026f, 0.095f, -0.020f);
+
+            Vector3 leftWristTarget = leftHandlePos + cartRot * leftWristOffset;
+            Vector3 rightWristTarget = rightHandlePos + cartRot * rightWristOffset;
+
+            // Anatomical reach guard: prevent hyperextension/popping without altering bone scales
+            if (_armReachCached)
+            {
+                if (_leftUpperArm != null)
+                    leftWristTarget = ClampToComfortableArmReach(_leftUpperArm.position, leftWristTarget, _leftMaxReach * 0.97f);
+                if (_rightUpperArm != null)
+                    rightWristTarget = ClampToComfortableArmReach(_rightUpperArm.position, rightWristTarget, _rightMaxReach * 0.97f);
+            }
+
+            // Mirrored palm-inward, fingers-down, thumb-along-shaft hand rotations in cart local frame
+            Vector3 leftEuler = cfg != null ? cfg.cartLeftHandGripLocalEuler : new Vector3(77f, 0f, 92f);
+            Vector3 rightEuler = cfg != null ? cfg.cartRightHandGripLocalEuler : new Vector3(77f, 0f, -92f);
+            Quaternion leftRot = cartRot * Quaternion.Euler(leftEuler);
+            Quaternion rightRot = cartRot * Quaternion.Euler(rightEuler);
+
+            _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, posWeight);
+            _animator.SetIKPosition(AvatarIKGoal.LeftHand, leftWristTarget);
+            _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, rotWeight);
+            _animator.SetIKRotation(AvatarIKGoal.LeftHand, leftRot);
+
+            _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, posWeight);
+            _animator.SetIKPosition(AvatarIKGoal.RightHand, rightWristTarget);
+            _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, rotWeight);
+            _animator.SetIKRotation(AvatarIKGoal.RightHand, rightRot);
+
+            // Place elbow hints relative to the Blacksmith's torso/visual orientation so elbows bend naturally
+            // beside and slightly behind the waist without flaring out or crossing inward.
+            Transform hintSpace = controller.transform;
+            Vector3 lHintLocal = cfg != null ? cfg.cartLeftElbowHintLocalPos : new Vector3(-0.42f, 0.90f, -0.22f);
+            Vector3 rHintLocal = cfg != null ? cfg.cartRightElbowHintLocalPos : new Vector3(0.42f, 0.90f, -0.22f);
+            Vector3 slideOffset = controller.CurrentVisualSlideOffsetWorld;
+            Vector3 lHintWorld = hintSpace.TransformPoint(lHintLocal) + slideOffset;
+            Vector3 rHintWorld = hintSpace.TransformPoint(rHintLocal) + slideOffset;
+
+            _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, elbowWeight);
+            _animator.SetIKHintPosition(AvatarIKHint.LeftElbow, lHintWorld);
+            _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, elbowWeight);
+            _animator.SetIKHintPosition(AvatarIKHint.RightElbow, rHintWorld);
+
+            _lastLeftWristTarget = leftWristTarget;
+            _lastRightWristTarget = rightWristTarget;
+            _lastLeftWristRot = leftRot;
+            _lastRightWristRot = rightRot;
+            _lastLeftElbowHint = lHintWorld;
+            _lastRightElbowHint = rHintWorld;
+            _hasLastCartIk = true;
+        }
+
+        private void ApplyLegacyChestCarryIK(PrototypeConfig cfg)
+        {
+            float activeWeight = _currentWeight;
+            if (activeWeight <= 0.001f)
+                return;
+
             float legPosWeight = activeWeight * (cfg != null ? Mathf.Clamp01(cfg.carryHandIkPositionWeight) : 1f);
             float legRotWeight = activeWeight * (cfg != null ? Mathf.Clamp01(cfg.carryHandIkRotationWeight) : 0.90f);
             float legElbowWeight = activeWeight * 0.45f;
@@ -178,6 +327,69 @@ namespace BlacksmithDream.Player
                 _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, legElbowWeight);
                 _animator.SetIKHintPosition(AvatarIKHint.RightElbow, rightElbowHint.position);
             }
+        }
+
+        private static Vector3 ClampToComfortableArmReach(Vector3 shoulderPos, Vector3 wristTarget, float maxAllowedReach)
+        {
+            if (maxAllowedReach <= 0.05f)
+                return wristTarget;
+
+            Vector3 delta = wristTarget - shoulderPos;
+            float dist = delta.magnitude;
+            if (dist > maxAllowedReach && dist > 0.0001f)
+                return shoulderPos + delta * (maxAllowedReach / dist);
+
+            return wristTarget;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (!drawGripGizmos)
+                return;
+
+            if (_animator == null)
+                _animator = GetComponent<Animator>();
+            if (controller == null)
+                controller = GetComponentInParent<BlacksmithController>();
+
+            var cart = controller != null ? controller.ActiveCart : null;
+            if (cart != null && cart.LeftHandHandle != null && cart.RightHandHandle != null)
+            {
+                DrawAxisGizmo(cart.LeftHandHandle.position, cart.transform.rotation, 0.12f, Color.cyan);
+                DrawAxisGizmo(cart.RightHandHandle.position, cart.transform.rotation, 0.12f, Color.cyan);
+
+                if (_hasLastCartIk)
+                {
+                    DrawAxisGizmo(_lastLeftWristTarget, _lastLeftWristRot, 0.10f, Color.yellow);
+                    DrawAxisGizmo(_lastRightWristTarget, _lastRightWristRot, 0.10f, Color.yellow);
+
+                    Gizmos.color = Color.magenta;
+                    Gizmos.DrawWireSphere(_lastLeftElbowHint, 0.045f);
+                    Gizmos.DrawWireSphere(_lastRightElbowHint, 0.045f);
+                    Gizmos.DrawLine(cart.LeftHandHandle.position, _lastLeftWristTarget);
+                    Gizmos.DrawLine(cart.RightHandHandle.position, _lastRightWristTarget);
+                }
+            }
+
+            if (_animator != null && _animator.isHuman)
+            {
+                var lHand = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                var rHand = _animator.GetBoneTransform(HumanBodyBones.RightHand);
+                if (lHand != null) DrawAxisGizmo(lHand.position, lHand.rotation, 0.09f, Color.green);
+                if (rHand != null) DrawAxisGizmo(rHand.position, rHand.rotation, 0.09f, Color.green);
+            }
+        }
+
+        private static void DrawAxisGizmo(Vector3 pos, Quaternion rot, float len, Color markerColor)
+        {
+            Gizmos.color = markerColor;
+            Gizmos.DrawWireSphere(pos, 0.028f);
+            Gizmos.color = Color.red;
+            Gizmos.DrawRay(pos, rot * Vector3.right * len);
+            Gizmos.color = Color.green;
+            Gizmos.DrawRay(pos, rot * Vector3.up * len);
+            Gizmos.color = Color.blue;
+            Gizmos.DrawRay(pos, rot * Vector3.forward * len);
         }
     }
 }

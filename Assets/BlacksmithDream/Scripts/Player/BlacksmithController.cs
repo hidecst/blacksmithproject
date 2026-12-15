@@ -62,6 +62,7 @@ namespace BlacksmithDream.Player
         public int MaxCrateCelebrationCount => IsHandCartModeActive ? activeCart.MaxCrateCelebrationCount : _legacyMaxCrateCelebrationCount;
         public bool IsPadSlideAnimating => _padSlideTimer > 0f;
         public int PadSlideTriggerCount { get; private set; }
+        public Vector3 CurrentVisualSlideOffsetWorld => transform.TransformDirection(new Vector3(_padSlideVisualOffsetXZ.x, 0f, _padSlideVisualOffsetXZ.z));
 
         private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
         private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
@@ -124,6 +125,7 @@ namespace BlacksmithDream.Player
         private Vector2 _stackSpringPos; // normalized X (right), Y -> local Z (forward)
         private Vector2 _stackSpringVel;
 
+        private int _cartUpperBodyLayerIndex = -1;
         private bool _subscribedGameManager;
 
         private void Awake()
@@ -135,7 +137,10 @@ namespace BlacksmithDream.Player
             }
 
             if (animator != null)
+            {
                 animator.applyRootMotion = false;
+                _cartUpperBodyLayerIndex = animator.GetLayerIndex(BlacksmithCarryHandIK.CartUpperBodyLayerName);
+            }
 
             _prevFramePos = transform.position;
         }
@@ -397,6 +402,7 @@ namespace BlacksmithDream.Player
             UpdateDepartureBoost(gm, cfg);
             Vector3 desiredMoveDir = ApplyMovement(cfg);
             UpdateMovementVisualAndAudioFeedback(gm, cfg, desiredMoveDir);
+            PreventFootSinkingBelowGround();
             UpdateCarryingStackAndAnimator();
         }
 
@@ -941,8 +947,10 @@ namespace BlacksmithDream.Player
                 {
                     animator.applyRootMotion = false;
                     animator.SetBool(IsMovingHash, isMoving);
-                    // Use clean grounded Idle/Run locomotion while Two-Hand IK holds the cart handles cleanly
+                    // Use clean grounded Idle/Run lower-body locomotion while CartGripUpperBody layer + Two-Hand IK hold cart handles
                     animator.SetBool(IsCarryingHash, false);
+                    float upperWeight = gm != null && gm.Config != null ? Mathf.Clamp01(gm.Config.cartUpperBodyLayerWeight) : 1f;
+                    SetCartUpperBodyLayerWeight(upperWeight);
                     return;
                 }
             }
@@ -958,11 +966,24 @@ namespace BlacksmithDream.Player
                     animator.applyRootMotion = false;
                     animator.SetBool(IsMovingHash, isMoving);
                     animator.SetBool(IsCarryingHash, hasCrates);
+                    SetCartUpperBodyLayerWeight(0f);
                     return;
                 }
             }
 
             UpdatePlaceholderAnimation(isMoving);
+        }
+
+        private void SetCartUpperBodyLayerWeight(float weight)
+        {
+            if (animator == null)
+                return;
+
+            if (_cartUpperBodyLayerIndex < 0)
+                _cartUpperBodyLayerIndex = animator.GetLayerIndex(BlacksmithCarryHandIK.CartUpperBodyLayerName);
+
+            if (_cartUpperBodyLayerIndex > 0 && _cartUpperBodyLayerIndex < animator.layerCount)
+                animator.SetLayerWeight(_cartUpperBodyLayerIndex, Mathf.Clamp01(weight));
         }
 
         private void UpdateCarriedCrateStackVisuals(GameManager gm, int totalCrates, bool isMoving)

@@ -97,8 +97,8 @@ MonoBehaviour:
   rightHandHandle: {fileID: 8419671772365301813}
   cargoSocket: {fileID: 115251710900189812}
   wheelSpinLocalAxis: {x: -1, y: 0, z: 0}
-  measuredWheelRadius: 0.40123898
-  handleMidpointLocalXZ: {x: 0.00000017136335, y: 0, z: 0.92351866}
+  measuredWheelRadius: 0.3299982
+  handleMidpointLocalXZ: {x: 0, y: 0, z: 0.8909675}
   fallbackOrePrefab: {fileID: 7521518622350923403, guid: c8ec340a8054bfe479d6d3c915d12caf, type: 3}
   fallbackCratePrefab: {fileID: 6016919714799198484, guid: ccc7f61a61fc9a54c8380b6de27a2c86, type: 3}
 --- !u!1001 &1535578621244938642

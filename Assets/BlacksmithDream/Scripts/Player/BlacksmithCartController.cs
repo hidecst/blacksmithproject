@@ -299,12 +299,13 @@ namespace BlacksmithDream.Player
                 return;
 
             var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.34f);
+            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.15f);
 
             _cartWorldYaw = blacksmith.transform.eulerAngles.y;
             _currentTrailYawOffset = 0f;
             Quaternion rot = Quaternion.Euler(0f, _cartWorldYaw, 0f);
-            Vector3 anchorWorld = blacksmith.transform.TransformPoint(new Vector3(anchorOffset.x, 0f, anchorOffset.z));
+            Vector3 anchorWorld = blacksmith.transform.TransformPoint(new Vector3(anchorOffset.x, 0f, anchorOffset.z))
+                                + blacksmith.CurrentVisualSlideOffsetWorld;
             anchorWorld.y = 0f;
 
             Vector3 targetRootPos = anchorWorld - (rot * handleMidpointLocalXZ);
@@ -317,7 +318,7 @@ namespace BlacksmithDream.Player
 
         /// <summary>
         /// Updates trailing kinematics, wheel spin, and cargo visuals right after BlacksmithController moves
-        /// (called in LateUpdate or explicitly by BlacksmithController so handles are fresh before OnAnimatorIK).
+        /// (called in Update right before Animator evaluation so handles are fresh before OnAnimatorIK).
         /// </summary>
         public void SyncCartTransformAndCargo(Vector2 stackSpringPos, float turnRateDegPerSec, bool isMoving)
         {
@@ -344,16 +345,19 @@ namespace BlacksmithDream.Player
         private void UpdateTrailingPoseAndWheels(PrototypeConfig cfg, bool isMoving)
         {
             float dt = Time.deltaTime;
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.34f);
-            float maxTrailYaw = cfg != null ? Mathf.Clamp(cfg.cartMaxTrailYawDegrees, 0f, 35f) : 18f;
-            float followSpeed = cfg != null ? Mathf.Clamp(cfg.cartTrailFollowSpeed, 2f, 25f) : 9f;
+            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.15f);
+            float maxTrailYaw = cfg != null ? Mathf.Clamp(cfg.cartMaxTrailYawDegrees, 0f, 35f) : 12f;
+            float followSpeed = cfg != null ? Mathf.Clamp(cfg.cartTrailFollowSpeed, 2f, 25f) : 11f;
 
-            Vector3 anchorWorld = blacksmith.transform.TransformPoint(new Vector3(anchorOffset.x, 0f, anchorOffset.z));
+            // Include visualRoot horizontal slide offset (zero during normal movement; <= 0.08m during P2 pad brake)
+            // so both handles stay locked to the Blacksmith's hands in the exact same frame as OnAnimatorIK.
+            Vector3 anchorWorld = blacksmith.transform.TransformPoint(new Vector3(anchorOffset.x, 0f, anchorOffset.z))
+                                + blacksmith.CurrentVisualSlideOffsetWorld;
             anchorWorld.y = 0f;
 
             float bsYaw = blacksmith.transform.eulerAngles.y;
 
-            // Detect large teleport jump (> 2.5m) -> snap cleanly & do NOT accumulate wheel spin
+            // Detect large teleport jump (> 3.5m) -> snap cleanly & do NOT accumulate wheel spin
             float jumpDist = Vector3.Distance(new Vector3(anchorWorld.x, 0f, anchorWorld.z), new Vector3(transform.position.x, 0f, transform.position.z));
             if (jumpDist > 3.5f)
             {
@@ -742,6 +746,35 @@ namespace BlacksmithDream.Player
                 if (found != null) return found;
             }
             return null;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (leftHandHandle != null) DrawAnchorGizmo(leftHandHandle.position, transform.rotation, 0.14f, Color.cyan);
+            if (rightHandHandle != null) DrawAnchorGizmo(rightHandHandle.position, transform.rotation, 0.14f, Color.cyan);
+            if (cargoSocket != null) DrawAnchorGizmo(cargoSocket.position, cargoSocket.rotation, 0.16f, Color.yellow);
+            if (_oreZoneRoot != null)
+            {
+                Gizmos.color = new Color(0.95f, 0.55f, 0.15f, 0.9f);
+                Gizmos.DrawWireCube(_oreZoneRoot.position + Vector3.up * 0.12f, new Vector3(0.55f, 0.24f, 0.34f));
+            }
+            if (_crateZoneRoot != null)
+            {
+                Gizmos.color = new Color(0.25f, 0.85f, 0.95f, 0.9f);
+                Gizmos.DrawWireCube(_crateZoneRoot.position + Vector3.up * 0.14f, new Vector3(0.45f, 0.28f, 0.36f));
+            }
+        }
+
+        private static void DrawAnchorGizmo(Vector3 pos, Quaternion rot, float axisLen, Color sphereColor)
+        {
+            Gizmos.color = sphereColor;
+            Gizmos.DrawWireSphere(pos, 0.032f);
+            Gizmos.color = Color.red;
+            Gizmos.DrawRay(pos, rot * Vector3.right * axisLen);
+            Gizmos.color = Color.green;
+            Gizmos.DrawRay(pos, rot * Vector3.up * axisLen);
+            Gizmos.color = Color.blue;
+            Gizmos.DrawRay(pos, rot * Vector3.forward * axisLen);
         }
     }
 }
