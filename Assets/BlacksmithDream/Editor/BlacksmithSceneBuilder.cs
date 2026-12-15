@@ -2214,7 +2214,7 @@ namespace BlacksmithDream.EditorTools
             cam.backgroundColor = new Color(0.56f, 0.78f, 0.94f);
             cam.fieldOfView = 38f;
             cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 100f;
+            cam.farClipPlane = 260f;
             camGo.AddComponent<UniversalAdditionalCameraData>();
             camGo.AddComponent<AudioListener>();
 

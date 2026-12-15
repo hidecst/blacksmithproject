@@ -542,6 +542,9 @@ namespace BlacksmithDream.EditorTools
             // 7. BOTTOM-RIGHT EXPEDITION HUD WIDGET (Figma 12:133 — 207x86 navy pill)
             BuildExpeditionHudWidget(canvasGo, canvasRect, mercenary, palette);
 
+            // 7b. BOTTOM-RIGHT CAMERA ZOOM SCROLL/SLIDER WIDGET (100% max = 1.0x down to 20% = 5.0x zoom-out)
+            BuildCameraZoomWidget(canvasRect, palette, circleSprite);
+
             // 8. FULLSCREEN MERCENARY OFFICE MODAL UI (Figma 12:85 / 12:198 / 12:228..347)
             BuildMercenaryOfficeModalUi(canvasGo, canvasRect, mercenary, palette, whiteRectSprite);
 
@@ -623,6 +626,113 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(ctrl, "progressFillRect", fillImg.rectTransform);
             SetPrivateField(ctrl, "progressFillGradient", fillGrad);
             SetPrivateField(ctrl, "statusLabelText", statusLabel);
+        }
+
+        private static void BuildCameraZoomWidget(
+            RectTransform canvasRect,
+            UiStylePalette palette,
+            Sprite circleSprite)
+        {
+            // Positioned cleanly above BottomRight_ExpeditionWidget (-24, 35, h=86) with zero overlap
+            var panelOuter = CreateSlicedImage("BottomRight_CameraZoomWidget", canvasRect, Hex("#071729"), palette.rounded12Sprite);
+            panelOuter.rectTransform.anchorMin = new Vector2(1f, 0f);
+            panelOuter.rectTransform.anchorMax = new Vector2(1f, 0f);
+            panelOuter.rectTransform.pivot = new Vector2(1f, 0f);
+            panelOuter.rectTransform.anchoredPosition = new Vector2(-24f, 140f);
+            panelOuter.rectTransform.sizeDelta = new Vector2(74f, 252f);
+            panelOuter.raycastTarget = true;
+
+            var panelBg = CreateSlicedImage("BgGradient", panelOuter.rectTransform, Color.white, palette.rounded8Sprite);
+            StretchInset(panelBg.rectTransform, 4f, 4f, 4f, 4f);
+            panelBg.raycastTarget = false;
+            panelBg.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#254C7A"), Hex("#142D49"));
+
+            var percentText = CreateTmpText("ZoomPercentText", panelOuter.rectTransform, "100%", 18f, TextAlignmentOptions.Center, Hex("#FFE5A6"), palette.fontBold, palette.tmpOutlineSmallLight);
+            percentText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            percentText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            percentText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            percentText.rectTransform.anchoredPosition = new Vector2(0f, -8f);
+            percentText.rectTransform.sizeDelta = new Vector2(-8f, 30f);
+
+            var plusText = CreateTmpText("ZoomInLabel", panelOuter.rectTransform, "+", 20f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineSmallLight);
+            plusText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            plusText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            plusText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            plusText.rectTransform.anchoredPosition = new Vector2(0f, -38f);
+            plusText.rectTransform.sizeDelta = new Vector2(-8f, 24f);
+
+            var minusText = CreateTmpText("ZoomOutLabel", panelOuter.rectTransform, "-", 22f, TextAlignmentOptions.Center, Hex("#DCE8F8"), palette.fontBold, palette.tmpOutlineSmallLight);
+            minusText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            minusText.rectTransform.anchorMax = new Vector2(1f, 0f);
+            minusText.rectTransform.pivot = new Vector2(0.5f, 0f);
+            minusText.rectTransform.anchoredPosition = new Vector2(0f, 8f);
+            minusText.rectTransform.sizeDelta = new Vector2(-8f, 24f);
+
+            // Vertical Slider (BottomToTop: 20% = 5x zoom-out at bottom, 100% = 1x max magnification at top)
+            var sliderGo = new GameObject("ZoomSlider", typeof(RectTransform), typeof(Slider));
+            sliderGo.transform.SetParent(panelOuter.transform, false);
+            var sliderRt = sliderGo.GetComponent<RectTransform>();
+            sliderRt.anchorMin = Vector2.zero;
+            sliderRt.anchorMax = Vector2.one;
+            sliderRt.offsetMin = new Vector2(12f, 36f);
+            sliderRt.offsetMax = new Vector2(-12f, -66f);
+
+            var trackBg = CreateSlicedImage("Background", sliderRt, Hex("#0B1B32"), palette.rounded8Sprite);
+            trackBg.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            trackBg.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            trackBg.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            trackBg.rectTransform.anchoredPosition = Vector2.zero;
+            trackBg.rectTransform.sizeDelta = new Vector2(12f, 0f);
+            trackBg.raycastTarget = true;
+
+            var fillAreaGo = new GameObject("Fill Area", typeof(RectTransform));
+            fillAreaGo.transform.SetParent(sliderRt, false);
+            var fillAreaRt = fillAreaGo.GetComponent<RectTransform>();
+            fillAreaRt.anchorMin = new Vector2(0.5f, 0f);
+            fillAreaRt.anchorMax = new Vector2(0.5f, 1f);
+            fillAreaRt.pivot = new Vector2(0.5f, 0.5f);
+            fillAreaRt.anchoredPosition = Vector2.zero;
+            fillAreaRt.sizeDelta = new Vector2(8f, -4f);
+
+            var fillImg = CreateSlicedImage("Fill", fillAreaRt, Color.white, palette.rounded8Sprite);
+            fillImg.rectTransform.anchorMin = Vector2.zero;
+            fillImg.rectTransform.anchorMax = Vector2.one;
+            fillImg.rectTransform.offsetMin = Vector2.zero;
+            fillImg.rectTransform.offsetMax = Vector2.zero;
+            fillImg.raycastTarget = false;
+            fillImg.gameObject.AddComponent<UiVerticalGradient>().SetGradient(Hex("#FFE577"), Hex("#E5A129"));
+
+            var handleAreaGo = new GameObject("Handle Slide Area", typeof(RectTransform));
+            handleAreaGo.transform.SetParent(sliderRt, false);
+            var handleAreaRt = handleAreaGo.GetComponent<RectTransform>();
+            handleAreaRt.anchorMin = Vector2.zero;
+            handleAreaRt.anchorMax = Vector2.one;
+            handleAreaRt.offsetMin = new Vector2(0f, 12f);
+            handleAreaRt.offsetMax = new Vector2(0f, -12f);
+
+            var handleBorder = CreateUiSimpleImage("Handle", handleAreaRt, Hex("#071729"), circleSprite);
+            handleBorder.rectTransform.sizeDelta = new Vector2(30f, 30f);
+            handleBorder.raycastTarget = true;
+
+            var handleFill = CreateUiSimpleImage("HandleInner", handleBorder.rectTransform, Hex("#FFE577"), circleSprite);
+            StretchInset(handleFill.rectTransform, 3f, 3f, 3f, 3f);
+            handleFill.raycastTarget = false;
+
+            var slider = sliderGo.GetComponent<Slider>();
+            slider.direction = Slider.Direction.BottomToTop;
+            slider.minValue = QuarterViewCameraFollow.MinZoomPercent;
+            slider.maxValue = QuarterViewCameraFollow.MaxZoomPercent;
+            slider.wholeNumbers = true;
+            slider.value = QuarterViewCameraFollow.MaxZoomPercent;
+            slider.fillRect = fillImg.rectTransform;
+            slider.handleRect = handleBorder.rectTransform;
+            slider.targetGraphic = handleBorder;
+
+            var zoomWidget = panelOuter.gameObject.AddComponent<CameraZoomUiWidget>();
+            var camFollow = Object.FindAnyObjectByType<QuarterViewCameraFollow>();
+            SetPrivateField(zoomWidget, "cameraFollow", camFollow);
+            SetPrivateField(zoomWidget, "zoomSlider", slider);
+            SetPrivateField(zoomWidget, "percentText", percentText);
         }
 
         private static void BuildMercenaryOfficeModalUi(

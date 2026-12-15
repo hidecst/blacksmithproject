@@ -262,9 +262,16 @@ namespace BlacksmithDream.EditorTools
             var mercUi = UnityEngine.Object.FindAnyObjectByType<MercenaryOfficeUI>();
             var expHud = UnityEngine.Object.FindAnyObjectByType<ExpeditionHudWidget>();
             var mineUpgradeUi = UnityEngine.Object.FindAnyObjectByType<MineUpgradePopupUI>();
+            var zoomUi = UnityEngine.Object.FindAnyObjectByType<CameraZoomUiWidget>();
             Assert(mercUi != null && !mercUi.IsOverlayVisible, "Missing MercenaryOfficeUI or overlay should start hidden");
             Assert(expHud != null && !expHud.IsWidgetVisible, "Missing ExpeditionHudWidget or widget should start hidden");
             Assert(mineUpgradeUi != null && !mineUpgradeUi.IsOpen, "Missing MineUpgradePopupUI or popup should start closed");
+            Assert(zoomUi != null && zoomUi.ZoomSlider != null &&
+                   Mathf.Approximately(zoomUi.ZoomSlider.minValue, QuarterViewCameraFollow.MinZoomPercent) &&
+                   Mathf.Approximately(zoomUi.ZoomSlider.maxValue, QuarterViewCameraFollow.MaxZoomPercent) &&
+                   Mathf.Approximately(zoomUi.ZoomSlider.value, QuarterViewCameraFollow.MaxZoomPercent) &&
+                   zoomUi.PercentLabelText == "100%",
+                "CameraZoomUiWidget missing or misconfigured (expected 20%~100%, initial 100%)");
 
             // Verify reusable UiStylePalette
             var palette = AssetDatabase.LoadAssetAtPath<UiStylePalette>(FantasyUiBuilder.PaletteAssetPath);
