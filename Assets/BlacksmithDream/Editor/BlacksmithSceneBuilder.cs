@@ -183,6 +183,7 @@ namespace BlacksmithDream.EditorTools
         private const string CartPullRunPrimeGripFbxPath = CartLv01ArtDir + "/Blacksmith-CartPull-Run-Prime-Grip.fbx";
         private const string CartLv01MatPath = MaterialsDir + "/Mat_Cart_Lv01.mat";
         public const string CartLv01VisualPrefabPath = PrefabsVehiclesDir + "/Cart_Lv01_Visual.prefab";
+        public const string CartLv01V2VisualPrefabPath = CartLv01ArtDir + "/CartV2/Cart_Lv01_V2.prefab";
         public const string BlacksmithCartPrefabPath = PrefabsVehiclesDir + "/BlacksmithCart.prefab";
 
         private struct BuildingAssetSpec
@@ -1017,10 +1018,26 @@ namespace BlacksmithDream.EditorTools
                 Debug.Log($"[BlacksmithSceneBuilder] Cart_Lv01 wheelSpinLocalAxis={wheelSpinLocalAxis} (wheelL localRight={localRight})");
             }
 
-            var visualPrefab = PrefabUtility.SaveAsPrefabAsset(visRoot, CartLv01VisualPrefabPath);
+            var v1VisualPrefab = PrefabUtility.SaveAsPrefabAsset(visRoot, CartLv01VisualPrefabPath);
             Object.DestroyImmediate(visRoot);
 
-            // 4. Build BlacksmithCart.prefab with 10-slot upgradeable Visual mount
+            // 3b. Build Cart V2 visual prefab (side-grip extended handles + sculpted gloves + distance-driven walk/run)
+            // preserving V1 Cart_Lv01_Visual.prefab untouched as backup and assigning V2 to level slot 0.
+            GameObject activeLv01VisualPrefab = v1VisualPrefab;
+            string v2CartFbx = BlacksmithDream.SideGrip.Editor.CartV2Builder.Folder + "Cart_Lv01_SideGrip.fbx";
+            string v2SmithFbx = BlacksmithDream.SideGrip.Editor.CartV2Builder.Folder + "Smith_CartV2.fbx";
+            if (File.Exists(v2CartFbx) && File.Exists(v2SmithFbx))
+            {
+                BlacksmithDream.SideGrip.Editor.CartV2Builder.Build();
+                var v2Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CartLv01V2VisualPrefabPath);
+                if (v2Prefab != null)
+                {
+                    activeLv01VisualPrefab = v2Prefab;
+                    Debug.Log($"[BlacksmithSceneBuilder] Wired Cart V2 visual prefab to Lv.1 slot 0: {CartLv01V2VisualPrefabPath}");
+                }
+            }
+
+            // 4. Build BlacksmithCart.prefab with 10-slot upgradeable Visual mount (equal scale 1,1,1)
             var cartRoot = new GameObject("BlacksmithCart");
             var visualMount = new GameObject("Visual");
             visualMount.transform.SetParent(cartRoot.transform, false);
@@ -1028,14 +1045,16 @@ namespace BlacksmithDream.EditorTools
             visualMount.transform.localRotation = Quaternion.identity;
             visualMount.transform.localScale = Vector3.one;
 
-            var visInst = (GameObject)PrefabUtility.InstantiatePrefab(visualPrefab, visualMount.transform);
-            visInst.name = "Cart_Lv01_Visual";
+            var visInst = (GameObject)PrefabUtility.InstantiatePrefab(activeLv01VisualPrefab, visualMount.transform);
+            visInst.name = activeLv01VisualPrefab.name;
             visInst.transform.localPosition = Vector3.zero;
             visInst.transform.localRotation = Quaternion.identity;
             visInst.transform.localScale = Vector3.one;
+            foreach (var col in visInst.GetComponentsInChildren<Collider>(true))
+                DestroyImmediateSafe(col);
 
             var levelSlots = new GameObject[10];
-            levelSlots[0] = visualPrefab;
+            levelSlots[0] = activeLv01VisualPrefab;
 
             var cartCtrl = cartRoot.AddComponent<BlacksmithCartController>();
             SetPrivateField(cartCtrl, "visualMount", visualMount.transform);
@@ -1046,6 +1065,7 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(cartCtrl, "bakedWidthMultiplier", widthMult);
             SetPrivateField(cartCtrl, "fallbackOrePrefab", fallbackOrePrefab);
             SetPrivateField(cartCtrl, "fallbackCratePrefab", fallbackCratePrefab);
+            // Auto-binds WheelLeft/Right, Left/RightHandHandle, CargoSocket, wheelSpinLocalAxis (+X for V2, -X for V1), and CartV2DistanceDriver
             cartCtrl.BindAnchorsFromActiveVisual();
 
             var savedCartPrefab = PrefabUtility.SaveAsPrefabAsset(cartRoot, BlacksmithCartPrefabPath);

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
 using BlacksmithDream.Effects;
+using BlacksmithDream.SideGrip;
 using UnityEngine;
 
 namespace BlacksmithDream.Player
@@ -55,6 +56,8 @@ namespace BlacksmithDream.Player
 
         // Public read-only inspectors for PlayMode verification
         public bool IsCartActive => gameObject.activeInHierarchy && visualMount != null && visualMount.gameObject.activeSelf;
+        public CartV2DistanceDriver ActiveV2Driver => _v2Driver;
+        public bool IsV2VisualActive => _v2Driver != null && _v2Driver.isActiveAndEnabled && IsCartActive;
         public int VisibleCrateCount => _crateVisuals.Count;
         public int VisibleOreCount => _oreVisuals.Count;
         public float AccumulatedWheelDegrees => _accumulatedWheelDegrees;
@@ -75,6 +78,7 @@ namespace BlacksmithDream.Player
 
         private Transform _oreZoneRoot;
         private Transform _crateZoneRoot;
+        private CartV2DistanceDriver _v2Driver;
         private Transform _bakedModelTransform;
         private Vector3 _bakedModelLocalPos;
         private Vector3 _bakedModelLocalScale;
@@ -115,10 +119,14 @@ namespace BlacksmithDream.Player
         private void OnEnable()
         {
             TryBindReset();
+            if (_poseInitialized)
+                EnsureV2Binding(IsHandCartConfigEnabled());
         }
 
         private void OnDisable()
         {
+            if (_v2Driver != null)
+                _v2Driver.Unbind();
             UnbindReset();
         }
 
@@ -130,6 +138,31 @@ namespace BlacksmithDream.Player
             BindAnchorsFromActiveVisual();
             EnsureCargoZones();
             SnapBehindBlacksmith();
+            EnsureV2Binding(IsHandCartConfigEnabled());
+        }
+
+        private bool IsHandCartConfigEnabled()
+        {
+            var gm = GameManager.Instance;
+            var cfg = gm != null ? gm.Config : null;
+            return cfg == null || cfg.useHandCartMode;
+        }
+
+        private void EnsureV2Binding(bool cartEnabled)
+        {
+            if (_v2Driver == null)
+                return;
+
+            if (cartEnabled && _v2Driver.Ready && blacksmith != null)
+            {
+                var origBody = blacksmith.OriginalBodyRenderer;
+                if (origBody != null)
+                    _v2Driver.Bind(blacksmith.transform, origBody);
+            }
+            else if (!cartEnabled)
+            {
+                _v2Driver.Unbind();
+            }
         }
 
         private void TryBindReset()
@@ -162,6 +195,8 @@ namespace BlacksmithDream.Player
             CurrentTopCrateTiltDegrees = 0f;
             CurrentTopCratePitchDegrees = 0f;
             SnapBehindBlacksmith();
+            if (_v2Driver != null)
+                _v2Driver.ResetDistance();
             ClearAllCargoVisuals();
         }
 
@@ -187,15 +222,24 @@ namespace BlacksmithDream.Player
 
             currentVisualLevel = clamped;
 
+            if (_v2Driver != null)
+            {
+                _v2Driver.Unbind();
+                _v2Driver = null;
+            }
+
             for (int i = visualMount.childCount - 1; i >= 0; i--)
             {
                 var child = visualMount.GetChild(i).gameObject;
+                // Detach and deactivate immediately so deferred Destroy() in Play Mode never leaves old V2 anchors/driver under visualMount.
+                child.transform.SetParent(null, false);
+                child.SetActive(false);
                 if (Application.isPlaying) Destroy(child);
                 else DestroyImmediate(child);
             }
 
             var inst = Instantiate(prefab, visualMount);
-            inst.name = $"Cart_Lv{clamped:00}_Visual";
+            inst.name = prefab.name;
             inst.transform.localPosition = Vector3.zero;
             inst.transform.localRotation = Quaternion.identity;
             inst.transform.localScale = Vector3.one;
@@ -214,6 +258,7 @@ namespace BlacksmithDream.Player
             BindAnchorsFromActiveVisual();
             EnsureCargoZones();
             SnapBehindBlacksmith();
+            EnsureV2Binding(IsHandCartConfigEnabled());
             return true;
         }
 
@@ -235,13 +280,21 @@ namespace BlacksmithDream.Player
             if (visualMount == null)
                 return;
 
+            _v2Driver = visualMount.GetComponentInChildren<CartV2DistanceDriver>(true);
             wheelLeft = FindChildRecursive(visualMount, "WheelLeft") ?? wheelLeft;
             wheelRight = FindChildRecursive(visualMount, "WheelRight") ?? wheelRight;
             leftHandHandle = FindChildRecursive(visualMount, "LeftHandHandle") ?? leftHandHandle;
             rightHandHandle = FindChildRecursive(visualMount, "RightHandHandle") ?? rightHandHandle;
             cargoSocket = FindChildRecursive(visualMount, "CargoSocket") ?? cargoSocket;
 
-            if (!_bakedVisualCaptured)
+            if (_v2Driver != null)
+            {
+                // V2 ships pre-scaled and pre-aligned: never apply V1 live dimension scaling or non-uniform scale.
+                transform.localScale = Vector3.one;
+                visualMount.localScale = Vector3.one;
+                _bakedVisualCaptured = false;
+            }
+            else if (!_bakedVisualCaptured)
             {
                 _bakedModelTransform = FindChildRecursive(visualMount, "Model");
                 if (_bakedModelTransform != null)
@@ -267,6 +320,14 @@ namespace BlacksmithDream.Player
 
             if (wheelLeft != null)
             {
+                Vector3 localRight = wheelLeft.InverseTransformDirection(transform.right);
+                if (Mathf.Abs(localRight.x) >= Mathf.Abs(localRight.y) && Mathf.Abs(localRight.x) >= Mathf.Abs(localRight.z))
+                    wheelSpinLocalAxis = localRight.x >= 0f ? Vector3.right : Vector3.left;
+                else if (Mathf.Abs(localRight.y) >= Mathf.Abs(localRight.z))
+                    wheelSpinLocalAxis = localRight.y >= 0f ? Vector3.up : Vector3.down;
+                else
+                    wheelSpinLocalAxis = localRight.z >= 0f ? Vector3.forward : Vector3.back;
+
                 var mr = wheelLeft.GetComponentInChildren<MeshRenderer>(true);
                 if (mr != null && mr.bounds.size.y > 0.05f)
                     measuredWheelRadius = mr.bounds.size.y * 0.5f;
@@ -275,7 +336,7 @@ namespace BlacksmithDream.Player
 
         private void ApplyLiveConfigDimensionsIfChanged(PrototypeConfig cfg)
         {
-            if (cfg == null || !_bakedVisualCaptured || _bakedModelTransform == null)
+            if (_v2Driver != null || cfg == null || !_bakedVisualCaptured || _bakedModelTransform == null)
                 return;
 
             float targetLen = Mathf.Clamp(cfg.cartLv01TargetLength, 1.2f, 3.0f);
@@ -379,8 +440,14 @@ namespace BlacksmithDream.Player
                 return;
 
             var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
-            ApplyLiveConfigDimensionsIfChanged(cfg);
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, 0.08f);
+            bool isV2 = _v2Driver != null;
+            if (!isV2)
+                ApplyLiveConfigDimensionsIfChanged(cfg);
+
+            // V2 uses exact RiderOrigin(0,0,1.05) vs HandleMidpoint(0,0,1.07) -> +0.020m player-local offset; never double-offset V1 values.
+            Vector3 anchorOffset = isV2
+                ? new Vector3(0f, 0f, 0.020f)
+                : (cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, 0.08f));
 
             _cartWorldYaw = blacksmith.transform.eulerAngles.y;
             _currentTrailYawOffset = 0f;
@@ -410,6 +477,9 @@ namespace BlacksmithDream.Player
             var cfg = gm != null ? gm.Config : null;
             bool cartEnabled = cfg == null || cfg.useHandCartMode;
 
+            if (!cartEnabled && _v2Driver != null)
+                _v2Driver.Unbind();
+
             if (visualMount != null && visualMount.gameObject.activeSelf != cartEnabled)
                 visualMount.gameObject.SetActive(cartEnabled);
 
@@ -419,7 +489,10 @@ namespace BlacksmithDream.Player
             if (!_poseInitialized)
                 SnapBehindBlacksmith();
 
-            ApplyLiveConfigDimensionsIfChanged(cfg);
+            EnsureV2Binding(true);
+
+            if (_v2Driver == null)
+                ApplyLiveConfigDimensionsIfChanged(cfg);
             UpdateTrailingPoseAndWheels(cfg, isMoving);
             UpdateCargoVisuals(gm, cfg, stackSpringPos, turnRateDegPerSec, isMoving);
         }
@@ -427,29 +500,39 @@ namespace BlacksmithDream.Player
         private void UpdateTrailingPoseAndWheels(PrototypeConfig cfg, bool isMoving)
         {
             float dt = Time.deltaTime;
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, 0.08f);
+            bool isV2 = _v2Driver != null;
+            Vector3 anchorOffset = isV2
+                ? new Vector3(0f, 0f, 0.020f)
+                : (cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, 0.08f));
             float maxTrailYaw = cfg != null ? Mathf.Clamp(cfg.cartMaxTrailYawDegrees, 0f, 35f) : 10f;
             float followSpeed = cfg != null ? Mathf.Clamp(cfg.cartTrailFollowSpeed, 2f, 25f) : 12f;
 
-            // Include visualRoot horizontal slide offset (zero during normal movement; <= 0.08m during P2 pad brake)
-            // so both handles stay locked to the Blacksmith's hands in the exact same frame as OnAnimatorIK.
+            // Apply horizontal brake slide offset ONCE to player feet so RiderOrigin matches player position + slide cleanly.
             Vector3 anchorWorld = blacksmith.transform.TransformPoint(new Vector3(anchorOffset.x, 0f, anchorOffset.z))
                                 + blacksmith.CurrentVisualSlideOffsetWorld;
             anchorWorld.y = 0f;
 
             float bsYaw = blacksmith.transform.eulerAngles.y;
 
-            // Detect large teleport jump (> 3.5m) -> snap cleanly & do NOT accumulate wheel spin
+            // Detect large teleport jump (> 3.5m) -> snap cleanly, reset V2 gait distance & do NOT accumulate wheel spin
             float jumpDist = Vector3.Distance(new Vector3(anchorWorld.x, 0f, anchorWorld.z), new Vector3(transform.position.x, 0f, transform.position.z));
             if (jumpDist > 3.5f)
             {
                 SnapBehindBlacksmith();
+                if (_v2Driver != null)
+                    _v2Driver.ResetDistance();
                 return;
             }
 
-            if (dt > 0.00001f)
+            if (isV2)
             {
-                // Compute natural trailer yaw toward anchor from previous cart rear position, clamped strictly within +-maxTrailYaw of Blacksmith!
+                // V2 matches player horizontal yaw directly and clears residual trailer yaw so the rider stays locked between shafts.
+                _cartWorldYaw = bsYaw;
+                _currentTrailYawOffset = 0f;
+            }
+            else if (dt > 0.00001f)
+            {
+                // V1: Compute natural trailer yaw toward anchor from previous cart rear position, clamped strictly within +-maxTrailYaw of Blacksmith
                 Vector3 toAnchor = anchorWorld - transform.position;
                 toAnchor.y = 0f;
                 float desiredYaw = bsYaw;

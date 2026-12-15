@@ -161,6 +161,22 @@ namespace BlacksmithDream.Player
 
             if (cartMode)
             {
+                // While Cart V2 is active, skip legacy cart wrist/elbow IK completely so V1 IK never overlaps V2.
+                if (controller.IsHandCartV2Active)
+                {
+                    _hasLastCartIk = false;
+                    if (layerIndex == 0)
+                    {
+                        _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                        _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+                        _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                        _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+                        _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
+                        _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
+                    }
+                    return;
+                }
+
                 int targetCartIkLayer = useUpperBodyLayerForCart ? cartUpperBodyLayerIndex : 0;
                 if (layerIndex != targetCartIkLayer)
                     return;

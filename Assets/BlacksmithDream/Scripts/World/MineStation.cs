@@ -91,8 +91,16 @@ namespace BlacksmithDream.World
         {
             _occupant = player;
             _minedCountThisVisit = 0;
-            if (GameManager.Instance != null && GameManager.Instance.Config.resetTickOnPadExit)
+            var gm = GameManager.Instance;
+            if (gm != null && gm.Config != null && gm.Config.resetTickOnPadExit)
                 _tickTimer = 0f;
+            if (gm != null && gm.Inventory != null && !gm.Inventory.IsOreBagFull)
+            {
+                IsBagFullBlocked = false;
+                IsMining = true;
+                if (_occupant != null)
+                    _occupant.SetWorkState(WorkAnimState.Mining);
+            }
         }
 
         private void HandlePadExited(BlacksmithController player)

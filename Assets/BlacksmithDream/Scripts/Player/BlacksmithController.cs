@@ -36,6 +36,8 @@ namespace BlacksmithDream.Player
         public GameObject IronCratePrefab => ironCratePrefab;
         public BlacksmithCartController ActiveCart => activeCart;
         public bool IsHandCartModeActive => activeCart != null && (GameManager.Instance == null || GameManager.Instance.Config == null || GameManager.Instance.Config.useHandCartMode);
+        public bool IsHandCartV2Active => IsHandCartModeActive && activeCart.IsV2VisualActive;
+        public Renderer OriginalBodyRenderer => _originalBodyRenderer != null ? _originalBodyRenderer : (_originalBodyRenderer = FindOriginalBodyRenderer());
         public Transform OreSpawnPoint => (IsHandCartModeActive && activeCart.OreZoneTransform != null)
             ? activeCart.OreZoneTransform
             : (oreSpawnPoint != null ? oreSpawnPoint : transform);
@@ -127,6 +129,7 @@ namespace BlacksmithDream.Player
         private Vector2 _stackSpringVel;
 
         private int _cartUpperBodyLayerIndex = -1;
+        private Renderer _originalBodyRenderer;
         private bool _subscribedGameManager;
 
         private void Awake()
@@ -143,7 +146,20 @@ namespace BlacksmithDream.Player
                 _cartUpperBodyLayerIndex = animator.GetLayerIndex(BlacksmithCarryHandIK.CartUpperBodyLayerName);
             }
 
+            _originalBodyRenderer = FindOriginalBodyRenderer();
             _prevFramePos = transform.position;
+        }
+
+        private Renderer FindOriginalBodyRenderer()
+        {
+            Transform searchRoot = visualRoot != null ? visualRoot : transform;
+            var skinned = searchRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < skinned.Length; i++)
+            {
+                if (skinned[i] != null && (activeCart == null || !skinned[i].transform.IsChildOf(activeCart.transform)))
+                    return skinned[i];
+            }
+            return null;
         }
 
         private void OnEnable()
@@ -950,7 +966,10 @@ namespace BlacksmithDream.Player
                     animator.SetBool(IsCartModeHash, true);
                     animator.SetBool(IsMovingHash, isMoving);
                     animator.SetBool(IsCarryingHash, false);
-                    float upperWeight = gm != null && gm.Config != null ? Mathf.Clamp01(gm.Config.cartUpperBodyLayerWeight) : 0f;
+                    // While Cart V2 is active, force legacy CartGripUpperBody layer weight to 0 so V1 upper-body lock never overlaps V2.
+                    float upperWeight = IsHandCartV2Active
+                        ? 0f
+                        : (gm != null && gm.Config != null ? Mathf.Clamp01(gm.Config.cartUpperBodyLayerWeight) : 0f);
                     SetCartUpperBodyLayerWeight(upperWeight);
                     return;
                 }

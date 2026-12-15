@@ -3,6 +3,7 @@ using BlacksmithDream.Core;
 using BlacksmithDream.Data;
 using BlacksmithDream.Effects;
 using BlacksmithDream.Player;
+using BlacksmithDream.SideGrip;
 using BlacksmithDream.UI;
 using BlacksmithDream.World;
 using UnityEditor;
@@ -229,10 +230,12 @@ namespace BlacksmithDream.EditorTools
             var handIk = bsCtrl.CharacterAnimator.GetComponent<BlacksmithCarryHandIK>();
             Assert(handIk != null && handIk.LeftHandHandle != null && handIk.RightHandHandle != null, "Two-Hand IK missing");
 
-            // 10b. Verify Hand Cart Lv.1 Prefabs, Contract Anchors & 10-slot Upgrade Structure
+            // 10b. Verify Hand Cart Lv.1 Prefabs (V1 preserved + V2 active in slot 0), Contract Anchors & 10-slot Upgrade Structure
             var cartVisPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.CartLv01VisualPrefabPath);
+            var cartV2Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.CartLv01V2VisualPrefabPath);
             var cartPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.BlacksmithCartPrefabPath);
-            Assert(cartVisPrefab != null && cartPrefab != null, "Missing Cart_Lv01_Visual.prefab or BlacksmithCart.prefab");
+            Assert(cartVisPrefab != null && cartV2Prefab != null && cartPrefab != null,
+                "Missing Cart_Lv01_Visual.prefab, Cart_Lv01_V2.prefab, or BlacksmithCart.prefab");
             Assert(cartPrefab.GetComponentsInChildren<Collider>(true).Length == 0, "BlacksmithCart.prefab must not contain colliders");
             Assert(bsCtrl.ActiveCart != null, "BlacksmithController.ActiveCart must be wired in scene");
             var cart = bsCtrl.ActiveCart;
@@ -240,8 +243,11 @@ namespace BlacksmithDream.EditorTools
             Assert(cart.WheelLeft != null && cart.WheelRight != null, "Cart missing WheelLeft or WheelRight");
             Assert(cart.LeftHandHandle != null && cart.RightHandHandle != null, "Cart missing LeftHandHandle or RightHandHandle");
             Assert(cart.CargoSocket != null, "Cart missing CargoSocket");
-            Assert(cart.LevelVisualPrefabs != null && cart.LevelVisualPrefabs.Length == 10 && cart.LevelVisualPrefabs[0] != null,
-                "Cart must have 10-slot upgradeable LevelVisualPrefabs with Lv01 assigned");
+            Assert(cart.LevelVisualPrefabs != null && cart.LevelVisualPrefabs.Length == 10 && cart.LevelVisualPrefabs[0] == cartV2Prefab,
+                "Cart must have 10-slot upgradeable LevelVisualPrefabs with Cart_Lv01_V2 assigned to slot 0");
+            var v2Driver = cart.GetComponentInChildren<CartV2DistanceDriver>(true);
+            Assert(v2Driver != null && v2Driver.rider != null && v2Driver.riderOrigin != null && v2Driver.idle != null && v2Driver.run != null,
+                "Cart V2 active visual must carry a fully wired CartV2DistanceDriver");
 
             // 11. Verify UI (No EXP HUD or LevelUpPopup; MineUpgradePopupUI, MercenaryOfficeUI & SaleFeedbackController present)
             var hudCtrl = UnityEngine.Object.FindAnyObjectByType<GameHudController>();
