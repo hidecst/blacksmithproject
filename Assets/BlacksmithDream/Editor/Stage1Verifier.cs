@@ -188,6 +188,19 @@ namespace BlacksmithDream.EditorTools
                 $"Mine MiningPad and UpgradePad triggers overlap or are too close! dist={padGap:F2}m, r1+r2={combinedRadii:F2}m");
 
             Assert(forge != null && shop != null && mercenary != null && mercenary.Pad != null, "Missing Forge/Shop/MercenaryOffice in scene");
+            Assert(forge.Pad != null && shop.Pad != null, "Forge/Shop WorkPads missing");
+
+            // P0: Verify 6 o'clock Shop pad sits unobstructed BETWEEN Central Plaza (0,0) and Shop building (-Z)
+            Assert(shop.Pad.transform.position.z < -2.0f && shop.Pad.transform.position.z > shop.transform.position.z,
+                $"P0 Shop pad must sit between Central Plaza and Shop building! padZ={shop.Pad.transform.position.z:F2}, shopZ={shop.transform.position.z:F2}");
+            Assert(shop.CounterReceivePoint != null && shop.CounterReceivePoint.position.z > shop.transform.position.z,
+                "P0 Shop CounterReceivePoint must face North (+Z) toward ShopWorkPad");
+
+            // P2: Verify slide feedback allowed ONLY on normal work pads (Mine/Forge/Shop), disabled on modal pads (Upgrade/Mercenary)
+            Assert(mine.MiningPad.AllowSlideEntryFeedback && forge.Pad.AllowSlideEntryFeedback && shop.Pad.AllowSlideEntryFeedback,
+                "Mine/Forge/Shop pads must allow P2 slide entry feedback");
+            Assert(!mine.UpgradePad.Pad.AllowSlideEntryFeedback && !mercenary.Pad.AllowSlideEntryFeedback,
+                "Modal-opening Upgrade/Mercenary pads must disable P2 slide entry feedback");
             Assert(mine.IronOrePrefab == ironOrePrefab, "MineStation must reference IronOre_101001001.prefab");
             Assert(forge.IronOrePrefab == ironOrePrefab, "ForgeStation must reference IronOre_101001001.prefab");
 
@@ -216,8 +229,10 @@ namespace BlacksmithDream.EditorTools
             var handIk = bsCtrl.CharacterAnimator.GetComponent<BlacksmithCarryHandIK>();
             Assert(handIk != null && handIk.LeftHandHandle != null && handIk.RightHandHandle != null, "Two-Hand IK missing");
 
-            // 11. Verify UI (No EXP HUD or LevelUpPopup; MineUpgradePopupUI & MercenaryOfficeUI present)
-            Assert(UnityEngine.Object.FindAnyObjectByType<GameHudController>() != null, "Missing GameHudController");
+            // 11. Verify UI (No EXP HUD or LevelUpPopup; MineUpgradePopupUI, MercenaryOfficeUI & SaleFeedbackController present)
+            var hudCtrl = UnityEngine.Object.FindAnyObjectByType<GameHudController>();
+            Assert(hudCtrl != null && hudCtrl.GoldPanelRect != null, "Missing GameHudController or GoldPanelRect");
+            Assert(UnityEngine.Object.FindAnyObjectByType<SaleFeedbackController>() != null, "Missing SaleFeedbackController in scene");
             Assert(UnityEngine.Object.FindAnyObjectByType<ForgeProgressBarUI>() != null, "Missing ForgeProgressBarUI");
             Assert(UnityEngine.Object.FindAnyObjectByType<ShopProgressBarUI>() != null, "Missing ShopProgressBarUI");
             Assert(UnityEngine.Object.FindAnyObjectByType<DragJoystickUI>() != null, "Missing DragJoystickUI");
@@ -250,7 +265,7 @@ namespace BlacksmithDream.EditorTools
                     $"Facility '{vc.FacilityId}' must gracefully fall back to Lv.1 prefab when Lv.10 art is not yet assigned");
             }
 
-            // 13. Verify Movement Feedback Prototype default switches (Stage B ON, Stage C OFF by default)
+            // 13. Verify Movement Feedback Prototype default switches (Stage B ON, Stage C & Phase 2 experimental OFF by default)
             var cfg = AssetDatabase.LoadAssetAtPath<PrototypeConfig>("Assets/BlacksmithDream/Resources/PrototypeConfig.asset");
             Assert(cfg != null, "Missing PrototypeConfig.asset");
             Assert(cfg.enableFootstepDustAndAudio && cfg.enableMotionTiltFeedback &&
@@ -258,6 +273,8 @@ namespace BlacksmithDream.EditorTools
                 "Stage B movement feedback switches must default to ON");
             Assert(!cfg.enableCompletionDepartureBoost,
                 "Stage C departure boost must default to OFF until enabled for comparison testing");
+            Assert(!cfg.enableEnhancedStackInertia && !cfg.enablePadSlideFeedback && !cfg.enableSaleFeedback,
+                "Phase 2 experimental switches (P1/P2/P3) must default to OFF until enabled via comparison preset");
 
             // 14. Verify Ground Splat Material & Gradient Skybox
             var groundMat = AssetDatabase.LoadAssetAtPath<Material>(BlacksmithSceneBuilder.GroundSplatMatPath);

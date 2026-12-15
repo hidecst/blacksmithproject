@@ -23,6 +23,7 @@ namespace BlacksmithDream.UI
         [SerializeField] private TMP_Text crateCountText;
 
         [Header("Top-Right Gold")]
+        [SerializeField] private RectTransform goldPanelRect;
         [SerializeField] private TMP_Text goldAmountText;
 
         [Header("Compact Live Hint Strip")]
@@ -45,8 +46,13 @@ namespace BlacksmithDream.UI
         private static readonly Color BadgeGoldBottom = new Color(0.796f, 0.541f, 0.184f, 1f);    // #CB8A2F
 
         private bool _subscribed;
+        private float _goldPopTimer;
+        private float _goldPopDuration = 0.18f;
+        private float _goldPopPeakScale = 1.12f;
 
         // Public test inspectors
+        public RectTransform GoldPanelRect => goldPanelRect;
+        public int GoldPopCount { get; private set; }
         public string DisplayedMineLevelText => mineLevelNumberText != null ? mineLevelNumberText.text : string.Empty;
         public string DisplayedGoldText => goldAmountText != null ? goldAmountText.text : string.Empty;
         public string DisplayedOreText => oreCountText != null ? oreCountText.text : string.Empty;
@@ -77,6 +83,32 @@ namespace BlacksmithDream.UI
                 if (_subscribed)
                     RefreshAll();
             }
+
+            if (_goldPopTimer > 0f && goldPanelRect != null)
+            {
+                _goldPopTimer = Mathf.Max(0f, _goldPopTimer - Time.unscaledDeltaTime);
+                float u = 1f - (_goldPopTimer / Mathf.Max(0.01f, _goldPopDuration));
+                float s = Mathf.Lerp(_goldPopPeakScale, 1.0f, 1f - (1f - u) * (1f - u));
+                goldPanelRect.localScale = _goldPopTimer > 0f ? new Vector3(s, s, 1f) : Vector3.one;
+            }
+        }
+
+        public void TriggerGoldPop(float peakScale = 1.12f, float duration = 0.18f)
+        {
+            if (goldPanelRect == null) return;
+            _goldPopPeakScale = Mathf.Clamp(peakScale, 1.01f, 1.25f);
+            _goldPopDuration = Mathf.Clamp(duration, 0.06f, 0.40f);
+            _goldPopTimer = _goldPopDuration;
+            goldPanelRect.localScale = new Vector3(_goldPopPeakScale, _goldPopPeakScale, 1f);
+            GoldPopCount++;
+        }
+
+        public void ResetGoldPop()
+        {
+            _goldPopTimer = 0f;
+            GoldPopCount = 0;
+            if (goldPanelRect != null)
+                goldPanelRect.localScale = Vector3.one;
         }
 
         private void TryBindGameManager()
@@ -91,7 +123,7 @@ namespace BlacksmithDream.UI
             }
             if (gm.MineLevelData != null)
                 gm.MineLevelData.OnMineLevelChanged += HandleMineLevelChanged;
-            gm.OnResetForTesting += HandleDataChanged;
+            gm.OnResetForTesting += HandleReset;
             _subscribed = true;
         }
 
@@ -107,13 +139,18 @@ namespace BlacksmithDream.UI
             }
             if (gm.MineLevelData != null)
                 gm.MineLevelData.OnMineLevelChanged -= HandleMineLevelChanged;
-            gm.OnResetForTesting -= HandleDataChanged;
+            gm.OnResetForTesting -= HandleReset;
             _subscribed = false;
         }
 
         private void HandleDataChanged() => RefreshAll();
         private void HandleGoldChanged(int _) => RefreshAll();
         private void HandleMineLevelChanged(int _) => RefreshAll();
+        private void HandleReset()
+        {
+            ResetGoldPop();
+            RefreshAll();
+        }
 
         private void HandleResetClicked()
         {

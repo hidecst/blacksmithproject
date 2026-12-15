@@ -31,6 +31,8 @@ namespace BlacksmithDream.Core
         private AudioClip _padImpactClip;
         private AudioClip _maxCrateChimeClip;
         private AudioClip _boostWhooshClip;
+        private AudioClip _saleTickClip;
+        private AudioClip _saleCompleteClip;
 
         private float _lastFootstepUnscaledTime = -10f;
 
@@ -38,6 +40,9 @@ namespace BlacksmithDream.Core
         public int PadImpactPlayCount { get; private set; }
         public int MaxCrateChimePlayCount { get; private set; }
         public int BoostWhooshPlayCount { get; private set; }
+        public int SaleTickPlayCount { get; private set; }
+        public int SaleCompletePlayCount { get; private set; }
+        public float LastSaleTickPitch { get; private set; }
 
         public static MovementFeedbackAudio GetOrCreate()
         {
@@ -78,6 +83,8 @@ namespace BlacksmithDream.Core
             DestroyClipSafe(_padImpactClip);
             DestroyClipSafe(_maxCrateChimeClip);
             DestroyClipSafe(_boostWhooshClip);
+            DestroyClipSafe(_saleTickClip);
+            DestroyClipSafe(_saleCompleteClip);
         }
 
         public void ResetCounters()
@@ -86,6 +93,9 @@ namespace BlacksmithDream.Core
             PadImpactPlayCount = 0;
             MaxCrateChimePlayCount = 0;
             BoostWhooshPlayCount = 0;
+            SaleTickPlayCount = 0;
+            SaleCompletePlayCount = 0;
+            LastSaleTickPitch = 1f;
             _lastFootstepUnscaledTime = -10f;
         }
 
@@ -116,6 +126,10 @@ namespace BlacksmithDream.Core
                 _maxCrateChimeClip = SynthesizeMaxCrateChime("SFX_MaxCrate_Chime");
             if (_boostWhooshClip == null)
                 _boostWhooshClip = SynthesizeBoostWhoosh("SFX_Boost_Whoosh");
+            if (_saleTickClip == null)
+                _saleTickClip = SynthesizeSaleTick("SFX_Sale_Tick");
+            if (_saleCompleteClip == null)
+                _saleCompleteClip = SynthesizeSaleComplete("SFX_Sale_Complete");
         }
 
         public void PlayFootstep(GroundSurfaceType surface, float volume, float pitchMin, float pitchMax)
@@ -169,6 +183,22 @@ namespace BlacksmithDream.Core
             InitializePoolAndClips();
             PlayOnPool(_boostWhooshClip, Mathf.Clamp01(volume), Random.Range(0.98f, 1.06f));
             BoostWhooshPlayCount++;
+        }
+
+        public void PlaySaleTick(int saleIndexZeroBased, float startPitch, float pitchStep, float maxPitch, float volume)
+        {
+            InitializePoolAndClips();
+            float pitch = Mathf.Clamp(startPitch + Mathf.Max(0, saleIndexZeroBased) * pitchStep, 0.8f, Mathf.Max(startPitch, maxPitch));
+            LastSaleTickPitch = pitch;
+            PlayOnPool(_saleTickClip, Mathf.Clamp01(volume), pitch);
+            SaleTickPlayCount++;
+        }
+
+        public void PlaySaleComplete(float volume)
+        {
+            InitializePoolAndClips();
+            PlayOnPool(_saleCompleteClip, Mathf.Clamp01(volume), 1.0f);
+            SaleCompletePlayCount++;
         }
 
         private void PlayOnPool(AudioClip clip, float volume, float pitch)
@@ -286,6 +316,49 @@ namespace BlacksmithDream.Core
                 lp = Mathf.Lerp(lp, white, cutoff);
                 float tone = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(260f, 520f, norm) * t) * 0.25f;
                 data[i] = Mathf.Clamp((lp * 0.55f + tone) * env * 0.65f, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create(clipName, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip SynthesizeSaleTick(string clipName)
+        {
+            const float duration = 0.12f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            var data = new float[samples];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float env = Mathf.Exp(-t * 28f) * Mathf.Clamp01(t * 320f);
+                // Crisp light coin clink (E6 + B6 overtone)
+                float tone = Mathf.Sin(2f * Mathf.PI * 1318.5f * t) * 0.55f
+                           + Mathf.Sin(2f * Mathf.PI * 1975.5f * t) * 0.30f;
+                data[i] = Mathf.Clamp(tone * env * 0.72f, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create(clipName, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip SynthesizeSaleComplete(string clipName)
+        {
+            const float duration = 0.34f;
+            int samples = Mathf.RoundToInt(SampleRate * duration);
+            var data = new float[samples];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float n1 = Mathf.Sin(2f * Mathf.PI * 1046.5f * t) * Mathf.Exp(-t * 14f) * Mathf.Clamp01(t * 240f);
+                float t2 = t - 0.055f;
+                float n2 = t2 > 0f ? Mathf.Sin(2f * Mathf.PI * 1318.5f * t2) * Mathf.Exp(-t2 * 13f) * Mathf.Clamp01(t2 * 240f) : 0f;
+                float t3 = t - 0.11f;
+                float n3 = t3 > 0f ? (Mathf.Sin(2f * Mathf.PI * 1568.0f * t3) + 0.35f * Mathf.Sin(2f * Mathf.PI * 3136.0f * t3)) * Mathf.Exp(-t3 * 10f) * Mathf.Clamp01(t3 * 240f) : 0f;
+                data[i] = Mathf.Clamp((n1 * 0.34f + n2 * 0.36f + n3 * 0.44f), -1f, 1f);
             }
 
             var clip = AudioClip.Create(clipName, samples, 1, SampleRate, false);

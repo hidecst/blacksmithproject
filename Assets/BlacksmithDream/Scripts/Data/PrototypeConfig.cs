@@ -169,8 +169,8 @@ namespace BlacksmithDream.Data
         [Tooltip("9시 대장간 발판 위치 (임시 배치값)")]
         public Vector3 forgePadPosition = new Vector3(-6.5f, 0f, 0f);
 
-        [Tooltip("6시 장비 상점(판매소) 발판 위치 (임시 배치값)")]
-        public Vector3 shopPadPosition = new Vector3(0f, 0f, -8.4f);
+        [Tooltip("6시 장비 상점(판매소) 발판 위치 (중앙 광장과 상점 건물 사이 배치 — 가림 방지)")]
+        public Vector3 shopPadPosition = new Vector3(0f, 0f, -6.2f);
 
         [Tooltip("공통 작업 발판 반경 (m)")]
         public float workPadRadius = 1.45f;
@@ -188,10 +188,10 @@ namespace BlacksmithDream.Data
         [Tooltip("3시 용병 사무소 Lv01 목표 높이 (m)")]
         public float mercenaryLv01TargetHeight = 3.45f;
 
-        [Tooltip("각 시설 Lv01 모델 Y 회전 보정각 (도) — 모든 시설이 각 발판의 12시(+Z)에 서서 남쪽(-Z, 카메라 정면)을 향함")]
+        [Tooltip("각 시설 Lv01 모델 Y 회전 보정각 (도) — 12/9/3시는 남쪽(180°), 6시 상점은 발판·광장 쪽 정북(0°)")]
         public float mineLv01Yaw = 180f;
         public float forgeLv01Yaw = 180f;
-        public float shopLv01Yaw = 180f;
+        public float shopLv01Yaw = 0f;
         public float mercenaryLv01Yaw = 180f;
 
         [Header("Movement Feedback Prototype — Feature Switches")]
@@ -295,5 +295,94 @@ namespace BlacksmithDream.Data
         [Tooltip("발판 진입 타격음 볼륨 (0~1)")]
         [Range(0f, 1f)]
         public float workPadAudioVolume = 0.40f;
+
+        [Header("Phase 2 Movement & Sale Feedback — Independent Switches (Default OFF for A/B Comparison)")]
+        [Tooltip("[P1] 상자 스택 감쇠 스프링 관성·탄성 강화 (실험용 기본 OFF, 비교 프리셋 ON)")]
+        public bool enableEnhancedStackInertia = false;
+
+        [Tooltip("[P2] 일반 작업 발판(광산/포지/상점) 고속 진입 시각 슬라이딩 및 충격파 (실험용 기본 OFF)")]
+        public bool enablePadSlideFeedback = false;
+
+        [Tooltip("[P3] 판매 시 상자 자동 투척, 코인 HUD 흡수, 연속 피치 판매음 및 방문 합계 팝업 (실험용 기본 OFF)")]
+        public bool enableSaleFeedback = false;
+
+        [Header("Phase 2 — P1 Enhanced Stack Inertia (Section 4)")]
+        public float stackInertiaTier1To3Scale = 0.25f;
+        public float stackInertiaTier4To6Scale = 0.50f;
+        public float stackInertiaTier7To9Scale = 0.75f;
+        public float stackInertiaTier10Scale = 1.00f;
+
+        [Tooltip("10개 최대 적재 시 최상단 좌우/전후 총 변위 상한 (m)")]
+        public float stackInertiaMaxDisplacement = 0.12f;
+
+        [Tooltip("10개 최대 적재 시 최상단 기울기 상한 (도)")]
+        public float stackInertiaMaxTiltDegrees = 9.0f;
+
+        [Tooltip("최상단 수직 탄성 진폭 상한 (m)")]
+        public float stackInertiaMaxVerticalBounce = 0.04f;
+
+        [Tooltip("관성 스프링 고유 진동수 (높을수록 빠르게 복원 — 0.25~0.35초 목표)")]
+        public float stackInertiaSpringFrequency = 11.5f;
+
+        [Tooltip("관성 스프링 감쇠비 (0.6~0.8: 자연스러운 1회 오버슈트 후 안정)")]
+        [Range(0.35f, 1.2f)]
+        public float stackInertiaSpringDamping = 0.68f;
+
+        [Header("Phase 2 — P2 Pad Slide Entry & Shockwave (Section 5)")]
+        [Tooltip("슬라이딩 발동 최소 속도 비율 (현재 기본 이동속도 대비 60% 이상)")]
+        [Range(0.2f, 1.0f)]
+        public float padSlideMinSpeedRatio = 0.60f;
+
+        [Tooltip("시각 슬라이딩 지속시간 (초, 0.15~0.22)")]
+        public float padSlideDuration = 0.18f;
+
+        [Tooltip("visualRoot 수평 시각 슬라이딩 오프셋 상한 (m)")]
+        public float padSlideMaxVisualOffset = 0.08f;
+
+        [Tooltip("슬라이딩 제동 시 시각 상체 기울임 최대 각도 (도)")]
+        public float padSlideMaxLeanDegrees = 8.0f;
+
+        [Tooltip("슬라이딩 진입 시 발판 눌림 배율 (기본 0.92, 기존 일반 진입 0.95)")]
+        public float padSlidePressScale = 0.92f;
+
+        [Tooltip("발판 원형 충격파 수명 (초, 0.20~0.30)")]
+        public float padShockwaveLifetime = 0.25f;
+
+        [Header("Phase 2 — P3 Auto-Throw & Continuous Sale Feedback (Section 6)")]
+        [Tooltip("판매 상자 비행 시간 (초, 0.20~0.35)")]
+        public float saleCrateFlightDuration = 0.25f;
+
+        [Tooltip("판매 상자 포물선 최대 높이 (시작-종료 선분 기준 m)")]
+        public float saleCrateArcHeight = 0.45f;
+
+        [Tooltip("판매 상자 비행 중 최소/최대 회전각 (도)")]
+        public float saleCrateSpinMinDegrees = 20f;
+        public float saleCrateSpinMaxDegrees = 40f;
+
+        [Tooltip("판매 1회당 시각 코인 개수 (실제 골드 수량과 독립)")]
+        public int saleVisualCoinsMin = 1;
+        public int saleVisualCoinsMax = 3;
+
+        [Tooltip("시각 코인 HUD 골드 영역 흡수 시간 (초, 0.25~0.40)")]
+        public float saleCoinHudFlyDuration = 0.32f;
+
+        [Tooltip("연속 판매음 시작 피치 / 회당 증가 / 최대 피치")]
+        public float saleAudioPitchStart = 1.00f;
+        public float saleAudioPitchStep = 0.025f;
+        public float saleAudioPitchMax = 1.20f;
+
+        [Range(0f, 1f)]
+        public float saleAudioVolume = 0.42f;
+
+        [Tooltip("마지막 판매 합계(+150 G) 텍스트 표시 수명 (초, 0.65~0.85)")]
+        public float saleTotalPopupLifetime = 0.75f;
+
+        [Tooltip("HUD 골드 영역 팝 스케일 및 복귀 시간")]
+        public float hudGoldPopScale = 1.12f;
+        public float hudGoldPopDuration = 0.18f;
+
+        [Tooltip("풀링 동시 비행 상한 (초과 시 시각 효과만 축약, 거래 정상 유지)")]
+        public int saleMaxConcurrentProjectiles = 10;
+        public int saleMaxConcurrentCoins = 24;
     }
 }

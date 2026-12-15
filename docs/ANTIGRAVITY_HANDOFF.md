@@ -1,15 +1,14 @@
 # Antigravity 개발 인수인계 문서 — 대장장이의 꿈 (BlacksmithDream)
 
-> **회사 PC 등 다른 컴퓨터의 Antigravity에서 이어서 작업할 때:**
-> Google Drive의 **`ANTIGRAVITY_HANDOFF.md`**(이 파일)와 **`GEMINI_HANDOFF.md`**를 먼저 읽고, GitHub 저장소(`https://github.com/hidecst/blacksmithproject.git`)를 클론해 작업을 이어가면 됩니다.
+> **다른 PC의 Antigravity에서 이어서 작업할 때:**
+> Google Drive의 **`ANTIGRAVITY_HANDOFF.md`**(이 파일)와 **`GEMINI_HANDOFF.md`**를 먼저 읽고, GitHub 저장소(`https://github.com/hidecst/blacksmithproject.git`)를 클론/풀해 작업을 이어가면 됩니다.
 
-- **최종 갱신일**: 2026-12-14 (22:26 KST)
+- **최종 갱신일**: 2026-12-15 (KST)
 - **Git 원격 저장소**: `https://github.com/hidecst/blacksmithproject.git` (`main` 브랜치)
-- **최신 코드 커밋**: `5862b0b` (`Implement movement feedback prototype (Stage B default ON, Stage C toggleable OFF)`)
 - **Unity 버전 / 파이프라인**: Unity 6 (`6000.7.0f1`) URP, 세로 화면 `720×1280` (모바일 포트레이트)
 - **협업 구조**:
   - 기획 / 아트 / 데이터 테이블: 사용자 + ChatGPT (Google Drive 폴더 & Google Sheets 관리)
-  - Unity 개발 / 씬 빌더 / 자동 검증 / Git 관리: Antigravity (로컬 작업 후 `origin/main` 푸시; 사용자 요청 없이 ChatGPT 작성 Drive 문서를 임의 덮어쓰기 금지)
+  - Unity 개발 / 씬 빌더 / 자동 검증 / Git 관리: Antigravity (로컬 작업 후 `origin/main` 푸시; 사용자 요청 없이 ChatGPT 작성 Drive 문서 임의 덮어쓰기 금지)
 
 ---
 
@@ -17,11 +16,14 @@
 
 | 파일명 | Drive ID | 역할 |
 |---|---|---|
-| **`ANTIGRAVITY_HANDOFF.md`** | *(이 문서)* | Unity 구현 상태, 파일 구조, 스위치/설정값, 검증 결과, 다음 작업 안내 |
+| **`ANTIGRAVITY_HANDOFF.md`** | `12efjK-nA5zOztEGIjQmLEW9kqBxfbGOW` | Unity 구현 상태, 파일 구조, 설정값, 검증 결과, 비교 영상 및 다음 작업 안내 |
 | **`GEMINI_HANDOFF.md`** | `16qAo2R491lv27I5RdMt9VlYCMatDOejh` | 기획·테이블·시설 구조 최신 기준 (ChatGPT 관리) |
-| **`Blacksmith-Movement-Feedback-Prototype.md`** | `17woVUp-jIK_LawZByQzO-6iM0dRpFLCB` | 이동 재미 강화 프로토타입(Stage A~D) 상세 기획 |
+| **`Blacksmith-Movement-Sale-Feedback-Handoff.md`** | `1NRoxy8OXXePgr1RKb-tDqtbj3ECLkett` | 2차 이동·운반·판매 피드백(P0~P3) 상세 기획 |
+| **`Blacksmith-Movement-Feedback-Prototype.md`** | `17woVUp-jIK_LawZByQzO-6iM0dRpFLCB` | 1차 이동 재미 강화 프로토타입(Stage A~D) 기획 |
 | **`Blacksmith-First-3-Minutes.md`** | `1t9_gvJIx_rQraUgoSHxI3T81heYe0DOj` | 첫 3분 플레이 테스트 관찰 항목 |
-| **`Blacksmith-Movement-Feedback-Demo.mp4`** | `1EyrQ-di-ROSyspawlpt-XltOuODqo4_X` | Stage B + Stage C 이동 피드백 자동 시연 영상 (`720×1280`, 30fps, 17초) |
+| **`Blacksmith-Compare-Before-StageB.mp4`** | `1phqr_fHZi8zi9Wj6XOKgRVn9bY4kSi-b` | **[개선 전] 1배속 정상 플레이 비교 영상** (Stage B ON, Stage C & P1~P3 OFF, 720×1280, 30fps, 약 28초) |
+| **`Blacksmith-Compare-After-Phase2.mp4`** | `1ixf-Nk2cnR2dfDvDufbMxYZWyo-bBW4u` | **[개선 후] 1배속 정상 플레이 비교 영상** (Stage B + P1·P2·P3 ON, Stage C OFF, 720×1280, 30fps, 약 28초) |
+| **`Blacksmith-Movement-Feedback-Demo.mp4`** | `1EyrQ-di-ROSyspawlpt-XltOuODqo4_X` | 1차 Stage B + Stage C 시연 영상 (17초) |
 | **`UI-Art-Guide.md`** | `1Zv472IUFwwq4LM1AtLvarEIbzt_EORgV` | Figma 캐주얼 판타지 UI 스타일 가이드 |
 | **`MercenaryOffice-Prototype.md`** | `1CVoFIExCWVLZx1IP37GF9LTt52d5wGb1` | 3시 용병 사무소 6단계 흐름 기획 |
 | **`TableData/`** | `1RR4wpC23vs6XydBr5g3X1xZ0E27AVtB2` | Google Sheets 데이터 테이블 모음 (`Mining`, `BlackSmith` 등) |
@@ -33,127 +35,98 @@
 
 | 커밋 | 내용 |
 |---|---|
-| `2d2cd17` | 3시 용병 사무소 6단계 흐름(5초 원정 게이지 + 우하단 HUD + 3초 언스케일드 흔들림 공개 + 1회 보상 수령), 5등급 장비 상자 프리팹, Unity Recorder 5.1.8 설치 |
+| `2d2cd17` | 3시 용병 사무소 6단계 흐름(5초 원정 게이지 + 우하단 HUD + 3초 언스케일드 흔들림 공개 + 1회 보상 수령), 5등급 장비 상자 프리팹, Unity Recorder 5.1.8 |
 | `84c6d56` | 4개 시설 Lv01 3D 건물 모델 교체 (`Blacksmith-Buildings-Lv01`), `FacilityVisualController` 기반 외형 분리 |
 | `74729a0` | 마을 맵·길 확장 |
 | `e91c510` | 3-레이어 스플랫 지면(`URP_GroundSplat.shader`, Grass/Dirt/StonePlaza + `GroundSplatMap.png`), `SkyboxGradient.shader`, 원경 언덕/안개 |
 | `e292eb3` | Figma 캐주얼 판타지 UI 시스템 (`UiStylePalette.asset`, `NotoSansKR_Bold_SDF.asset`, 재사용 TMP 외곽선 머티리얼 5종, 9-slice 라운드 스프라이트 4종, 3D 립 공용 `FantasyButton` 프리팹 3종) |
-| `aaabd47` | 4개 시설 건물 전부 각 발판의 12시(`+Z`) 방향 정남향(`180°`) 정렬 |
-| `0488be0` | 대장장이 캐릭터 레벨·경험치·경험치 HUD·레벨업 팝업 전면 제거, 독립 `MineLevel`(Lv.1~10 MAX) 도입, 12시 채광(`MiningPad`) / 공용 업그레이드(`UpgradePad`) 이중 발판 분리, 광산 업그레이드 팝업, 1~10레벨 외형 교체 슬롯 구조, 골드/광산 레벨 저장 연동 |
-| `138b5c4` | 크로스-PC 인수인계 문서(`docs/ANTIGRAVITY_HANDOFF.md`) 추가 |
-| `5862b0b` | **이동 재미 강화 프로토타입 1차 구현** (`Blacksmith-Movement-Feedback-Prototype.md` 기준): Stage B 4종 기본 활성화, Stage C(작업 완료 출발 부스트 +30%/0.5초) 별도 토글(기본 OFF), Stage D(불씨 시스템) 1차 테스트 이후로 보류 |
+| `aaabd47` | 4개 시설 건물 정렬 |
+| `0488be0` | 대장장이 캐릭터 레벨·경험치·경험치 HUD·레벨업 팝업 전면 제거, 독립 `MineLevel`(Lv.1~10 MAX), 12시 채광/공용 업그레이드 이중 발판, 광산 업그레이드 팝업, 1~10레벨 외형 교체 슬롯, 저장 연동 |
+| `5862b0b` | 이동 재미 강화 1차 프로토타입: Stage B(먼지·발소리, 시각 기울임, 적재 피드백, 발판 진입 눌림/타격음/햅틱) 기본 ON, Stage C(출발 부스트) 토글 OFF, Stage D 보류 |
+| `2383c8f` | 1차 인수인계 문서 및 시연 영상 정리 |
+| *(최신 커밋)* | **이동·운반·판매 피드백 2차 프로토타입 (P0~P3)** 구현: P0 6시 상점 발판 광장 쪽 재배치·정북(0°) 회전·직선 흙길, P1 상자 감쇠 스프링 관성, P2 일반 작업 발판 고속 진입 시각 슬라이딩·충격파·고대비 카툰 먼지, P3 판매 상자 풀링 투척·코인 HUD 흡수·상승 피치 판매음·방문 합계 팝업(`+150 G`)·HUD 골드 팝, 비교 프리셋 메뉴 및 `Phase2FeedbackPlayModeTests` 추가 |
 
 ---
 
-## 3. 핵심 아키텍처 및 주요 파일 경로
+## 3. 2차 프로토타입(P0~P3) 변경 파일 및 핵심 구현
 
-### 데이터 & 핵심 로직 (`Assets/BlacksmithDream/Scripts/`)
-- **테이블 JSON**: `Assets/BlacksmithDream/Resources/TableData/GameTables.json`
-  - `ItemList` (11종: 골드, 광석 5종 `101001001..101005001`, 장비 상자 5종 `201001001..201005001`)
-  - `MiningConfig` (`TickCnt = 1.0`)
-  - `MineLevel` (Lv.1~10: 비용 0 / 300~2,700G, 채광 간격 1.00초~0.55초, 광석 보유량 10~19, 확률 그룹 1~10, Lv.10 `NextLevel = -1`)
-  - `Mining` (50행: 10레벨 × 5광석), `Craft`, `SellPrice`, `DonateConfig`, `DonateList`, `DonateChance`, `DonateReward`
-- **Core**:
-  - `Scripts/Core/GameManager.cs` — 싱글톤, `DataRepo`, `Inventory`, `MineLevelData`, `IsMercenaryModalOpen` / `IsUpgradeModalOpen` (`Time.timeScale = 0` 및 드래그 입력 차단), `TryUpgradeMine()`, `PersistState()`
-  - `Scripts/Core/MineLevel.cs` — 광산 Lv.1~10 독립 관리, 골드 부족/MAX 판별, 원자적 업그레이드 및 `OnMineLevelChanged` 이벤트
-  - `Scripts/Core/InventoryManager.cs` — 광석 주머니(`SetOreBagCapacity` 동적 확장), 장비 상자(최대 10개 스택), 골드(`AddGold`, `TrySpendGold`)
-  - `Scripts/Core/SaveSystem.cs` — `gold` 및 `mineLevel` 저장/복원 (`PlayerPrefs` JSON)
-  - `Scripts/Core/MovementFeedbackAudio.cs` — 런타임 자체 합성 SFX(지면별 발소리 3종, 발판 타격음, 10개 적재 완료음, 출발 부스트음) 및 4-슬롯 `AudioSource` 풀링 (외부 유료 음원 미사용, 0.085초 중첩 방지)
-  - `Scripts/Core/MobileHapticHelper.cs` — Android JNI `Vibrator`/`VibrationEffect.createOneShot(18ms, 65)` 지원 기기 1회 약한 햅틱 호출 (미지원 기기/에디터 안전 무시)
-- **Effects**:
-  - `Scripts/Effects/MovementDustPool.cs` — 단일 풀링 URP 카툰 파티클(`Sprites/Default` 알파 빌보드, `ParticleSystem.Emit` 무할당): 지면(잔디/흙길/돌광장)별 발걸음 먼지, 제동 먼지, 발판 착지 링 먼지, 10개 달성 상단 황금 반짝임, 출발 부스트 잔상
-- **Player**:
-  - `Scripts/Player/BlacksmithController.cs` — 드래그 조이스틱 이동, 3.1 거리 기반 발걸음 먼지/발소리, 3.2B `visualRoot` 전용 출발 전방 기울임(최대 4°)/회전 반대 뱅킹(최대 5°)/정지 제동, 3.2C 작업 완료 출발 부스트(토글형), 3.3 상자 수량 단계별(0 / 1~3 / 4~6 / 7~9 / 10) 통합 시각 탄성·기울임 및 10개 1회 축하(바닥 상자 및 양손 IK 고정 유지)
-  - `Scripts/Player/BlacksmithCarryHandIK.cs` — `Animator` 오브젝트에 직접 부착, 손바닥 위(palm-up) 양손 IK 및 달리기 골반 높이 고정 (`LeftHandHandle`/`RightHandHandle`은 `CarryCrateSocket` 자식)
-- **World**:
-  - `Scripts/World/WorkPad.cs` — 수평 거리 기반 결정적 진입/이탈 판정 + `AccentRing` 발광 + 3.4 진입 타격감(시각 자식 전용 95% 눌림/복원 0.16초 `unscaledDeltaTime`, 착지 먼지, 타격음, 햅틱, 동일 발판 0.35초 쿨다운, `OnAnyPadEntered`)
-  - `Scripts/World/FacilityUpgradePad.cs` — 공용 업그레이드 발판 (`facilityId` + 진입 1회 이벤트)
-  - `Scripts/World/FacilityVisualController.cs` — 1~10레벨 외형 슬롯 배열(`levelVisualPrefabs[10]`), 상위 모델 미배정 시 하위 최고 레벨 모델 안전 폴백
-  - `Scripts/World/MineStation.cs` (12시), `ForgeStation.cs` (9시), `ShopStation.cs` (6시) — 기존 작업/경제 규칙 유지 + 실제 수량 변화 후 정상 완료 시에만 `ReserveDepartureBoost(workPad)` 1회 호출
-  - `Scripts/World/MercenaryOfficeStation.cs` (3시) — 6단계 용병 후원/원정/3초 언스케일드 공개/1회 보상 수령
-- **UI**:
-  - `Scripts/UI/GameHudController.cs` — 좌상단 광산 레벨 배지 + 광석/장비 상자 현황, 우상단 골드, 안내 스트립 (캐릭터 EXP HUD 제거됨)
-  - `Scripts/UI/MineUpgradePopupUI.cs`, `MercenaryOfficeUI.cs`, `ExpeditionHudWidget.cs`, `FantasyButton.cs`, `UiStylePalette.cs`
+### P0. 6시 상점 발판 위치 및 동선 수정 (`BlacksmithSceneBuilder.cs`, `PrototypeConfig.asset`)
+- `shopPadPosition`: `(0, 0, -8.4)` → **`(0, 0, -6.2)`** (중앙 광장과 상점 건물 사이에 배치해 강제 우회·건물 가림 제거)
+- `ShopStation_6OClock` 위치: 발판 남쪽(`-Z`) `(0, 0, -8.75)`, `shopLv01Yaw = 0°`(정북 `+Z`, 발판·광장 정면 방향), `CounterReceivePoint`를 상점 북쪽 카운터(`local +Z = 0.55`)로 정렬
+- `GroundSplatMap.png`: 중앙 광장 `(0,0)` → 6시 `ShopWorkPad` → 상점으로 이어지는 직선 흙길로 재생성 (`BlacksmithDream/Build Stage 1 Prototype Scene`으로 100% 재현)
 
-### 씬 빌더 & 자동 검증 (`Assets/BlacksmithDream/Editor/` & `Tests/PlayMode/`)
-- `Editor/BlacksmithSceneBuilder.cs` — 메뉴 `BlacksmithDream/Build Stage 1 Prototype Scene` 또는 배치 `BuildStage1SceneBatch`로 `MainGame.unity` 및 모든 프리팹·머티리얼·UI·`MovementFeedbackAudio`·`MovementDustPool` 결정적 재생성
-- `Editor/FantasyUiBuilder.cs` — Figma 캐주얼 판타지 UI 자산 및 전체 HUD/팝업 생성
-- `Editor/Stage1Verifier.cs` — 배치 검증 (`BlacksmithDream.EditorTools.Stage1Verifier.RunAllVerificationsBatch`)
-- PlayMode 테스트 5종 (`Assets/BlacksmithDream/Tests/PlayMode/`):
-  - `MovementFeedbackPlayModeTests.cs`
-  - `MineUpgradePlayModeTests.cs`
-  - `MercenaryPlayModeTests.cs`
-  - `BuildingVisualsPlayModeTests.cs`
-  - `CarryRunPlayModeTests.cs`
+### P1. 상자 관성 강화 (`BlacksmithController.cs`, `PrototypeConfig.cs`)
+- `enableEnhancedStackInertia` (기본 `false`, 비교 프리셋 `true`): 프레임률 독립 서브스텝(`maxStep = 1/60s`) 2D 감쇠 스프링(`ω=11.5`, `ζ=0.68`)으로 출발 지연·급회전 바깥 쏠림·정지 전방 출렁임 후 `0.25~0.35초` 내 안정 복원.
+- 높이 가중치 `w = u²` 적용(바닥 상자 `i=0` 및 양손 IK 소켓 `CarryCrateSocket`/`LeftHandHandle`/`RightHandHandle`은 완전 고정).
+- 수량별 강도: `1~3개 25%` / `4~6개 50%` / `7~9개 75%` / `10개 100%`, 최상단 변위 상한 `0.12m`, 기울기 상한 `9°`, 수직 탄성 상한 `0.04m`.
+
+### P2. 발판 슬라이딩 진입 및 타격감 (`WorkPad.cs`, `BlacksmithController.cs`, `MovementDustPool.cs`)
+- `enablePadSlideFeedback` (기본 `false`, 비교 프리셋 `true`): `MineWorkPad` / `ForgeWorkPad` / `ShopWorkPad`에만 허용(`MineUpgradePad`·`MercenaryWorkPad` 모달 발판은 `allowSlideEntryFeedback = false`).
+- 진입 실속도가 기본 이동속도의 `60%` 이상일 때 1회 발동(기존 `0.35초` 쿨다운·단일 타격음/햅틱 재사용): `visualRoot` 수평 시각 슬라이딩(최대 `0.08m`, Y축 접지 유지, 최대 `8°` 제동 기울임, `0.18초`, 신규 이탈 입력 시 즉시 중단), 상자 스택 제동 충격 전달, 발판 눌림 `92%`, 풀링 원형 충격파(`0.25초`, unscaled), 고대비 외곽 음영 카툰 먼지.
+- 진입 프레임 즉시 작업 개시(입력 잠금·자동 중앙 스냅·작업 지연 없음).
+
+### P3. 상자 자동 투척 및 연속 판매 피드백 (`ShopStation.cs`, `SaleFeedbackController.cs`, `GameHudController.cs`, `MovementFeedbackAudio.cs`)
+- `enableSaleFeedback` (기본 `false`, 비교 프리셋 `true`):
+  - `ShopStation.cs`가 기존 `SellPrice`·`sellTickSeconds(0.35초)`·`TryConsumeItem`·`AddGold` 단일 진실을 유지하며 실제 거래 확정 직전 상단 상자 좌표/회전을 캡처해 `OnCrateSaleCommitted` 1회 발행.
+  - [SaleFeedbackController.cs](file:///D:/blacksmithproject/Assets/BlacksmithDream/Scripts/UI/SaleFeedbackController.cs): 풀링 3D 상자 복제본(동시 상한 10, 이차 베지어 높이 `0.45m`, 비행 `0.25초`, 회전 `20~40°`, 도착 펑 이펙트, 충돌/인벤토리 영향 0), 풀링 UI 코인 `1~3개`(동시 상한 24, `0.32초` HUD 골드 흡수), 상승 피치 판매음(`1.00 → 1.20`), 방문 마지막 판매 완료 시 1회 방문 합계 텍스트(`+150 G`, `0.75초`) + `GameHudController.TriggerGoldPop(1.12x, 0.18s)` + 완료 화음.
+  - 부분 판매 후 이탈 시 완료 합계 문구 미표시, 재진입 시 새 방문 합계 시작.
 
 ---
 
-## 4. 이동 재미 강화 프로토타입 설정값 (`PrototypeConfig.asset`)
+## 4. 설정값 및 활성화 방법 (`PrototypeConfig.asset`)
 
-| 구분 | 설정 필드 (`PrototypeConfig`) | 기본값 | 비고 |
+| 구분 | 설정 필드 | 기본값 | 활성화 / 비교 방법 |
 |---|---|---:|---|
-| Stage B | `enableFootstepDustAndAudio` | `true` | 3.1 발걸음 먼지(2~4개, 0.25~0.45초, 1.0m 간격, 실속도 ≥ 0.20 m/s) + 지면별 발소리(피치 0.95~1.05) |
-| Stage B | `enableMotionTiltFeedback` | `true` | 3.2B 출발 전방 기울임(최대 4°), 회전 반대 뱅킹(최대 5°), 복원 0.16초, 정지 제동 0.12초 |
-| Stage B | `enableCrateStackFeedback` | `true` | 3.3 상자 0/1~3/4~6/7~9/10 단계별 탄성(최대 0.035m)·기울임(최대 4°)·정지 복귀(0.18초) + 10개 1회 반짝임/완료음 |
-| Stage B | `enableWorkPadImpactFeedback` | `true` | 3.4 발판 시각 95% 눌림/복원(0.16초 unscaled), 0.35초 쿨다운, 착지 먼지/타격음/`enableWorkPadHaptic=true` |
-| Stage C | `enableCompletionDepartureBoost` | `false` | 3.2C 작업 정상 완료 후 출발 부스트(+30% = `1.30x`, 0.50초, 종료 0.15초 완만 복귀, 5초 예약 만료). **B 검수 후 인스펙터에서 별도 켜기** |
-| Stage D | 불씨 시스템 (3.5) | **보류** | 1차 플레이 테스트(A vs B vs C) 이후 필요 시 별도 구현(기본 비활성화 예정) |
+| Stage B | `enableFootstepDustAndAudio`, `enableMotionTiltFeedback`, `enableCrateStackFeedback`, `enableWorkPadImpactFeedback` | `true` | 기본 활성화 유지 |
+| Stage C | `enableCompletionDepartureBoost` | `false` | `PrototypeConfig.asset` 인스펙터에서 별도 토글 (+30%, 0.5초) |
+| **Phase 2 (P1)** | `enableEnhancedStackInertia` | `false` | 메뉴 **`BlacksmithDream → Presets → Phase 2 Feedback — Comparison ON`** 또는 인스펙터 개별 체크 |
+| **Phase 2 (P2)** | `enablePadSlideFeedback` | `false` | 위와 동일 (슬라이딩만 끄고 P1·P3 유지 가능) |
+| **Phase 2 (P3)** | `enableSaleFeedback` | `false` | 위와 동일 (`Baseline Stage B Only (OFF)` 메뉴로 즉시 원복 가능) |
+| Stage D | 불씨 시스템 / 콤보 / 점프 발판 | **보류** | 미구현 (실제 1배속 플레이 테스트 이후 검토) |
 
 ---
 
-## 5. 자동 검증 결과 & 미실행(실기기 미확인) 항목
+## 5. 자동 검증 결과, 판매 금액 정합성 근거 & 미실행 항목
 
-### 실행 완료 (Windows Unity 6000.7.0f1 배치 모드)
+### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드)
 - `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)**
-- PlayMode 테스트 **5 / 5 전원 통과 (`FAILED=0`)**:
-  - `BuildingVisualsPlayModeTests` — Passed
-  - `CarryRunPlayModeTests` — Passed
-  - `MercenaryPlayModeTests` — Passed
-  - `MineUpgradePlayModeTests` — Passed
-  - `MovementFeedbackPlayModeTests` — Passed
-- 17초 자동 시연 영상(`Blacksmith-Movement-Feedback-Demo.mp4`, 720×1280, 30fps) 녹화·프레임 검수 및 Google Drive 업로드 완료
+- PlayMode 테스트 **6 / 6 전원 통과 (`FAILED=0`)**:
+  1. `BuildingVisualsPlayModeTests.VerifyAll4Lv01BuildingsPlacementScaleAndSightlines` — Passed
+  2. `CarryRunPlayModeTests.VerifyCarryRunGroundAndPalmUpIK` — Passed (골반 Y축 유지, 양손 IK 접합)
+  3. `MercenaryPlayModeTests.VerifyFullMercenaryOfficeFlowAndChecklist` — Passed
+  4. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — Passed
+  5. `MovementFeedbackPlayModeTests.VerifyStageBMovementFeedbackAndStageCDepartureBoost` — Passed
+  6. **`Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback`** — Passed
+
+### 판매 금액 정합성 및 이탈/재진입 검증 근거 (`Phase2FeedbackPlayModeTests`)
+- **철제 상자 10개 전량 판매**: 실제 골드 정확히 **`150 G`** (`15 G × 10`), 투척 `10회`, 판매음 `10회`(피치 `1.00 → 1.20`), 완료 합계 팝업 `1회("+150 G")`, 최종 인벤토리 `0개` (공중 복제본 미포함).
+- **부분 판매(3개 이상) 후 이탈 → 재진입 잔여 판매**: 1차 이탈 시 완료 합계 팝업 **`0회`**(미표시), 2차 재진입 완료 시 총 보유 골드 정확히 **`150 G`** 유지, 2차 합계 팝업은 **2차 방문 판매 금액만** 정확히 표시.
+- **혼합 등급 판매(철 15G + 구리 60G + 은 90G)**: 실제 골드 **`165 G`**, 합계 팝업 **`"+165 G"`**.
+- **빈 주머니 상점 진입**: 투척 `0회`, 골드 변화 `0`, 합계 팝업 `0회`.
+- **1배속 비교 녹화 양쪽 모두**: 최종 골드 **`150 G`** 동일 확인.
+
+### 추후 선택적 Meshy 추가 모션 후보 (현재 생성·크레딧 소모 없음)
+- **`Blacksmith-BrakeSlide` (짧은 제동 스텝 클립)**: 현재는 `visualRoot` 절차적 수평 오프셋(`0.08m`)과 제동 기울임(`8°`)으로 구현됨. 실기기 플레이에서 발이 땅을 딛고 멈추는 동작을 더 강조하고 싶다면 0.25초 짧은 브레이크 스텝 클립 추가를 검토할 수 있음.
+- **`Blacksmith-CarryToss` (상자 투척 시 상체 반동 클립)**: 현재는 하단 상자·양손 IK를 안정 고정하고 상단 복제 상자 투척으로 구현됨. 추후 판매 순간 상체가 가볍게 들썩이는 짧은 상체 레이어 클립을 얹으면 타격감이 더 커질 수 있음.
 
 ### 미실행 / 실기기 미확인 항목 (명시 기록)
-- **Android 테스트 빌드 (APK/AAB)**: **미실행** (Windows Unity 배치 빌드/PlayMode 자동 테스트까지만 수행)
-- **Android 실기기 햅틱 체감 검증**: **미실행** (`MobileHapticHelper` JNI 구현 완료, 실기기 진동 세기/지원 여부 확인 필요)
-- **실기기 사운드 음량·음색 청감 검증**: **미실행** (`footstepAudioVolume=0.34`, `workPadAudioVolume=0.40`, `maxCrateChimeVolume=0.44`는 초기 가안)
-- **A vs B vs C 첫 3분 플레이 테스트 (`Blacksmith-First-3-Minutes.md` 기준)**: **미실행**
-- **Stage D 불씨 시스템**: 1차 플레이 테스트 이후로 **구현 보류**
+- **Android 테스트 빌드 (APK/AAB)**: **미실행** (Windows Unity 배치 검증 및 1배속 비교 녹화까지만 수행)
+- **Android 실기기 햅틱 체감·프레임·블렌딩 검증**: **미실행**
+- **실기기 게임 사운드 청감·음량 밸런스 검증**: **미실행** (배치 모드 MP4 녹화는 무음 비디오 트랙만 인코딩되므로, 발소리·발판음·상승 피치 판매음·완료 화음은 Unity 에디터/실기기 플레이로 직접 청취 필요)
+- **실제 터치 입력 3분 반복 플레이 테스트 (`Blacksmith-First-3-Minutes.md` 관찰 항목)**: **미실행**
 
 ---
 
-## 6. 다음 PC(회사 PC)에서 이어서 작업하는 방법
+## 6. 씬 재현 및 배치 검증 커맨드
 
-1. **Git 클론 (또는 최신 pull)**
-   ```powershell
-   git clone https://github.com/hidecst/blacksmithproject.git
-   cd blacksmithproject
-   ```
-2. **Unity Hub**: Unity 6 (**`6000.7.0f1`**)으로 프로젝트 열기
-3. **Antigravity 설정 팁**:
-   - 좌측 **Projects**에 클론한 `blacksmithproject` 폴더를 프로젝트(활성 워크스페이스)로 열어 두고, 권한 프리셋을 **`Auto`**(또는 **`Turbo`**)로 설정하면 반복 승인 팝업 없이 작업 가능합니다.
-   - Google Drive / Figma 플러그인 로그인 연결
-4. **다음 예정 작업 후보**:
-   - Stage B 실플레이/에디터 체감 튜닝 → `PrototypeConfig.asset`에서 `enableCompletionDepartureBoost = true` 켜고 Stage C 비교 테스트
-   - 필요 시 Android APK 빌드 후 실기기 햅틱·사운드·첫 3분 플레이 테스트 수행
-   - B/C 테스트 결과에 따라 Stage D(불씨 시스템) 진행 여부 또는 다음 시설(포지/상점/용병 사무소) 업그레이드 확장 진행
-
-### 배치 검증 커맨드
 ```powershell
-# 씬 재빌드 & 자동 검증
+# 1. 클론 / 풀
+git clone https://github.com/hidecst/blacksmithproject.git
+cd blacksmithproject
+
+# 2. 씬 재빌드 & 자동 검증 (P0 상점 배치 및 P3 SaleFeedbackController 포함 100% 재현)
 & "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath "<프로젝트경로>" -executeMethod BlacksmithDream.EditorTools.Stage1Verifier.RunAllVerificationsBatch -logFile verify.log
 
-# PlayMode 전체 테스트 (5종)
+# 3. PlayMode 전체 테스트 (6종)
 & "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -projectPath "<프로젝트경로>" -runTests -testPlatform PlayMode -testResults playmode_results.xml -logFile playmode.log
 ```
-
----
-
-## 7. 유지해야 할 구현 규칙 & 트러블슈팅 메모
-
-1. **Unity 배치 모드 실행 전 에디터 종료 확인**: 프로젝트가 열려 있으면 락 충돌 발생.
-2. **배치 모드 스크린샷/영상 캡처**: `-batchmode`에서 `WaitForEndOfFrame()` 대신 `Camera.targetTexture` (`720×1280` `RenderTexture` + `cam.Render()` + `ReadPixels`) 사용 (`GameHUDCanvas`는 `ScreenSpaceCamera`, `planeDistance = 1f`로 임시 전환). MP4 녹화는 `UnityEditor.Media.MediaEncoder`로 결정적 30fps 인코딩 가능.
-3. **Blender/Meshy FBX 축 규칙**: Meshy 건물/상자 FBX는 X `-90°`, Blender 발판 FBX(`MiningPad.fbx`, `UpgradePad.fbx`)는 Y `180°` 보정, 텍스처 머티리얼은 `_BaseColor = Color.white` 유지.
-4. **URP 카툰 파티클**: `MovementDustPool`은 `Sprites/Default` 알파 빌보드를 사용해 셰이더 스트리핑/투명 블렌딩 누락을 방지.
-5. **Unity 6.7 API**: `FindAnyObjectByType<T>()` / `FindObjectsByType<T>()` 사용.
-6. **테스트 후 잔여 씬 정리**: Unity TestRunner 중단 시 `Assets/InitTestScene*.unity`가 남을 수 있으므로 커밋 전 확인·삭제.

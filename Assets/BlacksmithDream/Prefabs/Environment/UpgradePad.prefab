@@ -49,6 +49,7 @@ MonoBehaviour:
   stationLabel: "\uC5C5\uADF8\uB808\uC774\uB4DC"
   overrideRadius: 1.32
   blacksmith: {fileID: 0}
+  allowSlideEntryFeedback: 0
   ringRenderer: {fileID: 4956704394970937166}
   idleRingColor: {r: 0.3, g: 0.86, b: 0.38, a: 1}
   activeRingColor: {r: 0.55, g: 1, b: 0.62, a: 1}

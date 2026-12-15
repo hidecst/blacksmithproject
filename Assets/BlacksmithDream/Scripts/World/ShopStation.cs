@@ -1,3 +1,4 @@
+using System;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
 using BlacksmithDream.Player;
@@ -5,10 +6,24 @@ using UnityEngine;
 
 namespace BlacksmithDream.World
 {
+    public struct CrateSaleCommitEvent
+    {
+        public int CrateItemIdx;
+        public int GoldPaid;
+        public int VisitTotalGold;
+        public int SaleIndexInVisit; // 0-based within current pad visit
+        public bool IsFinalSale;
+        public Vector3 CrateStartPos;
+        public Quaternion CrateStartRot;
+        public Vector3 CounterTargetPos;
+        public Vector3 PlayerWorldPos;
+    }
+
     /// <summary>
     /// 6 o'clock Equipment Shop (판매소).
     /// Automatically sells held equipment crates using BlackSmith.SellPrice table data
     /// on an independent tunable sell interval. Grants immediate gold and 0 EXP.
+    /// Single source of truth for sale transactions; emits OnCrateSaleCommitted for P3 visual/audio feedback.
     /// </summary>
     public class ShopStation : MonoBehaviour
     {
@@ -20,11 +35,15 @@ namespace BlacksmithDream.World
         [SerializeField] private Material goldCoinMaterial;
 
         public WorkPad Pad => workPad;
+        public Transform CounterReceivePoint => counterReceivePoint;
         public GameObject IronCratePrefab => ironCratePrefab;
         public Transform ProgressBarAnchor => progressBarAnchor != null ? progressBarAnchor : transform;
         public bool IsSelling { get; private set; }
         public float TickProgress01 { get; private set; }
         public int LastSoldGold { get; private set; }
+        public int CurrentVisitTotalSoldGold => _visitTotalSoldGold;
+
+        public event Action<CrateSaleCommitEvent> OnCrateSaleCommitted;
 
         private BlacksmithController _occupant;
         private SellPriceRow _activeSellRow;
@@ -32,6 +51,8 @@ namespace BlacksmithDream.World
         private float _tickTimer;
         private GameObject _activeInFlightCrate;
         private int _soldCountThisVisit;
+        private int _visitTotalSoldGold;
+        private bool _subscribedReset;
 
         private void OnEnable()
         {
@@ -40,6 +61,7 @@ namespace BlacksmithDream.World
                 workPad.OnEntered += HandlePadEntered;
                 workPad.OnExited += HandlePadExited;
             }
+            TryBindReset();
         }
 
         private void OnDisable()
@@ -49,12 +71,45 @@ namespace BlacksmithDream.World
                 workPad.OnEntered -= HandlePadEntered;
                 workPad.OnExited -= HandlePadExited;
             }
+            UnbindReset();
+        }
+
+        private void Start()
+        {
+            TryBindReset();
+        }
+
+        private void TryBindReset()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || _subscribedReset)
+                return;
+            gm.OnResetForTesting += HandleReset;
+            _subscribedReset = true;
+        }
+
+        private void UnbindReset()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !_subscribedReset)
+                return;
+            gm.OnResetForTesting -= HandleReset;
+            _subscribedReset = false;
+        }
+
+        private void HandleReset()
+        {
+            _soldCountThisVisit = 0;
+            _visitTotalSoldGold = 0;
+            LastSoldGold = 0;
+            CancelInProgressSale();
         }
 
         private void HandlePadEntered(BlacksmithController player)
         {
             _occupant = player;
             _soldCountThisVisit = 0;
+            _visitTotalSoldGold = 0;
             _entryDelayTimer = GameManager.Instance != null
                 ? GameManager.Instance.GetEffectiveSellStartDelaySeconds()
                 : 0f;
@@ -67,6 +122,7 @@ namespace BlacksmithDream.World
         {
             _occupant = null;
             _soldCountThisVisit = 0;
+            _visitTotalSoldGold = 0;
             _entryDelayTimer = 0f;
             CancelInProgressSale();
         }
@@ -87,10 +143,13 @@ namespace BlacksmithDream.World
 
         private void Update()
         {
+            if (!_subscribedReset)
+                TryBindReset();
+
             var gm = GameManager.Instance;
-            if (gm == null || _occupant == null || workPad == null || !workPad.IsOccupied)
+            if (gm == null || gm.IsGameplayInputBlocked || Time.timeScale <= 0.001f || _occupant == null || workPad == null || !workPad.IsOccupied)
             {
-                if (IsSelling)
+                if (IsSelling && (gm == null || _occupant == null || workPad == null || !workPad.IsOccupied))
                     CancelInProgressSale();
                 return;
             }
@@ -103,6 +162,8 @@ namespace BlacksmithDream.World
                 return;
             }
 
+            bool usePhase2SaleFeedback = gm.Config != null && gm.Config.enableSaleFeedback;
+
             if (_activeSellRow == null)
             {
                 _activeSellRow = FindNextSellableCrate(gm);
@@ -114,7 +175,9 @@ namespace BlacksmithDream.World
                     return;
                 }
 
-                StartSellTickVisual(gm, _activeSellRow.itemIdx);
+                // Legacy pre-launch visual runs only when P3 SaleFeedback is OFF
+                if (!usePhase2SaleFeedback)
+                    StartSellTickVisual(gm, _activeSellRow.itemIdx);
             }
 
             // Verify crate is still owned
@@ -133,16 +196,50 @@ namespace BlacksmithDream.World
             {
                 float remainder = _tickTimer - sellTick;
 
-                // Atomic commit: consume 1 crate -> pay SellPrice.GoldCnt -> 0 EXP (per BlackSmith.SellPrice spec)
-                if (gm.Inventory.TryConsumeItem(_activeSellRow.itemIdx, 1))
+                // Capture visual origin right BEFORE consuming the crate from inventory
+                int soldCrateIdx = _activeSellRow.itemIdx;
+                int goldPaid = _activeSellRow.goldCnt;
+                Vector3 crateStartPos = _occupant.GetTopCarriedCrateWorldPos();
+                Quaternion crateStartRot = _occupant.GetTopCarriedCrateWorldRot();
+                Vector3 counterTargetPos = counterReceivePoint != null
+                    ? counterReceivePoint.position
+                    : transform.position + Vector3.up * 1.0f;
+                Vector3 playerWorldPos = _occupant.transform.position;
+
+                // Atomic commit: consume 1 crate -> pay SellPrice.GoldCnt -> 0 EXP (exact same economy!)
+                bool committed = false;
+                if (gm.Inventory.TryConsumeItem(soldCrateIdx, 1))
                 {
+                    committed = true;
+                    int saleIndexZeroBased = _soldCountThisVisit;
                     _soldCountThisVisit++;
-                    int goldPaid = _activeSellRow.goldCnt;
+
                     if (goldPaid > 0)
                     {
                         gm.Inventory.AddGold(goldPaid);
                         LastSoldGold = goldPaid;
-                        SpawnGoldCoinVisual(_occupant.OreSpawnPoint);
+                        _visitTotalSoldGold += goldPaid;
+                        if (!usePhase2SaleFeedback)
+                            SpawnGoldCoinVisual(_occupant.OreSpawnPoint);
+                    }
+
+                    var nextSellAfterCommit = FindNextSellableCrate(gm);
+                    bool isFinalSale = nextSellAfterCommit == null;
+
+                    if (usePhase2SaleFeedback)
+                    {
+                        OnCrateSaleCommitted?.Invoke(new CrateSaleCommitEvent
+                        {
+                            CrateItemIdx = soldCrateIdx,
+                            GoldPaid = goldPaid,
+                            VisitTotalGold = _visitTotalSoldGold,
+                            SaleIndexInVisit = saleIndexZeroBased,
+                            IsFinalSale = isFinalSale,
+                            CrateStartPos = crateStartPos,
+                            CrateStartRot = crateStartRot,
+                            CounterTargetPos = counterTargetPos,
+                            PlayerWorldPos = playerWorldPos
+                        });
                     }
                 }
 
@@ -155,11 +252,12 @@ namespace BlacksmithDream.World
                     _activeSellRow = nextSell;
                     _tickTimer = Mathf.Min(remainder, sellTick * 0.5f);
                     TickProgress01 = Mathf.Clamp01(_tickTimer / sellTick);
-                    StartSellTickVisual(gm, _activeSellRow.itemIdx);
+                    if (!usePhase2SaleFeedback)
+                        StartSellTickVisual(gm, _activeSellRow.itemIdx);
                 }
                 else
                 {
-                    if (_soldCountThisVisit > 0)
+                    if (committed && _soldCountThisVisit > 0)
                     {
                         _occupant.ReserveDepartureBoost(workPad);
                         _soldCountThisVisit = 0;

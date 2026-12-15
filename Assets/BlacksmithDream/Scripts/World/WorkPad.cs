@@ -19,6 +19,7 @@ namespace BlacksmithDream.World
         [SerializeField] private string stationLabel = "WorkPad";
         [SerializeField] private float overrideRadius = -1f;
         [SerializeField] private BlacksmithController blacksmith;
+        [SerializeField] private bool allowSlideEntryFeedback = true;
 
         [Header("Visual Feedback")]
         [SerializeField] private Renderer ringRenderer;
@@ -30,10 +31,12 @@ namespace BlacksmithDream.World
         public bool IsOccupied { get; private set; }
         public BlacksmithController CurrentOccupant => IsOccupied ? blacksmith : null;
 
-        // Public inspectors for automated verification (3.4)
+        // Public inspectors for automated verification (3.4 + P2)
         public bool IsPressAnimating => _isPressAnimating;
         public float CurrentVisualScaleMultiplier => _currentVisualScaleMult;
         public int EntryFeedbackCount { get; private set; }
+        public int SlideEntryCount { get; private set; }
+        public bool AllowSlideEntryFeedback => allowSlideEntryFeedback;
 
         public event Action<BlacksmithController> OnEntered;
         public event Action<BlacksmithController> OnExited;
@@ -110,6 +113,7 @@ namespace BlacksmithDream.World
             RestoreVisualScaleImmediately();
             _lastFeedbackUnscaledTime = -10f;
             EntryFeedbackCount = 0;
+            SlideEntryCount = 0;
         }
 
         private void CacheVisualChildren()
@@ -184,17 +188,36 @@ namespace BlacksmithDream.World
             _lastFeedbackUnscaledTime = Time.unscaledTime;
             EntryFeedbackCount++;
 
-            // 1) Visual-only 95% press & recover (0.16s unscaled)
-            _pressTargetScale = cfg != null ? Mathf.Clamp(cfg.workPadPressScale, 0.85f, 1.0f) : 0.95f;
+            // P2: Check high-speed slide entry on normal work pads (Mine/Forge/Shop — never on modal pads!)
+            bool triggerSlide = false;
+            if (cfg != null && cfg.enablePadSlideFeedback && allowSlideEntryFeedback && blacksmith != null)
+            {
+                float minSlideSpeed = Mathf.Max(0.5f, cfg.moveSpeed * Mathf.Clamp01(cfg.padSlideMinSpeedRatio));
+                if (blacksmith.CurrentRealSpeed >= minSlideSpeed)
+                    triggerSlide = true;
+            }
+
+            // 1) Visual-only press & recover (95% normal, 92% on P2 slide entry, 0.16s unscaled)
+            float desiredPress = triggerSlide && cfg != null
+                ? Mathf.Clamp(cfg.padSlidePressScale, 0.85f, 1.0f)
+                : (cfg != null ? Mathf.Clamp(cfg.workPadPressScale, 0.85f, 1.0f) : 0.95f);
+            _pressTargetScale = desiredPress;
             _pressDuration = cfg != null ? Mathf.Clamp(cfg.workPadPressDuration, 0.06f, 0.35f) : 0.16f;
             _pressElapsedUnscaled = 0f;
             _isPressAnimating = true;
             ApplyVisualScaleMultiplier(Mathf.Lerp(1f, _pressTargetScale, 0.5f));
 
-            // 2) Short landing dust ring
-            MovementDustPool.GetOrCreate().EmitPadLandingDust(transform.position, GetEffectiveRadius());
+            // 2) Short landing dust ring (+ expanding ground shockwave ring on P2 slide entry)
+            var dustPool = MovementDustPool.GetOrCreate();
+            dustPool.EmitPadLandingDust(transform.position, GetEffectiveRadius());
+            if (triggerSlide)
+            {
+                SlideEntryCount++;
+                dustPool.EmitPadShockwave(transform.position, GetEffectiveRadius(), cfg.padShockwaveLifetime);
+                blacksmith.TriggerPadSlideEntry(blacksmith.CurrentHorizontalVelocity);
+            }
 
-            // 3) Crisp tactile thud SFX
+            // 3) Crisp tactile thud SFX (single playback — never duplicated!)
             float vol = cfg != null ? cfg.workPadAudioVolume : 0.40f;
             MovementFeedbackAudio.GetOrCreate().PlayPadImpact(vol);
 

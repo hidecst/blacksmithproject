@@ -555,12 +555,21 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(hud, "mineBadgeGradient", badgeGrad);
             SetPrivateField(hud, "oreCountText", oreText);
             SetPrivateField(hud, "crateCountText", crateText);
+            SetPrivateField(hud, "goldPanelRect", goldOuter.rectTransform);
             SetPrivateField(hud, "goldAmountText", goldAmountText);
             SetPrivateField(hud, "goalStatusText", goalText);
             SetPrivateField(hud, "goalBannerBg", statusBg);
             SetPrivateField(hud, "resetTestButton", resetBtnInst.Button);
             SetPrivateField(hud, "mineStation", mine);
             SetPrivateField(hud, "forgeStation", forge);
+
+            // 11. P3 CONTINUOUS SALE FEEDBACK CONTROLLER (pooled crate throws, HUD coin absorption & visit total popup)
+            var saleFx = canvasGo.AddComponent<SaleFeedbackController>();
+            SetPrivateField(saleFx, "shopStation", shop);
+            SetPrivateField(saleFx, "hudController", hud);
+            SetPrivateField(saleFx, "hudCanvas", canvas);
+            SetPrivateField(saleFx, "hudCanvasRect", canvasRect);
+            SetPrivateField(saleFx, "coinCircleSprite", circleSprite);
         }
 
         private static void BuildExpeditionHudWidget(

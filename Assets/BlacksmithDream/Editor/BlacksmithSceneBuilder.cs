@@ -271,6 +271,30 @@ namespace BlacksmithDream.EditorTools
             Debug.Log("[BlacksmithSceneBuilder] Stage 1 prototype scene built successfully.");
         }
 
+        [MenuItem("BlacksmithDream/Presets/Phase 2 Feedback — Comparison ON")]
+        public static void EnablePhase2FeedbackPresetMenu()
+        {
+            var cfg = LoadOrCreateConfig();
+            cfg.enableEnhancedStackInertia = true;
+            cfg.enablePadSlideFeedback = true;
+            cfg.enableSaleFeedback = true;
+            EditorUtility.SetDirty(cfg);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[BlacksmithSceneBuilder] Applied Phase 2 Feedback Comparison Preset (P1/P2/P3 ON; Stage B ON; Stage C unchanged).");
+        }
+
+        [MenuItem("BlacksmithDream/Presets/Phase 2 Feedback — Baseline Stage B Only (OFF)")]
+        public static void DisablePhase2FeedbackPresetMenu()
+        {
+            var cfg = LoadOrCreateConfig();
+            cfg.enableEnhancedStackInertia = false;
+            cfg.enablePadSlideFeedback = false;
+            cfg.enableSaleFeedback = false;
+            EditorUtility.SetDirty(cfg);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[BlacksmithSceneBuilder] Restored Baseline Stage B Preset (P1/P2/P3 OFF; Stage B ON; Stage C unchanged).");
+        }
+
         public static void BuildStage1SceneBatch()
         {
             BuildStage1SceneInternal();
@@ -918,6 +942,8 @@ namespace BlacksmithDream.EditorTools
             var upgradePad = root.AddComponent<FacilityUpgradePad>();
             SetPrivateField(upgradePad, "facilityId", "Mine");
             SetPrivateField(upgradePad, "workPad", pad);
+            // Modal-opening UpgradePad keeps normal entry feedback without slide skid
+            SetPrivateField(pad, "allowSlideEntryFeedback", false);
 
             var saved = PrefabUtility.SaveAsPrefabAsset(root, UpgradePadPrefabPath);
             Object.DestroyImmediate(root);
@@ -1478,13 +1504,9 @@ namespace BlacksmithDream.EditorTools
 
             Vector2 mineFront = mineCenter + new Vector2(0f, 2.75f);
             Vector2 forgeFront = forgePad + new Vector2(0f, 2.65f);
-            Vector2 shopFront = shopPad + new Vector2(0f, 2.15f);
+            // P0: 6 o'clock Shop sits SOUTH (-Z) of ShopWorkPad so players walk straight from Central Plaza onto the pad!
+            Vector2 shopFront = shopPad + new Vector2(0f, -2.20f);
             Vector2 mercFront = mercPad + new Vector2(0f, 2.45f);
-
-            // Graceful symmetric bypass paths around the 6 o'clock Shop (which sits at 12 o'clock of the 6 o'clock pad)
-            Vector2 plazaSouth = new Vector2(0f, -3.2f);
-            Vector2 shopBypassWest = new Vector2(-2.65f, shopPad.y + 2.55f);
-            Vector2 shopBypassEast = new Vector2(2.65f, shopPad.y + 2.55f);
 
             for (int y = 0; y < res; y++)
             {
@@ -1514,12 +1536,9 @@ namespace BlacksmithDream.EditorTools
                     dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, mercPad) - 1.25f);
                     dirtDist = Mathf.Min(dirtDist, DistToSegment(p, mercPad, mercFront) - 1.35f);
 
-                    // Curved bypass walkways from Central Plaza around both sides of 6 o'clock Shop down to 6 o'clock pad
-                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, plazaSouth, shopBypassWest) - 1.05f);
-                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, shopBypassWest, shopPad) - 1.15f);
-                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, plazaSouth, shopBypassEast) - 1.05f);
-                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, shopBypassEast, shopPad) - 1.15f);
-                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, shopPad, shopFront) - 1.25f);
+                    // Straight unobstructed southern dirt road from Central Plaza directly onto 6 o'clock Shop pad
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, Vector2.zero, shopPad) - 1.30f);
+                    dirtDist = Mathf.Min(dirtDist, DistToSegment(p, shopPad, shopFront) - 1.35f);
 
                     // Rounded dirt clearings beneath all WorkPads (including dual 12 o'clock Mine & Upgrade pads)
                     dirtDist = Mathf.Min(dirtDist, Vector2.Distance(p, minePad) - 1.95f);
@@ -1831,6 +1850,7 @@ namespace BlacksmithDream.EditorTools
                     SetPrivateField(upWorkPad, "stationLabel", "업그레이드");
                     SetPrivateField(upWorkPad, "overrideRadius", MineDualPadRadius);
                     SetPrivateField(upWorkPad, "blacksmith", blacksmith);
+                    SetPrivateField(upWorkPad, "allowSlideEntryFeedback", false);
                 }
 
                 upgradePadComp = upgradePadGo.GetComponent<FacilityUpgradePad>();
@@ -1944,26 +1964,28 @@ namespace BlacksmithDream.EditorTools
         private static ShopStation BuildShopStation(PaletteMaterials mats, PrototypeConfig config, BlacksmithController blacksmith, GameObject ironCratePrefab, GameObject shopLv01Prefab)
         {
             var stationGo = new GameObject("ShopStation_6OClock");
-            // Placed directly at 12 o'clock (+Z) of the 6 o'clock pad facing South (180 deg) for full front display counter & zero pad occlusion
-            stationGo.transform.position = config.shopPadPosition + new Vector3(0f, 0f, 2.55f);
+            // P0: Place Shop building SOUTH (-Z) of ShopWorkPad facing NORTH (+Z, yaw=0) so ShopWorkPad sits unobstructed between Central Plaza and Shop!
+            stationGo.transform.position = config.shopPadPosition + new Vector3(0f, 0f, -2.55f);
 
-            // Upgradeable Visual child (Shop-Lv01 stall with striped awning, helmet & shield display)
+            // Upgradeable Visual child (Shop-Lv01 stall facing North toward pad & plaza)
             var visualMount = AttachUpgradeableVisualMount(stationGo, "Shop", shopLv01Prefab, config.shopLv01Yaw);
             if (shopLv01Prefab == null)
             {
                 CreatePrimNoCol(PrimitiveType.Cube, "ShopCounterBase", visualMount, new Vector3(0f, 0.48f, 0f), new Vector3(3.2f, 0.96f, 1.25f), mats.Wood);
-                CreatePrimNoCol(PrimitiveType.Cube, "AwningMain", visualMount, new Vector3(0f, 1.85f, -0.35f), new Vector3(3.55f, 0.22f, 1.55f), mats.BannerRed, Quaternion.Euler(14f, 0f, 0f));
+                CreatePrimNoCol(PrimitiveType.Cube, "AwningMain", visualMount, new Vector3(0f, 1.85f, 0.35f), new Vector3(3.55f, 0.22f, 1.55f), mats.BannerRed, Quaternion.Euler(-14f, 0f, 0f));
             }
 
+            // Counter target sits on the North side (+Z) facing ShopWorkPad for crisp crate throw landings
             var counterReceive = new GameObject("CounterReceivePoint");
             counterReceive.transform.SetParent(stationGo.transform, false);
-            counterReceive.transform.localPosition = new Vector3(0f, 1.05f, -0.45f);
+            counterReceive.transform.localPosition = new Vector3(0f, 1.08f, 0.55f);
 
             var progressAnchor = new GameObject("ProgressBarAnchor");
             progressAnchor.transform.SetParent(stationGo.transform, false);
             progressAnchor.transform.localPosition = new Vector3(0f, 0f, 0f);
 
             var pad = CreateCommonWorkPad(stationGo.transform, "ShopWorkPad", "판매소", config.shopPadPosition, mats, blacksmith, config.workPadRadius);
+            SetPrivateField(pad, "allowSlideEntryFeedback", true);
 
             var shop = stationGo.AddComponent<ShopStation>();
             SetPrivateField(shop, "workPad", pad);
@@ -1989,8 +2011,9 @@ namespace BlacksmithDream.EditorTools
                 CreatePrimNoCol(PrimitiveType.Cube, "TerracottaRoof", visualMount, new Vector3(0.10f, 2.46f, 0f), new Vector3(3.15f, 0.36f, 3.45f), mats.RoofTerracotta, Quaternion.Euler(0f, 0f, 14f));
             }
 
-            // Common WorkPad at 3 o'clock (preserved unchanged)
+            // Common WorkPad at 3 o'clock (modal-opening pad keeps normal feedback without slide skid)
             var pad = CreateCommonWorkPad(stationGo.transform, "MercenaryWorkPad", "용병소", config.mercenaryPadPosition, mats, blacksmith, config.workPadRadius);
+            SetPrivateField(pad, "allowSlideEntryFeedback", false);
 
             // World-Space Radial Progress Gauge & TMP Outlined Status Label on top of the pad (above InnerStone top y=0.135)
             var padCanvasGo = new GameObject("MercenaryPadGaugeCanvas");

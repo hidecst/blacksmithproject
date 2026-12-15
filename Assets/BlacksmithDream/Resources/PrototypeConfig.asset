@@ -64,7 +64,7 @@ MonoBehaviour:
   minePadPosition: {x: -1.75, y: 0, z: 6.5}
   mineUpgradePadPosition: {x: 1.75, y: 0, z: 6.5}
   forgePadPosition: {x: -6.5, y: 0, z: 0}
-  shopPadPosition: {x: 0, y: 0, z: -8.4}
+  shopPadPosition: {x: 0, y: 0, z: -6.2}
   workPadRadius: 1.45
   mineLv01TargetHeight: 3.2
   forgeLv01TargetHeight: 3.45
@@ -72,5 +72,5 @@ MonoBehaviour:
   mercenaryLv01TargetHeight: 3.45
   mineLv01Yaw: 180
   forgeLv01Yaw: 180
-  shopLv01Yaw: 180
+  shopLv01Yaw: 0
   mercenaryLv01Yaw: 180
