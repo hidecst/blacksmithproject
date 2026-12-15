@@ -389,51 +389,52 @@ namespace BlacksmithDream.Data
         [Tooltip("구루마 상시 장착 모드 (true: 대장장이가 항상 뒤에서 구루마를 끌고 다니며 광석/상자를 구루마에 적재)")]
         public bool useHandCartMode = true;
 
-        [Tooltip("구루마 Lv01 목표 전체 길이 (m, 1.90m 대장장이 기준 손잡이 포함 약 1.95m)")]
-        public float cartLv01TargetLength = 1.95f;
+        [Tooltip("구루마 Lv01 목표 전체 길이 (m, 1.90m 대장장이가 손잡이 사이에 여유 있게 설 수 있도록 2.15m)")]
+        [Range(1.5f, 2.8f)]
+        public float cartLv01TargetLength = 2.15f;
 
-        [Tooltip("구루마 가로폭 배율 (바퀴 축 로컬 X 방향만 확장해 바퀴 원형을 유지하면서 손잡이를 Prime-Grip 손바닥 위치 ±0.27m 및 허리 바깥으로 정렬)")]
-        [Range(0.9f, 1.6f)]
-        public float cartLv01WidthMultiplier = 1.32f;
+        [Tooltip("구루마 가로폭 배율 (바퀴 원형 유지하며 두 손잡이 간격을 ±0.35m로 넓혀 대장장이가 손잡이 사이에 위치하도록 확보)")]
+        [Range(0.9f, 2.2f)]
+        public float cartLv01WidthMultiplier = 1.56f;
 
-        [Tooltip("구루마 주행 시 손잡이 들림 각도 (도, 양수 = 앞손잡이를 위로 들어 Prime-Grip 손바닥 높이 ~0.69m에 맞춤, 바퀴는 지면 Y=0 유지)")]
+        [Tooltip("구루마 주행 시 손잡이 들림 각도 (도, 양수 = 앞손잡이를 위로 들어 자연스러운 허리·허벅지 옆 높이 ~0.74m에 맞춤, 바퀴는 지면 Y=0 유지)")]
         [Range(0f, 25f)]
         public float cartPullPitchUpDegrees = 11.5f;
 
-        [Tooltip("구루마 손잡이 중심 기준점 오프셋 (대장장이 루트 로컬 좌표, Y는 지면 0 고정 — Prime-Grip 손바닥 중심 Z=-0.28m 기준)")]
-        public Vector3 cartHandleAnchorLocalOffset = new Vector3(0f, 0f, -0.28f);
+        [Tooltip("구루마 손잡이 중심 기준점 오프셋 (대장장이 루트 로컬 좌표, Y는 지면 0 고정 — +Z로 설정해 캐릭터가 두 손잡이 사이에 서고 팔이 뒤로 젖혀지지 않도록 배치)")]
+        public Vector3 cartHandleAnchorLocalOffset = new Vector3(0f, 0f, 0.08f);
 
-        [Tooltip("급회전 시 구루마 최대 추종 꺾임각 (도, 양팔 가동 범위 유지 및 몸통 관통 방지 상한)")]
+        [Tooltip("급회전 시 구루마 최대 추종 꺾임각 (도, 손잡이 사이에 선 캐릭터와 간섭 없이 자연 추종하는 상한)")]
         [Range(0f, 35f)]
-        public float cartMaxTrailYawDegrees = 12f;
+        public float cartMaxTrailYawDegrees = 10f;
 
         [Tooltip("구루마 추종 회전 복원 속도")]
-        public float cartTrailFollowSpeed = 11f;
+        public float cartTrailFollowSpeed = 12f;
 
         [Tooltip("구루마 바퀴 회전 반경 (m, 0 이하이면 바퀴 메시 경계에서 자동 계산)")]
         public float cartWheelRadiusOverride = -1f;
 
-        [Tooltip("손잡이 접촉 중심 대비 왼손/오른손 손목(Wrist) IK 위치 오프셋 (구루마 로컬 기준 — 손목 본 원점과 손바닥 파지 중심 분리, Prime-Grip 실측 기반)")]
-        public Vector3 cartLeftWristLocalOffset = new Vector3(0.025f, 0.130f, -0.030f);
-        public Vector3 cartRightWristLocalOffset = new Vector3(-0.025f, 0.130f, -0.030f);
+        [Tooltip("손잡이 접촉 중심 대비 왼손/오른손 손목(Wrist) IK 위치 오프셋 (구루마 로컬 기준 — 손목 본 원점과 손바닥 파지 중심 분리)")]
+        public Vector3 cartLeftWristLocalOffset = new Vector3(0.018f, 0.105f, -0.020f);
+        public Vector3 cartRightWristLocalOffset = new Vector3(-0.018f, 0.105f, -0.020f);
 
         [Tooltip("구루마 손잡이 왼손/오른손 IK 목표 회전 오일러각 (구루마 로컬 기준 — 손바닥 안쪽 밀착, 손가락 아래로 감쌈, 엄지 손잡이 축 전방 정렬)")]
         public Vector3 cartLeftHandGripLocalEuler = new Vector3(78.5f, 0f, 92f);
         public Vector3 cartRightHandGripLocalEuler = new Vector3(78.5f, 0f, -92f);
 
-        [Tooltip("구루마 손잡이 파지 시 좌/우 팔꿈치 힌트 위치 (대장장이 루트 로컬 좌표 — Prime-Grip 자연 팔꿈치 위치 기준 미세 보조)")]
-        public Vector3 cartLeftElbowHintLocalPos = new Vector3(-0.34f, 1.00f, -0.24f);
-        public Vector3 cartRightElbowHintLocalPos = new Vector3(0.34f, 1.00f, -0.24f);
+        [Tooltip("구루마 손잡이 파지 시 좌/우 팔꿈치 힌트 위치 (대장장이 루트 로컬 좌표 — 몸통 옆 Z=0 부근으로 유도해 팔이 뒤로 젖혀지지 않게 유지)")]
+        public Vector3 cartLeftElbowHintLocalPos = new Vector3(-0.42f, 0.94f, 0.00f);
+        public Vector3 cartRightElbowHintLocalPos = new Vector3(0.42f, 0.94f, 0.00f);
 
-        [Tooltip("구루마 양손 IK 위치 / 회전 / 팔꿈치 힌트 가중치 (Prime-Grip 클립 자세를 보존하며 최소 보정)")]
+        [Tooltip("구루마 양손 IK 위치 / 회전 / 팔꿈치 힌트 가중치 (캐릭터가 손잡이 사이에서 팔을 자연스럽게 내려 잡도록 유지)")]
         [Range(0f, 1f)]
-        public float cartHandIkPositionWeight = 0.88f;
+        public float cartHandIkPositionWeight = 1.00f;
         [Range(0f, 1f)]
-        public float cartHandIkRotationWeight = 0.45f;
+        public float cartHandIkRotationWeight = 0.92f;
         [Range(0f, 1f)]
-        public float cartElbowHintWeight = 0.25f;
+        public float cartElbowHintWeight = 0.78f;
 
-        [Tooltip("구루마 상체 파지 Avatar Mask 레이어 가중치 (Prime-Grip Idle/Run 클립 직접 재생 시 기본 0, 필요 시 추가 상체 고정 블렌드용)")]
+        [Tooltip("구루마 상체 파지 Avatar Mask 레이어 가중치 (Base Layer에서 CartPullIdle/Run 직접 재생 시 기본 0)")]
         [Range(0f, 1f)]
         public float cartUpperBodyLayerWeight = 0.0f;
 

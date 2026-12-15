@@ -225,9 +225,9 @@ namespace BlacksmithDream.Player
             if (!_armReachCached)
                 CacheAnimatorLayerAndArmBones();
 
-            float posWeight = cfg != null ? Mathf.Clamp01(cfg.cartHandIkPositionWeight) : 0.88f;
-            float rotWeight = cfg != null ? Mathf.Clamp01(cfg.cartHandIkRotationWeight) : 0.45f;
-            float elbowWeight = cfg != null ? Mathf.Clamp01(cfg.cartElbowHintWeight) : 0.25f;
+            float posWeight = cfg != null ? Mathf.Clamp01(cfg.cartHandIkPositionWeight) : 1.00f;
+            float rotWeight = cfg != null ? Mathf.Clamp01(cfg.cartHandIkRotationWeight) : 0.92f;
+            float elbowWeight = cfg != null ? Mathf.Clamp01(cfg.cartElbowHintWeight) : 0.78f;
 
             // Compute both handles in the exact same frame using Cart's unscaled root rotation (never raw FBX scale)
             Quaternion cartRot = cart.transform.rotation;
@@ -236,8 +236,8 @@ namespace BlacksmithDream.Player
 
             // Separate wrist bone origin from geometric palm contact center so the chunky fist wraps the cylinder
             // instead of impaling the wrist/forearm on the shaft.
-            Vector3 leftWristOffset = cfg != null ? cfg.cartLeftWristLocalOffset : new Vector3(0.025f, 0.130f, -0.030f);
-            Vector3 rightWristOffset = cfg != null ? cfg.cartRightWristLocalOffset : new Vector3(-0.025f, 0.130f, -0.030f);
+            Vector3 leftWristOffset = cfg != null ? cfg.cartLeftWristLocalOffset : new Vector3(0.018f, 0.105f, -0.020f);
+            Vector3 rightWristOffset = cfg != null ? cfg.cartRightWristLocalOffset : new Vector3(-0.018f, 0.105f, -0.020f);
 
             Vector3 leftWristTarget = leftHandlePos + cartRot * leftWristOffset;
             Vector3 rightWristTarget = rightHandlePos + cartRot * rightWristOffset;
@@ -267,11 +267,11 @@ namespace BlacksmithDream.Player
             _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, rotWeight);
             _animator.SetIKRotation(AvatarIKGoal.RightHand, rightRot);
 
-            // Place elbow hints relative to the Blacksmith's torso/visual orientation so elbows bend naturally
-            // beside and slightly behind the waist without flaring out or crossing inward.
+            // Place elbow hints beside the torso (Z ≈ 0) so arms hang naturally down/slightly forward onto
+            // the widened handles instead of bending backward behind the waist.
             Transform hintSpace = controller.transform;
-            Vector3 lHintLocal = cfg != null ? cfg.cartLeftElbowHintLocalPos : new Vector3(-0.34f, 1.00f, -0.24f);
-            Vector3 rHintLocal = cfg != null ? cfg.cartRightElbowHintLocalPos : new Vector3(0.34f, 1.00f, -0.24f);
+            Vector3 lHintLocal = cfg != null ? cfg.cartLeftElbowHintLocalPos : new Vector3(-0.42f, 0.94f, 0.00f);
+            Vector3 rHintLocal = cfg != null ? cfg.cartRightElbowHintLocalPos : new Vector3(0.42f, 0.94f, 0.00f);
             Vector3 slideOffset = controller.CurrentVisualSlideOffsetWorld;
             Vector3 lHintWorld = hintSpace.TransformPoint(lHintLocal) + slideOffset;
             Vector3 rHintWorld = hintSpace.TransformPoint(rHintLocal) + slideOffset;

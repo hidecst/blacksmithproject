@@ -936,16 +936,16 @@ namespace BlacksmithDream.EditorTools
                 }
             }
 
-            // Uniformly scale Cart Lv01 along its +Z length to match 1.90m Blacksmith (~1.95m total length including handles),
-            // and widen ONLY along local X (the wheel axle) so wheels remain 100% circular while handle shafts clear the waist cleanly.
-            float targetLen = config != null && config.cartLv01TargetLength > 0.5f ? config.cartLv01TargetLength : 1.95f;
-            float widthMult = config != null ? Mathf.Clamp(config.cartLv01WidthMultiplier, 0.9f, 1.6f) : 1.32f;
+            // Uniformly scale Cart Lv01 along its +Z length (~2.15m) and widen along local X (the wheel axle, ~1.56x)
+            // so wheels stay 100% circular while the two handle shafts sit comfortably wide (±0.35m) around the Blacksmith.
+            float targetLen = config != null && config.cartLv01TargetLength > 0.5f ? config.cartLv01TargetLength : 2.15f;
+            float widthMult = config != null ? Mathf.Clamp(config.cartLv01WidthMultiplier, 0.9f, 2.2f) : 1.56f;
             float rawLen = rawBounds.size.z > 0.0005f ? rawBounds.size.z : Mathf.Max(rawBounds.size.z, rawBounds.size.x);
             float uniformScale = rawLen > 0.0005f ? (targetLen / rawLen) : 1.9f;
             modelInst.transform.localScale = new Vector3(uniformScale * widthMult, uniformScale, uniformScale);
 
             // Pitch the 2-wheeled cart slightly nose-up around its X axis (-pitchUp deg in Unity left-handed X)
-            // so the wooden handles lift cleanly into the Blacksmith's Prime-Grip palm height (~0.69m) while wheels stay flush at Y=0!
+            // so the wooden handles sit cleanly at relaxed side-grip height (~0.74m) while wheels stay flush at Y=0!
             float pitchUpDeg = config != null ? Mathf.Clamp(config.cartPullPitchUpDegrees, 0f, 25f) : 11.5f;
             if (pitchUpDeg > 0.1f)
                 modelInst.transform.localRotation = Quaternion.Euler(-pitchUpDeg, 0f, 0f) * modelInst.transform.localRotation;
@@ -1042,6 +1042,8 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(cartCtrl, "levelVisualPrefabs", levelSlots);
             SetPrivateField(cartCtrl, "currentVisualLevel", 1);
             SetPrivateField(cartCtrl, "wheelSpinLocalAxis", wheelSpinLocalAxis);
+            SetPrivateField(cartCtrl, "bakedTargetLength", targetLen);
+            SetPrivateField(cartCtrl, "bakedWidthMultiplier", widthMult);
             SetPrivateField(cartCtrl, "fallbackOrePrefab", fallbackOrePrefab);
             SetPrivateField(cartCtrl, "fallbackCratePrefab", fallbackCratePrefab);
             cartCtrl.BindAnchorsFromActiveVisual();

@@ -34,7 +34,9 @@ namespace BlacksmithDream.Player
         [SerializeField] private Transform cargoSocket;
         [SerializeField] private Vector3 wheelSpinLocalAxis = Vector3.right;
         [SerializeField] private float measuredWheelRadius = 0.34f;
-        [SerializeField] private Vector3 handleMidpointLocalXZ = new Vector3(0f, 0f, 0.85f);
+        [SerializeField] private Vector3 handleMidpointLocalXZ = new Vector3(0f, 0f, 0.98f);
+        [SerializeField] private float bakedTargetLength = 2.15f;
+        [SerializeField] private float bakedWidthMultiplier = 1.56f;
 
         [Header("Fallback Prefabs")]
         [SerializeField] private GameObject fallbackOrePrefab;
@@ -73,6 +75,15 @@ namespace BlacksmithDream.Player
 
         private Transform _oreZoneRoot;
         private Transform _crateZoneRoot;
+        private Transform _bakedModelTransform;
+        private Vector3 _bakedModelLocalPos;
+        private Vector3 _bakedModelLocalScale;
+        private Vector3 _bakedLeftHandleLocalPos;
+        private Vector3 _bakedRightHandleLocalPos;
+        private Vector3 _bakedCargoLocalPos;
+        private bool _bakedVisualCaptured;
+        private float _appliedLength = -1f;
+        private float _appliedWidthMult = -1f;
 
         private readonly List<Transform> _crateVisuals = new List<Transform>();
         private readonly List<int> _crateVisualItemIds = new List<int>();
@@ -191,6 +202,9 @@ namespace BlacksmithDream.Player
 
             _oreZoneRoot = null;
             _crateZoneRoot = null;
+            _bakedVisualCaptured = false;
+            _appliedLength = -1f;
+            _appliedWidthMult = -1f;
             _crateVisuals.Clear();
             _crateVisualItemIds.Clear();
             _cratePopTimers.Clear();
@@ -226,6 +240,72 @@ namespace BlacksmithDream.Player
             leftHandHandle = FindChildRecursive(visualMount, "LeftHandHandle") ?? leftHandHandle;
             rightHandHandle = FindChildRecursive(visualMount, "RightHandHandle") ?? rightHandHandle;
             cargoSocket = FindChildRecursive(visualMount, "CargoSocket") ?? cargoSocket;
+
+            if (!_bakedVisualCaptured)
+            {
+                _bakedModelTransform = FindChildRecursive(visualMount, "Model");
+                if (_bakedModelTransform != null)
+                {
+                    _bakedModelLocalPos = _bakedModelTransform.localPosition;
+                    _bakedModelLocalScale = _bakedModelTransform.localScale;
+                }
+                if (leftHandHandle != null) _bakedLeftHandleLocalPos = leftHandHandle.localPosition;
+                if (rightHandHandle != null) _bakedRightHandleLocalPos = rightHandHandle.localPosition;
+                if (cargoSocket != null) _bakedCargoLocalPos = cargoSocket.localPosition;
+                _bakedVisualCaptured = _bakedModelTransform != null;
+                _appliedLength = bakedTargetLength > 0.5f ? bakedTargetLength : 2.15f;
+                _appliedWidthMult = bakedWidthMultiplier > 0.5f ? bakedWidthMultiplier : 1.56f;
+            }
+
+            if (leftHandHandle != null && rightHandHandle != null)
+            {
+                Vector3 lLocal = transform.InverseTransformPoint(leftHandHandle.position);
+                Vector3 rLocal = transform.InverseTransformPoint(rightHandHandle.position);
+                Vector3 mid = (lLocal + rLocal) * 0.5f;
+                handleMidpointLocalXZ = new Vector3(mid.x, 0f, mid.z);
+            }
+
+            if (wheelLeft != null)
+            {
+                var mr = wheelLeft.GetComponentInChildren<MeshRenderer>(true);
+                if (mr != null && mr.bounds.size.y > 0.05f)
+                    measuredWheelRadius = mr.bounds.size.y * 0.5f;
+            }
+        }
+
+        private void ApplyLiveConfigDimensionsIfChanged(PrototypeConfig cfg)
+        {
+            if (cfg == null || !_bakedVisualCaptured || _bakedModelTransform == null)
+                return;
+
+            float targetLen = Mathf.Clamp(cfg.cartLv01TargetLength, 1.2f, 3.0f);
+            float targetWidth = Mathf.Clamp(cfg.cartLv01WidthMultiplier, 0.8f, 2.4f);
+            if (Mathf.Abs(targetLen - _appliedLength) < 0.002f && Mathf.Abs(targetWidth - _appliedWidthMult) < 0.002f)
+                return;
+
+            float baseLen = bakedTargetLength > 0.5f ? bakedTargetLength : 2.15f;
+            float baseWidth = bakedWidthMultiplier > 0.5f ? bakedWidthMultiplier : 1.56f;
+            float sL = targetLen / baseLen;
+            float sX = sL * (targetWidth / baseWidth);
+
+            _bakedModelTransform.localScale = new Vector3(
+                _bakedModelLocalScale.x * sX,
+                _bakedModelLocalScale.y * sL,
+                _bakedModelLocalScale.z * sL);
+            _bakedModelTransform.localPosition = new Vector3(
+                _bakedModelLocalPos.x * sX,
+                _bakedModelLocalPos.y * sL,
+                _bakedModelLocalPos.z * sL);
+
+            if (leftHandHandle != null)
+                leftHandHandle.localPosition = new Vector3(_bakedLeftHandleLocalPos.x * sX, _bakedLeftHandleLocalPos.y * sL, _bakedLeftHandleLocalPos.z * sL);
+            if (rightHandHandle != null)
+                rightHandHandle.localPosition = new Vector3(_bakedRightHandleLocalPos.x * sX, _bakedRightHandleLocalPos.y * sL, _bakedRightHandleLocalPos.z * sL);
+            if (cargoSocket != null)
+                cargoSocket.localPosition = new Vector3(_bakedCargoLocalPos.x * sX, _bakedCargoLocalPos.y * sL, _bakedCargoLocalPos.z * sL);
+
+            _appliedLength = targetLen;
+            _appliedWidthMult = targetWidth;
 
             if (leftHandHandle != null && rightHandHandle != null)
             {
@@ -299,7 +379,8 @@ namespace BlacksmithDream.Player
                 return;
 
             var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.28f);
+            ApplyLiveConfigDimensionsIfChanged(cfg);
+            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, 0.08f);
 
             _cartWorldYaw = blacksmith.transform.eulerAngles.y;
             _currentTrailYawOffset = 0f;
@@ -338,6 +419,7 @@ namespace BlacksmithDream.Player
             if (!_poseInitialized)
                 SnapBehindBlacksmith();
 
+            ApplyLiveConfigDimensionsIfChanged(cfg);
             UpdateTrailingPoseAndWheels(cfg, isMoving);
             UpdateCargoVisuals(gm, cfg, stackSpringPos, turnRateDegPerSec, isMoving);
         }
@@ -345,9 +427,9 @@ namespace BlacksmithDream.Player
         private void UpdateTrailingPoseAndWheels(PrototypeConfig cfg, bool isMoving)
         {
             float dt = Time.deltaTime;
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.28f);
-            float maxTrailYaw = cfg != null ? Mathf.Clamp(cfg.cartMaxTrailYawDegrees, 0f, 35f) : 12f;
-            float followSpeed = cfg != null ? Mathf.Clamp(cfg.cartTrailFollowSpeed, 2f, 25f) : 11f;
+            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, 0.08f);
+            float maxTrailYaw = cfg != null ? Mathf.Clamp(cfg.cartMaxTrailYawDegrees, 0f, 35f) : 10f;
+            float followSpeed = cfg != null ? Mathf.Clamp(cfg.cartTrailFollowSpeed, 2f, 25f) : 12f;
 
             // Include visualRoot horizontal slide offset (zero during normal movement; <= 0.08m during P2 pad brake)
             // so both handles stay locked to the Blacksmith's hands in the exact same frame as OnAnimatorIK.
