@@ -179,6 +179,8 @@ namespace BlacksmithDream.EditorTools
         private const string CartLv01TexPath = CartLv01ArtDir + "/Blacksmith-Cart-Lv01-BaseColor.png";
         private const string CartPullIdleFbxPath = CartLv01ArtDir + "/Blacksmith-CartPull-Idle.fbx";
         private const string CartPullRunFbxPath = CartLv01ArtDir + "/Blacksmith-CartPull-Run.fbx";
+        private const string CartPullIdlePrimeGripFbxPath = CartLv01ArtDir + "/Blacksmith-CartPull-Idle-Prime-Grip.fbx";
+        private const string CartPullRunPrimeGripFbxPath = CartLv01ArtDir + "/Blacksmith-CartPull-Run-Prime-Grip.fbx";
         private const string CartLv01MatPath = MaterialsDir + "/Mat_Cart_Lv01.mat";
         public const string CartLv01VisualPrefabPath = PrefabsVehiclesDir + "/Cart_Lv01_Visual.prefab";
         public const string BlacksmithCartPrefabPath = PrefabsVehiclesDir + "/BlacksmithCart.prefab";
@@ -684,25 +686,32 @@ namespace BlacksmithDream.EditorTools
             var carryRunClip = ImportHumanoidClip(BlacksmithCarryRunFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CarryRun");
             var pickupClip = ImportHumanoidClip(BlacksmithPickupFbxPath, rigAvatar, isLoop: false, clipName: "Blacksmith_Pickup");
 
-            // Also import CartPull clips reusing the exact Blacksmith Humanoid Avatar (root motion OFF, heightFromFeet ON)
-            var cartPullIdleClip = ImportHumanoidClip(CartPullIdleFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CartPullIdle");
+            // Import Blender-corrected Prime-Grip CartPull clips using CreateFromThisModel so Blender's cm fileScale (0.01)
+            // normalizes cleanly into Humanoid muscle/root space before retargeting onto Blacksmith-Rig.fbx's unchanged Avatar.
+            // Previous Swift clips (Blacksmith-CartPull-Idle/Run.fbx) are preserved untouched for rollback.
+            var cartPullIdlePrimeClip = ImportHumanoidClip(CartPullIdlePrimeGripFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CartPullIdle_PrimeGrip", createOwnAvatar: true);
+            var cartPullRunPrimeClip = ImportHumanoidClip(CartPullRunPrimeGripFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CartPullRun_PrimeGrip", createOwnAvatar: true);
+            var cartPullIdleLegacyClip = ImportHumanoidClip(CartPullIdleFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CartPullIdle");
             ImportHumanoidClip(CartPullRunFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CartPullRun");
 
-            // Use CartPullIdle (arms hanging down by sides cleanly) when available, else fallback to standard Idle
-            var effectiveIdleClip = cartPullIdleClip != null ? cartPullIdleClip : idleClip;
+            var effectiveCartIdleClip = cartPullIdlePrimeClip != null
+                ? cartPullIdlePrimeClip
+                : (cartPullIdleLegacyClip != null ? cartPullIdleLegacyClip : idleClip);
+            var effectiveCartRunClip = cartPullRunPrimeClip != null ? cartPullRunPrimeClip : runClip;
             var cartUpperBodyMask = CreateOrUpdateCartUpperBodyMask();
 
-            // 4. Build AnimatorController (Base Layer: Idle/Run/CarryIdle/CarryRun/Pickup + Layer 1: CartGripUpperBody masked layer)
+            // 4. Build AnimatorController (Base Layer: CartPullIdle/CartPullRun + legacy Idle/Run/CarryIdle/CarryRun/Pickup + optional Layer 1 CartGripUpperBody)
             var effectiveCarryRunClip = (config != null && config.useCleanRunClipForCarryRun && runClip != null)
                 ? runClip
                 : carryRunClip;
             var animController = CreateOrRebuildBlacksmithAnimator(
-                effectiveIdleClip,
+                idleClip,
                 runClip,
                 carryIdleClip,
                 effectiveCarryRunClip,
                 pickupClip,
-                cartPullIdleClip != null ? cartPullIdleClip : idleClip,
+                effectiveCartIdleClip,
+                effectiveCartRunClip,
                 cartUpperBodyMask);
 
             // 5. Create URP Lit material with Blacksmith-BaseColor.png
@@ -930,14 +939,14 @@ namespace BlacksmithDream.EditorTools
             // Uniformly scale Cart Lv01 along its +Z length to match 1.90m Blacksmith (~1.95m total length including handles),
             // and widen ONLY along local X (the wheel axle) so wheels remain 100% circular while handle shafts clear the waist cleanly.
             float targetLen = config != null && config.cartLv01TargetLength > 0.5f ? config.cartLv01TargetLength : 1.95f;
-            float widthMult = config != null ? Mathf.Clamp(config.cartLv01WidthMultiplier, 0.9f, 1.6f) : 1.36f;
+            float widthMult = config != null ? Mathf.Clamp(config.cartLv01WidthMultiplier, 0.9f, 1.6f) : 1.32f;
             float rawLen = rawBounds.size.z > 0.0005f ? rawBounds.size.z : Mathf.Max(rawBounds.size.z, rawBounds.size.x);
             float uniformScale = rawLen > 0.0005f ? (targetLen / rawLen) : 1.9f;
             modelInst.transform.localScale = new Vector3(uniformScale * widthMult, uniformScale, uniformScale);
 
             // Pitch the 2-wheeled cart slightly nose-up around its X axis (-pitchUp deg in Unity left-handed X)
-            // so the wooden handles lift cleanly into the Blacksmith's waist/hip grip height while wheels stay flush at Y=0!
-            float pitchUpDeg = config != null ? Mathf.Clamp(config.cartPullPitchUpDegrees, 0f, 25f) : 13.0f;
+            // so the wooden handles lift cleanly into the Blacksmith's Prime-Grip palm height (~0.69m) while wheels stay flush at Y=0!
+            float pitchUpDeg = config != null ? Mathf.Clamp(config.cartPullPitchUpDegrees, 0f, 25f) : 11.5f;
             if (pitchUpDeg > 0.1f)
                 modelInst.transform.localRotation = Quaternion.Euler(-pitchUpDeg, 0f, 0f) * modelInst.transform.localRotation;
 
@@ -970,16 +979,18 @@ namespace BlacksmithDream.EditorTools
             if (rHandle != null) rHandle.name = "RightHandHandle_Raw";
             if (cargoSock != null) cargoSock.name = "CargoSocket_Raw";
 
+            Quaternion handleShaftRot = Quaternion.Euler(-pitchUpDeg, 0f, 0f);
+
             var cleanLeftHandle = new GameObject("LeftHandHandle");
             cleanLeftHandle.transform.SetParent(visRoot.transform, false);
             cleanLeftHandle.transform.position = leftPos;
-            cleanLeftHandle.transform.localRotation = Quaternion.identity;
+            cleanLeftHandle.transform.localRotation = handleShaftRot;
             cleanLeftHandle.transform.localScale = Vector3.one;
 
             var cleanRightHandle = new GameObject("RightHandHandle");
             cleanRightHandle.transform.SetParent(visRoot.transform, false);
             cleanRightHandle.transform.position = rightPos;
-            cleanRightHandle.transform.localRotation = Quaternion.identity;
+            cleanRightHandle.transform.localRotation = handleShaftRot;
             cleanRightHandle.transform.localScale = Vector3.one;
 
             var cleanCargoSocket = new GameObject("CargoSocket");
@@ -1453,7 +1464,7 @@ namespace BlacksmithDream.EditorTools
             return null;
         }
 
-        private static AnimationClip ImportHumanoidClip(string fbxPath, Avatar sourceAvatar, bool isLoop, string clipName)
+        private static AnimationClip ImportHumanoidClip(string fbxPath, Avatar sourceAvatar, bool isLoop, string clipName, bool createOwnAvatar = false)
         {
             var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (importer == null)
@@ -1463,8 +1474,15 @@ namespace BlacksmithDream.EditorTools
             }
 
             importer.animationType = ModelImporterAnimationType.Human;
-            importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-            importer.sourceAvatar = sourceAvatar;
+            if (createOwnAvatar || sourceAvatar == null)
+            {
+                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            }
+            else
+            {
+                importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                importer.sourceAvatar = sourceAvatar;
+            }
             importer.materialImportMode = ModelImporterMaterialImportMode.None;
             importer.importAnimation = true;
 
@@ -1512,7 +1530,8 @@ namespace BlacksmithDream.EditorTools
             AnimationClip carryIdleClip,
             AnimationClip carryRunClip,
             AnimationClip pickupClip,
-            AnimationClip cartUpperGripClip,
+            AnimationClip cartPullIdleClip,
+            AnimationClip cartPullRunClip,
             AvatarMask cartUpperBodyMask)
         {
             if (File.Exists(BlacksmithAnimatorPath))
@@ -1521,54 +1540,91 @@ namespace BlacksmithDream.EditorTools
             var controller = AnimatorController.CreateAnimatorControllerAtPath(BlacksmithAnimatorPath);
             controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
             controller.AddParameter("IsCarrying", AnimatorControllerParameterType.Bool);
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = "IsCartMode",
+                type = AnimatorControllerParameterType.Bool,
+                defaultBool = true
+            });
             controller.AddParameter("Pickup", AnimatorControllerParameterType.Trigger);
 
-            // Enable IK Pass on Base Layer so OnAnimatorIK runs for pelvis Y-lock and legacy Two-Hand Crate Carry IK
+            // Enable IK Pass on Base Layer so OnAnimatorIK runs for pelvis Y-lock, Prime-Grip gentle Hand Cart IK,
+            // and legacy Two-Hand Crate Carry IK.
             var layers = controller.layers;
             layers[0].iKPass = true;
             controller.layers = layers;
 
             var sm = controller.layers[0].stateMachine;
 
-            var idleState = sm.AddState("Idle", new Vector3(260f, 40f, 0f));
+            // Dedicated Hand Cart locomotion states (default ON using Blender-corrected Prime-Grip clips)
+            var cartIdleState = sm.AddState("CartPullIdle", new Vector3(260f, -40f, 0f));
+            cartIdleState.motion = cartPullIdleClip != null ? cartPullIdleClip : idleClip;
+
+            var cartRunState = sm.AddState("CartPullRun", new Vector3(540f, -40f, 0f));
+            cartRunState.motion = cartPullRunClip != null ? cartPullRunClip : runClip;
+
+            // Preserved legacy chest-carry & empty-hand states (used when useHandCartMode == false)
+            var idleState = sm.AddState("Idle", new Vector3(260f, 110f, 0f));
             idleState.motion = idleClip;
 
-            var runState = sm.AddState("Run", new Vector3(540f, 40f, 0f));
+            var runState = sm.AddState("Run", new Vector3(540f, 110f, 0f));
             runState.motion = runClip;
 
-            var carryIdleState = sm.AddState("CarryIdle", new Vector3(260f, 200f, 0f));
+            var carryIdleState = sm.AddState("CarryIdle", new Vector3(260f, 250f, 0f));
             carryIdleState.motion = carryIdleClip;
 
-            var carryRunState = sm.AddState("CarryRun", new Vector3(540f, 200f, 0f));
+            var carryRunState = sm.AddState("CarryRun", new Vector3(540f, 250f, 0f));
             carryRunState.motion = carryRunClip;
 
-            var pickupState = sm.AddState("Pickup", new Vector3(400f, -110f, 0f));
+            var pickupState = sm.AddState("Pickup", new Vector3(400f, -190f, 0f));
             pickupState.motion = pickupClip;
 
-            sm.defaultState = idleState;
+            sm.defaultState = cartIdleState;
 
-            // Fast cross-fade loop transitions without waiting for clip exit (per README)
+            // Fast cross-fade loop transitions without waiting for clip exit
             const float blend = 0.12f;
 
-            // From Idle
-            AddLoopTransition(idleState, runState, blend, isMoving: true, isCarrying: false);
-            AddLoopTransition(idleState, carryIdleState, blend, isMoving: false, isCarrying: true);
-            AddLoopTransition(idleState, carryRunState, blend, isMoving: true, isCarrying: true);
+            // Hand Cart Idle <-> Run
+            AddCartLoopTransition(cartIdleState, cartRunState, blend, isMoving: true);
+            AddCartLoopTransition(cartRunState, cartIdleState, blend, isMoving: false);
 
-            // From Run
-            AddLoopTransition(runState, idleState, blend, isMoving: false, isCarrying: false);
-            AddLoopTransition(runState, carryRunState, blend, isMoving: true, isCarrying: true);
-            AddLoopTransition(runState, carryIdleState, blend, isMoving: false, isCarrying: true);
+            // Switch from Hand Cart states -> Legacy states when IsCartMode becomes false
+            AddLegacyFromAnyTransition(cartIdleState, idleState, blend, isMoving: false, isCarrying: false);
+            AddLegacyFromAnyTransition(cartIdleState, runState, blend, isMoving: true, isCarrying: false);
+            AddLegacyFromAnyTransition(cartIdleState, carryIdleState, blend, isMoving: false, isCarrying: true);
+            AddLegacyFromAnyTransition(cartIdleState, carryRunState, blend, isMoving: true, isCarrying: true);
 
-            // From CarryIdle
-            AddLoopTransition(carryIdleState, carryRunState, blend, isMoving: true, isCarrying: true);
-            AddLoopTransition(carryIdleState, idleState, blend, isMoving: false, isCarrying: false);
-            AddLoopTransition(carryIdleState, runState, blend, isMoving: true, isCarrying: false);
+            AddLegacyFromAnyTransition(cartRunState, idleState, blend, isMoving: false, isCarrying: false);
+            AddLegacyFromAnyTransition(cartRunState, runState, blend, isMoving: true, isCarrying: false);
+            AddLegacyFromAnyTransition(cartRunState, carryIdleState, blend, isMoving: false, isCarrying: true);
+            AddLegacyFromAnyTransition(cartRunState, carryRunState, blend, isMoving: true, isCarrying: true);
 
-            // From CarryRun
-            AddLoopTransition(carryRunState, carryIdleState, blend, isMoving: false, isCarrying: true);
-            AddLoopTransition(carryRunState, runState, blend, isMoving: true, isCarrying: false);
-            AddLoopTransition(carryRunState, idleState, blend, isMoving: false, isCarrying: false);
+            // Switch from Legacy states -> Hand Cart states when IsCartMode becomes true
+            AddCartLoopTransition(idleState, cartIdleState, blend, isMoving: false);
+            AddCartLoopTransition(idleState, cartRunState, blend, isMoving: true);
+            AddCartLoopTransition(runState, cartIdleState, blend, isMoving: false);
+            AddCartLoopTransition(runState, cartRunState, blend, isMoving: true);
+            AddCartLoopTransition(carryIdleState, cartIdleState, blend, isMoving: false);
+            AddCartLoopTransition(carryIdleState, cartRunState, blend, isMoving: true);
+            AddCartLoopTransition(carryRunState, cartIdleState, blend, isMoving: false);
+            AddCartLoopTransition(carryRunState, cartRunState, blend, isMoving: true);
+
+            // Legacy state transitions (active when IsCartMode == false)
+            AddLegacyFromAnyTransition(idleState, runState, blend, isMoving: true, isCarrying: false);
+            AddLegacyFromAnyTransition(idleState, carryIdleState, blend, isMoving: false, isCarrying: true);
+            AddLegacyFromAnyTransition(idleState, carryRunState, blend, isMoving: true, isCarrying: true);
+
+            AddLegacyFromAnyTransition(runState, idleState, blend, isMoving: false, isCarrying: false);
+            AddLegacyFromAnyTransition(runState, carryRunState, blend, isMoving: true, isCarrying: true);
+            AddLegacyFromAnyTransition(runState, carryIdleState, blend, isMoving: false, isCarrying: true);
+
+            AddLegacyFromAnyTransition(carryIdleState, carryRunState, blend, isMoving: true, isCarrying: true);
+            AddLegacyFromAnyTransition(carryIdleState, idleState, blend, isMoving: false, isCarrying: false);
+            AddLegacyFromAnyTransition(carryIdleState, runState, blend, isMoving: true, isCarrying: false);
+
+            AddLegacyFromAnyTransition(carryRunState, carryIdleState, blend, isMoving: false, isCarrying: true);
+            AddLegacyFromAnyTransition(carryRunState, runState, blend, isMoving: true, isCarrying: false);
+            AddLegacyFromAnyTransition(carryRunState, idleState, blend, isMoving: false, isCarrying: false);
 
             // One-shot Pickup trigger from AnyState
             var toPickup = sm.AddAnyStateTransition(pickupState);
@@ -1578,13 +1634,16 @@ namespace BlacksmithDream.EditorTools
             toPickup.duration = 0.08f;
             toPickup.AddCondition(AnimatorConditionMode.If, 0f, "Pickup");
 
-            // Exit from Pickup back into appropriate loop
+            // Exit from Pickup back into appropriate loop (Cart mode or Legacy mode)
+            AddCartPickupExitTransition(pickupState, cartRunState, isMoving: true);
+            AddCartPickupExitTransition(pickupState, cartIdleState, isMoving: false);
             AddPickupExitTransition(pickupState, carryRunState, isMoving: true, isCarrying: true);
             AddPickupExitTransition(pickupState, carryIdleState, isMoving: false, isCarrying: true);
             AddPickupExitTransition(pickupState, runState, isMoving: true, isCarrying: false);
             AddPickupExitTransition(pickupState, idleState, isMoving: false, isCarrying: false);
 
-            // Layer 1: Upper-body AvatarMask layer for Hand Cart grip (overrides arm swing during Run, keeps legs/root clean, IK Pass ON)
+            // Layer 1: Optional upper-body AvatarMask layer (weight defaults to 0 because Prime-Grip clips already bake
+            // behind-the-waist pulling arms; can be blended in via PrototypeConfig.cartUpperBodyLayerWeight if desired).
             if (cartUpperBodyMask != null)
             {
                 var upperSm = new AnimatorStateMachine
@@ -1595,7 +1654,7 @@ namespace BlacksmithDream.EditorTools
                 AssetDatabase.AddObjectToAsset(upperSm, controller);
 
                 var gripState = upperSm.AddState("CartGripPose", new Vector3(260f, 80f, 0f));
-                gripState.motion = cartUpperGripClip != null ? cartUpperGripClip : idleClip;
+                gripState.motion = cartPullIdleClip != null ? cartPullIdleClip : idleClip;
                 upperSm.defaultState = gripState;
 
                 var upperLayer = new AnimatorControllerLayer
@@ -1615,14 +1674,36 @@ namespace BlacksmithDream.EditorTools
             return controller;
         }
 
-        private static void AddLoopTransition(AnimatorState from, AnimatorState to, float duration, bool isMoving, bool isCarrying)
+        private static void AddCartLoopTransition(AnimatorState from, AnimatorState to, float duration, bool isMoving)
         {
             var t = from.AddTransition(to);
             t.hasExitTime = false;
             t.hasFixedDuration = true;
             t.duration = duration;
+            t.AddCondition(AnimatorConditionMode.If, 0f, "IsCartMode");
+            t.AddCondition(isMoving ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsMoving");
+        }
+
+        private static void AddLegacyFromAnyTransition(AnimatorState from, AnimatorState to, float duration, bool isMoving, bool isCarrying)
+        {
+            var t = from.AddTransition(to);
+            t.hasExitTime = false;
+            t.hasFixedDuration = true;
+            t.duration = duration;
+            t.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsCartMode");
             t.AddCondition(isMoving ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsMoving");
             t.AddCondition(isCarrying ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsCarrying");
+        }
+
+        private static void AddCartPickupExitTransition(AnimatorState pickupState, AnimatorState to, bool isMoving)
+        {
+            var t = pickupState.AddTransition(to);
+            t.hasExitTime = true;
+            t.exitTime = 0.90f;
+            t.hasFixedDuration = true;
+            t.duration = 0.10f;
+            t.AddCondition(AnimatorConditionMode.If, 0f, "IsCartMode");
+            t.AddCondition(isMoving ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsMoving");
         }
 
         private static void AddPickupExitTransition(AnimatorState pickupState, AnimatorState to, bool isMoving, bool isCarrying)
@@ -1632,6 +1713,7 @@ namespace BlacksmithDream.EditorTools
             t.exitTime = 0.90f;
             t.hasFixedDuration = true;
             t.duration = 0.10f;
+            t.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsCartMode");
             t.AddCondition(isMoving ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsMoving");
             t.AddCondition(isCarrying ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsCarrying");
         }

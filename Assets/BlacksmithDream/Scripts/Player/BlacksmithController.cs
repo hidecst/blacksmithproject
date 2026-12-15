@@ -66,6 +66,7 @@ namespace BlacksmithDream.Player
 
         private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
         private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
+        private static readonly int IsCartModeHash = Animator.StringToHash("IsCartMode");
         private static readonly int PickupHash = Animator.StringToHash("Pickup");
 
         private readonly List<Transform> _carriedStack = new List<Transform>();
@@ -946,10 +947,10 @@ namespace BlacksmithDream.Player
                 if (animator != null && animator.runtimeAnimatorController != null)
                 {
                     animator.applyRootMotion = false;
+                    animator.SetBool(IsCartModeHash, true);
                     animator.SetBool(IsMovingHash, isMoving);
-                    // Use clean grounded Idle/Run lower-body locomotion while CartGripUpperBody layer + Two-Hand IK hold cart handles
                     animator.SetBool(IsCarryingHash, false);
-                    float upperWeight = gm != null && gm.Config != null ? Mathf.Clamp01(gm.Config.cartUpperBodyLayerWeight) : 1f;
+                    float upperWeight = gm != null && gm.Config != null ? Mathf.Clamp01(gm.Config.cartUpperBodyLayerWeight) : 0f;
                     SetCartUpperBodyLayerWeight(upperWeight);
                     return;
                 }
@@ -964,6 +965,7 @@ namespace BlacksmithDream.Player
                 if (animator != null && animator.runtimeAnimatorController != null)
                 {
                     animator.applyRootMotion = false;
+                    animator.SetBool(IsCartModeHash, false);
                     animator.SetBool(IsMovingHash, isMoving);
                     animator.SetBool(IsCarryingHash, hasCrates);
                     SetCartUpperBodyLayerWeight(0f);

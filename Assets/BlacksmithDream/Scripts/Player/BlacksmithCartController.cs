@@ -299,7 +299,7 @@ namespace BlacksmithDream.Player
                 return;
 
             var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.15f);
+            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.28f);
 
             _cartWorldYaw = blacksmith.transform.eulerAngles.y;
             _currentTrailYawOffset = 0f;
@@ -345,7 +345,7 @@ namespace BlacksmithDream.Player
         private void UpdateTrailingPoseAndWheels(PrototypeConfig cfg, bool isMoving)
         {
             float dt = Time.deltaTime;
-            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.15f);
+            Vector3 anchorOffset = cfg != null ? cfg.cartHandleAnchorLocalOffset : new Vector3(0f, 0f, -0.28f);
             float maxTrailYaw = cfg != null ? Mathf.Clamp(cfg.cartMaxTrailYawDegrees, 0f, 35f) : 12f;
             float followSpeed = cfg != null ? Mathf.Clamp(cfg.cartTrailFollowSpeed, 2f, 25f) : 11f;
 

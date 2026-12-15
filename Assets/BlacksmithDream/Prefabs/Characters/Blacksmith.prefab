@@ -367,9 +367,11 @@ MonoBehaviour:
   rightElbowHint: {fileID: 1588794446739439627}
   blendInSpeed: 16
   blendOutSpeed: 12
+  drawGripGizmos: 1
   calibratedIdleBodyY: 0
   currentRawBodyY: 0
   currentClampedBodyY: 0
+  cartUpperBodyLayerIndex: -1
 --- !u!95 &4691539384842681729 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: a5c4fe9920172e048979549761ea97f5, type: 3}
