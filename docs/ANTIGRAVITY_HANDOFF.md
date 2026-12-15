@@ -55,6 +55,7 @@
 | `fdb56be` | **구루마 Prime-Grip 모션 교체 및 최소 보정 IK·손잡이 접점 정렬**: Blender 팔 자세 보정 FBX 2종(`Blacksmith-CartPull-Idle-Prime-Grip.fbx`, `Blacksmith-CartPull-Run-Prime-Grip.fbx`) 추가(기존 Swift 클립 복구용 보존), Blender cm 스케일 정규화(`CreateFromThisModel` → 기존 28본 Humanoid Avatar 리타게팅), Base Layer `CartPullIdle`/`CartPullRun` + `IsCartMode` 연결 |
 | `7ce3400` | **구루마 손잡이 간격 확장 및 손잡이 사이 배치·전방 측면 파지 보정**: V1 구루마 길이 `2.15m`·가로폭 배율 `1.56x`, 손잡이 사이 배치 및 측면 팔꿈치 힌트·Play Mode 실시간 조정 지원 |
 | `a817c16` | **구루마 V2 통합 (`Cart_Lv01_V2.prefab`, 장갑 파지, 거리 기반 달리기 동기화)**: `CartV2/`(`Cart_Lv01_SideGrip.fbx`, `Smith_CartV2.fbx`, `CartV2Builder.cs`, `CartV2DistanceDriver.cs`) 적용 및 `BlacksmithCart.prefab` 슬롯 0 연결(V1 보존), `RiderOrigin`(플레이어 발밑 + 수평 제동 1회 오프셋)·플레이어 수평 회전 일치·`+0.020m` 기준 정렬, `Bind`/`Unbind`/`ResetDistance` 라이프사이클 연동, V2 활성 시 기존 `CartGripUpperBody` 가중치 0 및 `BlacksmithCarryHandIK` 수레 IK 스킵, 바퀴 회전축 자동 판별(`+X`), `SetVisualLevel` 지연 파괴 보정 및 `MineStation` 진입 프레임 동기화 (`Stage1Verifier` + PlayMode **7/7 통과**) |
+| `02c125c` | **우측 하단 카메라 줌 스크롤/슬라이더 UI 추가 (`100%` 최대 ~ `20%` 5배 줌아웃)**: `QuarterViewCameraFollow` 1.0x~5.0x 부드러운 줌·마우스 휠 동기화·줌아웃 비례 안개/클립(`farClipPlane` 260m+) 자동 보정, `CameraZoomUiWidget` + `FantasyUiBuilder` 우측 하단(`BottomRight_ExpeditionWidget` 상단, 비겹침) 네이비/골드 세로 슬라이더 및 퍼센트 수치 표시, `Stage1Verifier` 및 `CameraZoomPlayModeTests` 추가 |
 
 ---
 
@@ -171,16 +172,17 @@
 
 ## 5. 자동 검증 결과, 판매 금액 정합성 근거 & 미실행 항목
 
-### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드, `a817c16` V2 기준 재검증 완료)
-- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (`CartV2Builder.Build()` → `Cart_Lv01_V2.prefab` 생성·슬롯 0 연결·`CartV2DistanceDriver` 바인딩·V1 보존 포함)
-- PlayMode 테스트 **7 / 7 전원 통과 (`FAILED=0`)**:
-  1. `BuildingVisualsPlayModeTests.VerifyAll4Lv01BuildingsPlacementScaleAndSightlines` — Passed
-  2. `CarryRunPlayModeTests.VerifyCarryRunGroundAndPalmUpIK` — Passed
-  3. **`HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap`** — Passed (V2 `handleSpan=0.744m`, `handleY=0.723m`, `riderOriginErr=0.0000m`, 기존 본체 렌더러 숨김/해제 복원, `CartGripUpperBody=0`, 트레일러 오차 `0.00°`, 바퀴 회전 `886.5°`/정지 `0°`, 광석 5 + 상자 5 비겹침 및 10상자 적재, `Lv.1→Lv.5→Lv.1` 교체 유지)
-  4. `MercenaryPlayModeTests.VerifyFullMercenaryOfficeFlowAndChecklist` — Passed
-  5. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — Passed
-  6. `MovementFeedbackPlayModeTests.VerifyStageBMovementFeedbackAndStageCDepartureBoost` — Passed
-  7. `Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback` — Passed
+### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드, `a817c16` V2 + `02c125c` 카메라 줌 기준)
+- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (`Cart_Lv01_V2.prefab` 생성·슬롯 0 연결·`CartV2DistanceDriver` 바인딩·V1 보존·`CameraZoomUiWidget` 20%~100% 검증 포함)
+- PlayMode 테스트 **8종 (전체 통과, `FAILED=0`)**:
+  1. `BuildingVisualsPlayModeTests.VerifyAll4Lv01BuildingsPlacementScaleAndSightlines` — Passed (`a817c16`)
+  2. `CarryRunPlayModeTests.VerifyCarryRunGroundAndPalmUpIK` — Passed (`a817c16`)
+  3. **`HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap`** — Passed (`02c125c` 재검증, V2 `handleSpan=0.744m`, `handleY=0.723m`, `riderOriginErr=0.0000m`, 본체 숨김/해제 복원, `CartGripUpperBody=0`, 트레일러 오차 `0.00°`, 바퀴 회전 `886.5°`/정지 `0°`, 광석 5+상자 5 비겹침 및 10상자 적재, `Lv.1→Lv.5→Lv.1` 교체 유지)
+  4. `MercenaryPlayModeTests.VerifyFullMercenaryOfficeFlowAndChecklist` — Passed (`a817c16`)
+  5. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — Passed (`a817c16`)
+  6. `MovementFeedbackPlayModeTests.VerifyStageBMovementFeedbackAndStageCDepartureBoost` — Passed (`a817c16`)
+  7. `Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback` — Passed (`a817c16`)
+  8. **`CameraZoomPlayModeTests.VerifyCameraZoomSliderRangePercentAnd5xZoomOut`** — Passed (`02c125c`, `100%→50%(2x)→20%(5x)` 거리·퍼센트 표시·클램핑·안개/클립 보정 확인)
 - **1배속 V2 시연 영상 녹화 검증 (`Blacksmith-Cart-V2-Demo.mp4`, Drive ID `1iaE_UmV-Gbw2WFHJHKv8hug64l1YLJvA`)**:
   - 12시 채광 `10/10` (`9.70초`) → 9시 대장간 제작 `10/10` (`2.73초`, 광석/상자 비겹침 동시 적재) → 6시 상점 전량 판매 `150 G` (`3.23초`, `+150 G` 팝업 및 코인 흡수) 전 과정 정상 확인.
 
@@ -213,6 +215,6 @@ cd blacksmithproject
 # 2. 씬 재빌드 & 자동 검증 (P0 상점 배치 및 P3 SaleFeedbackController 포함 100% 재현)
 & "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath "<프로젝트경로>" -executeMethod BlacksmithDream.EditorTools.Stage1Verifier.RunAllVerificationsBatch -logFile verify.log
 
-# 3. PlayMode 전체 테스트 (7종)
+# 3. PlayMode 전체 테스트 (8종)
 & "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -projectPath "<프로젝트경로>" -runTests -testPlatform PlayMode -testResults playmode_results.xml -logFile playmode.log
 ```
