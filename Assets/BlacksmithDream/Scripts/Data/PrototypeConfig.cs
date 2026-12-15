@@ -384,5 +384,44 @@ namespace BlacksmithDream.Data
         [Tooltip("풀링 동시 비행 상한 (초과 시 시각 효과만 축약, 거래 정상 유지)")]
         public int saleMaxConcurrentProjectiles = 10;
         public int saleMaxConcurrentCoins = 24;
+
+        [Header("Hand Cart Lv.1 (구루마 상시 장착 설정)")]
+        [Tooltip("구루마 상시 장착 모드 (true: 대장장이가 항상 뒤에서 구루마를 끌고 다니며 광석/상자를 구루마에 적재)")]
+        public bool useHandCartMode = true;
+
+        [Tooltip("구루마 Lv01 목표 전체 길이 (m, 1.90m 대장장이 기준 손잡이 포함 약 2.00m)")]
+        public float cartLv01TargetLength = 2.00f;
+
+        [Tooltip("구루마 주행 시 손잡이 들림 각도 (도, 양수 = 앞손잡이를 위로 들어 대장장이 손 높이에 맞춤, 바퀴는 지면 Y=0 유지)")]
+        [Range(0f, 25f)]
+        public float cartPullPitchUpDegrees = 11.0f;
+
+        [Tooltip("구루마 손잡이 중심 기준점 오프셋 (대장장이 루트 로컬 좌표, Y는 지면 0 고정)")]
+        public Vector3 cartHandleAnchorLocalOffset = new Vector3(0f, 0f, -0.22f);
+
+        [Tooltip("급회전 시 구루마 최대 추종 꺾임각 (도, 손잡이 이탈 방지 상한)")]
+        [Range(0f, 35f)]
+        public float cartMaxTrailYawDegrees = 18f;
+
+        [Tooltip("구루마 추종 회전 복원 속도")]
+        public float cartTrailFollowSpeed = 9f;
+
+        [Tooltip("구루마 바퀴 회전 반경 (m, 0 이하이면 바퀴 메시 경계에서 자동 계산)")]
+        public float cartWheelRadiusOverride = -1f;
+
+        [Tooltip("구루마 손잡이 왼손/오른손 IK 목표 회전 오일러각 (구루마 로컬 기준)")]
+        public Vector3 cartLeftHandGripLocalEuler = new Vector3(0f, 90f, 90f);
+        public Vector3 cartRightHandGripLocalEuler = new Vector3(0f, -90f, -90f);
+
+        [Tooltip("구루마 손잡이 파지 시 좌/우 팔꿈치 힌트 위치 (대장장이 루트 로컬 좌표)")]
+        public Vector3 cartLeftElbowHintLocalPos = new Vector3(-0.62f, 0.96f, -0.28f);
+        public Vector3 cartRightElbowHintLocalPos = new Vector3(0.62f, 0.96f, -0.28f);
+
+        [Tooltip("구루마 CargoSocket 내 상자 스케일 및 층간 높이")]
+        public float cartCrateScale = 0.50f;
+        public float cartCrateStepY = 0.24f;
+
+        [Tooltip("구루마 CargoSocket 내 광석 스케일")]
+        public float cartOreScale = 0.44f;
     }
 }

@@ -29,11 +29,16 @@ namespace BlacksmithDream.Player
         [SerializeField] private Transform visualRoot;
         [SerializeField] private Transform rightArmPivot;
         [SerializeField] private Transform oreSpawnPoint;
+        [SerializeField] private BlacksmithCartController activeCart;
 
         public Animator CharacterAnimator => animator;
         public Transform CarryCrateSocket => carryCrateSocket;
         public GameObject IronCratePrefab => ironCratePrefab;
-        public Transform OreSpawnPoint => oreSpawnPoint != null ? oreSpawnPoint : transform;
+        public BlacksmithCartController ActiveCart => activeCart;
+        public bool IsHandCartModeActive => activeCart != null && (GameManager.Instance == null || GameManager.Instance.Config == null || GameManager.Instance.Config.useHandCartMode);
+        public Transform OreSpawnPoint => (IsHandCartModeActive && activeCart.OreZoneTransform != null)
+            ? activeCart.OreZoneTransform
+            : (oreSpawnPoint != null ? oreSpawnPoint : transform);
 
         public bool IsDragging { get; private set; }
         public Vector2 DragOriginScreen { get; private set; }
@@ -41,7 +46,7 @@ namespace BlacksmithDream.Player
         public Vector2 MoveInput { get; private set; }
         public WorkAnimState CurrentWorkState { get; private set; } = WorkAnimState.Idle;
         public bool IsCarryingCrates { get; private set; }
-        public int VisibleCarriedCrateCount => _carriedStack.Count;
+        public int VisibleCarriedCrateCount => IsHandCartModeActive ? activeCart.VisibleCrateCount : _carriedStack.Count;
 
         // Stage B + Stage C + Phase 2 read-only inspectors for testing & telemetry
         public float CurrentRealSpeed { get; private set; }
@@ -51,10 +56,10 @@ namespace BlacksmithDream.Player
         public bool IsDepartureBoostActive => _boostActiveTimer > 0f;
         public float CurrentLeanPitchDegrees => _currentLeanPitch;
         public float CurrentLeanRollDegrees => _currentLeanRoll;
-        public float CurrentTopCrateTiltDegrees => _currentTopCrateTiltDeg;
-        public float CurrentTopCratePitchDegrees => _currentTopCratePitchDeg;
-        public float CurrentTopCrateHorizontalOffset => _currentTopCrateHorizOffset;
-        public int MaxCrateCelebrationCount { get; private set; }
+        public float CurrentTopCrateTiltDegrees => IsHandCartModeActive ? activeCart.CurrentTopCrateTiltDegrees : _currentTopCrateTiltDeg;
+        public float CurrentTopCratePitchDegrees => IsHandCartModeActive ? activeCart.CurrentTopCratePitchDegrees : _currentTopCratePitchDeg;
+        public float CurrentTopCrateHorizontalOffset => IsHandCartModeActive ? activeCart.CurrentTopCrateHorizOffset : _currentTopCrateHorizOffset;
+        public int MaxCrateCelebrationCount => IsHandCartModeActive ? activeCart.MaxCrateCelebrationCount : _legacyMaxCrateCelebrationCount;
         public bool IsPadSlideAnimating => _padSlideTimer > 0f;
         public int PadSlideTriggerCount { get; private set; }
 
@@ -111,6 +116,7 @@ namespace BlacksmithDream.Player
         private int _prevCrateCount;
         private bool _maxCrateCelebratedThisCycle;
         private float _maxCratePulseTimer;
+        private int _legacyMaxCrateCelebrationCount;
         private float _crateTurnTiltDeg;
         private float _currentTopCrateTiltDeg;
         private float _currentTopCratePitchDeg;
@@ -148,6 +154,8 @@ namespace BlacksmithDream.Player
 
         private void Start()
         {
+            if (activeCart == null)
+                activeCart = FindAnyObjectByType<BlacksmithCartController>();
             TryBindGameManager();
             _prevFramePos = transform.position;
         }
@@ -192,7 +200,7 @@ namespace BlacksmithDream.Player
             _prevCrateCount = 0;
             _maxCrateCelebratedThisCycle = false;
             _maxCratePulseTimer = 0f;
-            MaxCrateCelebrationCount = 0;
+            _legacyMaxCrateCelebrationCount = 0;
             PadSlideTriggerCount = 0;
             CurrentRealSpeed = 0f;
             CurrentHorizontalVelocity = Vector3.zero;
@@ -265,7 +273,7 @@ namespace BlacksmithDream.Player
         public void TriggerBrakeStackImpulse(Vector3 worldDirection, float strength = 0.75f)
         {
             var cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
-            if (cfg == null || !cfg.enableEnhancedStackInertia || _carriedStack.Count <= 1)
+            if (cfg == null || !cfg.enableEnhancedStackInertia || VisibleCarriedCrateCount <= 1)
                 return;
 
             Vector3 localDir = transform.InverseTransformDirection(worldDirection);
@@ -351,6 +359,9 @@ namespace BlacksmithDream.Player
 
         public Vector3 GetTopCarriedCrateWorldPos()
         {
+            if (IsHandCartModeActive)
+                return activeCart.GetTopCrateWorldPos();
+
             if (_carriedStack.Count > 0 && _carriedStack[_carriedStack.Count - 1] != null)
                 return _carriedStack[_carriedStack.Count - 1].position;
 
@@ -365,6 +376,9 @@ namespace BlacksmithDream.Player
 
         public Quaternion GetTopCarriedCrateWorldRot()
         {
+            if (IsHandCartModeActive)
+                return activeCart.GetTopCrateWorldRot();
+
             if (_carriedStack.Count > 0 && _carriedStack[_carriedStack.Count - 1] != null)
                 return _carriedStack[_carriedStack.Count - 1].rotation;
 
@@ -657,7 +671,8 @@ namespace BlacksmithDream.Player
             }
 
             // P1: Feed clamped horizontal acceleration into damped stack spring (frame-rate independent)
-            if (cfg != null && cfg.enableEnhancedStackInertia && _carriedStack.Count > 1)
+            int activeCrateCount = gm != null && gm.Inventory != null ? gm.Inventory.GetTotalCrateCount() : 0;
+            if (cfg != null && cfg.enableEnhancedStackInertia && activeCrateCount > 1)
             {
                 UpdateStackInertiaSpring(cfg, horizVel, dt, isTeleportJump);
             }
@@ -908,14 +923,43 @@ namespace BlacksmithDream.Player
             bool hasCrates = totalCrates > 0;
             IsCarryingCrates = hasCrates;
 
-            UpdateCarriedCrateStackVisuals(gm, totalCrates, isMoving);
-
-            if (animator != null && animator.runtimeAnimatorController != null)
+            if (IsHandCartModeActive)
             {
-                animator.applyRootMotion = false;
-                animator.SetBool(IsMovingHash, isMoving);
-                animator.SetBool(IsCarryingHash, hasCrates);
-                return;
+                // In Hand Cart mode, clear any legacy chest-front crates and sync the trailing cart + cargo zones
+                if (_carriedStack.Count > 0)
+                {
+                    for (int i = _carriedStack.Count - 1; i >= 0; i--)
+                        if (_carriedStack[i] != null) Destroy(_carriedStack[i].gameObject);
+                    _carriedStack.Clear();
+                    _carriedStackItemIds.Clear();
+                    _cratePopTimers.Clear();
+                }
+
+                activeCart.SyncCartTransformAndCargo(_stackSpringPos, _targetTurnRateDegPerSec, isMoving);
+
+                if (animator != null && animator.runtimeAnimatorController != null)
+                {
+                    animator.applyRootMotion = false;
+                    animator.SetBool(IsMovingHash, isMoving);
+                    // Use clean grounded Idle/Run locomotion while Two-Hand IK holds the cart handles cleanly
+                    animator.SetBool(IsCarryingHash, false);
+                    return;
+                }
+            }
+            else
+            {
+                if (activeCart != null)
+                    activeCart.SyncCartTransformAndCargo(Vector2.zero, 0f, false);
+
+                UpdateCarriedCrateStackVisuals(gm, totalCrates, isMoving);
+
+                if (animator != null && animator.runtimeAnimatorController != null)
+                {
+                    animator.applyRootMotion = false;
+                    animator.SetBool(IsMovingHash, isMoving);
+                    animator.SetBool(IsCarryingHash, hasCrates);
+                    return;
+                }
             }
 
             UpdatePlaceholderAnimation(isMoving);
@@ -1023,7 +1067,7 @@ namespace BlacksmithDream.Player
             {
                 _maxCrateCelebratedThisCycle = true;
                 _maxCratePulseTimer = 0.28f;
-                MaxCrateCelebrationCount++;
+                _legacyMaxCrateCelebrationCount++;
 
                 MovementDustPool.GetOrCreate().EmitMaxCrateSparkle(GetTopCarriedCrateWorldPos());
                 float chimeVol = cfg != null ? cfg.maxCrateChimeVolume : 0.44f;

@@ -218,10 +218,17 @@ namespace BlacksmithDream.World
                 ? crateSpawnOrigin.position
                 : transform.position + new Vector3(0.4f, 1.3f, 0f);
 
-            // Fly crafted crate from forge directly onto the top of the blacksmith's carried stack
-            Transform targetParent = _occupant != null && _occupant.CarryCrateSocket != null
-                ? _occupant.CarryCrateSocket
-                : (_occupant != null ? _occupant.transform : null);
+            // Fly crafted crate from forge directly onto the top of the cart (or legacy carried stack)
+            Transform targetParent = null;
+            if (_occupant != null)
+            {
+                if (_occupant.IsHandCartModeActive && _occupant.ActiveCart != null && _occupant.ActiveCart.CrateZoneTransform != null)
+                    targetParent = _occupant.ActiveCart.CrateZoneTransform;
+                else if (_occupant.CarryCrateSocket != null)
+                    targetParent = _occupant.CarryCrateSocket;
+                else
+                    targetParent = _occupant.transform;
+            }
 
             Vector3 targetPos = _occupant != null
                 ? _occupant.GetTopCarriedCrateWorldPos()

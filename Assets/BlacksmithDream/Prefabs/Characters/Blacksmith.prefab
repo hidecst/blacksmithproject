@@ -119,6 +119,7 @@ MonoBehaviour:
   visualRoot: {fileID: 1728149576435673083}
   rightArmPivot: {fileID: 0}
   oreSpawnPoint: {fileID: 2376865550032450309}
+  activeCart: {fileID: 0}
 --- !u!1 &2189691066519209701
 GameObject:
   m_ObjectHideFlags: 0

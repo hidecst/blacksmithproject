@@ -229,6 +229,20 @@ namespace BlacksmithDream.EditorTools
             var handIk = bsCtrl.CharacterAnimator.GetComponent<BlacksmithCarryHandIK>();
             Assert(handIk != null && handIk.LeftHandHandle != null && handIk.RightHandHandle != null, "Two-Hand IK missing");
 
+            // 10b. Verify Hand Cart Lv.1 Prefabs, Contract Anchors & 10-slot Upgrade Structure
+            var cartVisPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.CartLv01VisualPrefabPath);
+            var cartPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlacksmithSceneBuilder.BlacksmithCartPrefabPath);
+            Assert(cartVisPrefab != null && cartPrefab != null, "Missing Cart_Lv01_Visual.prefab or BlacksmithCart.prefab");
+            Assert(cartPrefab.GetComponentsInChildren<Collider>(true).Length == 0, "BlacksmithCart.prefab must not contain colliders");
+            Assert(bsCtrl.ActiveCart != null, "BlacksmithController.ActiveCart must be wired in scene");
+            var cart = bsCtrl.ActiveCart;
+            Assert(cart.transform.parent == null, "BlacksmithCart must be an independent root/sibling prefab, never parented to Animator bones");
+            Assert(cart.WheelLeft != null && cart.WheelRight != null, "Cart missing WheelLeft or WheelRight");
+            Assert(cart.LeftHandHandle != null && cart.RightHandHandle != null, "Cart missing LeftHandHandle or RightHandHandle");
+            Assert(cart.CargoSocket != null, "Cart missing CargoSocket");
+            Assert(cart.LevelVisualPrefabs != null && cart.LevelVisualPrefabs.Length == 10 && cart.LevelVisualPrefabs[0] != null,
+                "Cart must have 10-slot upgradeable LevelVisualPrefabs with Lv01 assigned");
+
             // 11. Verify UI (No EXP HUD or LevelUpPopup; MineUpgradePopupUI, MercenaryOfficeUI & SaleFeedbackController present)
             var hudCtrl = UnityEngine.Object.FindAnyObjectByType<GameHudController>();
             Assert(hudCtrl != null && hudCtrl.GoldPanelRect != null, "Missing GameHudController or GoldPanelRect");

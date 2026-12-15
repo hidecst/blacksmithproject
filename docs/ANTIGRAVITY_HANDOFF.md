@@ -21,6 +21,8 @@
 | **`Blacksmith-Movement-Sale-Feedback-Handoff.md`** | `1NRoxy8OXXePgr1RKb-tDqtbj3ECLkett` | 2차 이동·운반·판매 피드백(P0~P3) 상세 기획 |
 | **`Blacksmith-Movement-Feedback-Prototype.md`** | `17woVUp-jIK_LawZByQzO-6iM0dRpFLCB` | 1차 이동 재미 강화 프로토타입(Stage A~D) 기획 |
 | **`Blacksmith-First-3-Minutes.md`** | `1t9_gvJIx_rQraUgoSHxI3T81heYe0DOj` | 첫 3분 플레이 테스트 관찰 항목 |
+| **`Blacksmith-Cart-Lv01-Unity.zip`** | `1rpP7OWcucQbwIsRmJPUP55ygPXqDa5D4` | 구루마 Lv.1 3D 모델·2K 텍스처·CartPull 클립·README 패키지 (ChatGPT 관리) |
+| **`Blacksmith-Cart-Lv01-Demo.mp4`** | `1Nj2QUoEK5MDX4iKIc9tgQ3Knv531CrNE` | **[구루마 Lv.1] 1배속 상시 장착 코어 루프 시연 영상** (채광→대장간 동시 적재→10상자→6시 판매, 720×1280, 30fps) |
 | **`Blacksmith-Compare-Before-StageB.mp4`** | `1phqr_fHZi8zi9Wj6XOKgRVn9bY4kSi-b` | **[개선 전] 1배속 정상 플레이 비교 영상** (Stage B ON, Stage C & P1~P3 OFF, 720×1280, 30fps, 약 28초) |
 | **`Blacksmith-Compare-After-Phase2.mp4`** | `1ixf-Nk2cnR2dfDvDufbMxYZWyo-bBW4u` | **[개선 후] 1배속 정상 플레이 비교 영상** (Stage B + P1·P2·P3 ON, Stage C OFF, 720×1280, 30fps, 약 28초) |
 | **`Blacksmith-Movement-Feedback-Demo.mp4`** | `1EyrQ-di-ROSyspawlpt-XltOuODqo4_X` | 1차 Stage B + Stage C 시연 영상 (17초) |
@@ -44,7 +46,8 @@
 | `0488be0` | 대장장이 캐릭터 레벨·경험치·경험치 HUD·레벨업 팝업 전면 제거, 독립 `MineLevel`(Lv.1~10 MAX), 12시 채광/공용 업그레이드 이중 발판, 광산 업그레이드 팝업, 1~10레벨 외형 교체 슬롯, 저장 연동 |
 | `5862b0b` | 이동 재미 강화 1차 프로토타입: Stage B(먼지·발소리, 시각 기울임, 적재 피드백, 발판 진입 눌림/타격음/햅틱) 기본 ON, Stage C(출발 부스트) 토글 OFF, Stage D 보류 |
 | `2383c8f` | 1차 인수인계 문서 및 시연 영상 정리 |
-| *(최신 커밋)* | **이동·운반·판매 피드백 2차 프로토타입 (P0~P3)** 구현: P0 6시 상점 발판 광장 쪽 재배치·정북(0°) 회전·직선 흙길, P1 상자 감쇠 스프링 관성, P2 일반 작업 발판 고속 진입 시각 슬라이딩·충격파·고대비 카툰 먼지, P3 판매 상자 풀링 투척·코인 HUD 흡수·상승 피치 판매음·방문 합계 팝업(`+150 G`)·HUD 골드 팝, 비교 프리셋 메뉴 및 `Phase2FeedbackPlayModeTests` 추가 |
+| `01024e1` | 이동·운반·판매 피드백 2차 프로토타입(P0~P3): P0 6시 상점 발판 광장 쪽 재배치·정북(0°) 회전·직선 흙길, P1 상자 감쇠 스프링 관성, P2 일반 작업 발판 고속 진입 시각 슬라이딩·충격파·고대비 카툰 먼지, P3 판매 상자 풀링 투척·코인 HUD 흡수·상승 피치 판매음·방문 합계 팝업(`+150 G`)·HUD 골드 팝, 비교 프리셋 메뉴 및 `Phase2FeedbackPlayModeTests` 추가 |
+| *(최신 커밋)* | **구루마(Hand Cart Lv.1) 상시 장착 시스템 통합**: `Blacksmith-Cart-Lv01` 3D 모델/2K BaseColor/CartPull 애니 적용, 독립 프리팹(`BlacksmithCart.prefab` + 10슬롯 `Cart_Lv01_Visual.prefab`), Z-up 보정·11.0° 손잡이 들림 정렬·`1:1` 무스케일 계약 앵커, 상시 양손 IK 파지(Idle/Run 오차 `0.000m`), 이동 거리 기반 양쪽 바퀴 회전(`WheelLeft`/`WheelRight`), `CargoSocket` 내 광석(전방)/장비 상자(후방) 비겹침 동시 적재, Stage B·P1~P3 호환 및 `HandCartPlayModeTests` 추가 (PlayMode **7/7 통과**) |
 
 ---
 
@@ -73,10 +76,31 @@
 
 ---
 
+## 3-B. 구루마(Hand Cart Lv.1) 상시 장착 시스템 변경 파일 및 핵심 구현
+
+- **적용 리소스 (`Assets/BlacksmithDream/Art/Vehicles/Cart/Lv01/`)**:
+  - `Blacksmith-Cart-Lv01.fbx`, `Blacksmith-Cart-Lv01-BaseColor.png` (2K sRGB → 모바일 1024px mipmap, `Mat_Cart_Lv01.mat`), `Blacksmith-CartPull-Idle.fbx`, `Blacksmith-CartPull-Run.fbx`
+  - 참조 문서 사본: [Blacksmith-Cart-Lv01-README.md](file:///D:/blacksmithproject/docs/Blacksmith-Cart-Lv01-README.md)
+- **프리팹 계약 및 Z-up / 앵커 보정 (`BlacksmithSceneBuilder.cs`)**:
+  - `Cart_Lv01_Visual.prefab`: Blender Z-up(cm 스케일) FBX를 Unity Y-up으로 자동 보정 후 길이 `2.00m` 균일 스케일링, 바퀴 축 기준 앞손잡이 `11.0°` 들림 적용(`minY = 0.000` 바퀴 접지 유지, 최종 크기 `1.23 × 1.16 × 2.06m`).
+  - `Model` 하위 `~210×` cm 스케일 전파를 원천 차단하기 위해 `Cart_Lv01_Visual` 직속 `scale=(1,1,1)` 앵커 **`LeftHandHandle`**, **`RightHandHandle`**(`Y=0.74m`), 수직 정렬 **`CargoSocket`**(`0°` 직립, `Y=0.61m`) 생성(원본 FBX 빈 노드는 `*_Raw`로 이름 변경).
+  - `BlacksmithCart.prefab`: 대장장이 Animator 본에 페어런팅하지 않는 독립 형제 루트 + `Visual` 마운트 + 10레벨 외형 교체 슬롯 `levelVisualPrefabs[10]` (Lv.1 할당, 미제작 상위 레벨은 하위 최고 레벨로 안전 폴백).
+- **독립 추종·바퀴 회전·비겹침 적재 ([BlacksmithCartController.cs](file:///D:/blacksmithproject/Assets/BlacksmithDream/Scripts/Player/BlacksmithCartController.cs))**:
+  - **상시 장착(`useHandCartMode = true`)**: 빈 상태·적재 상태 모두 대장장이 뒤에서 구루마를 끌고 다니며, 손잡이 중심 기준점(`cartHandleAnchorLocalOffset = (0, 0, -0.22)`) 축으로 트레일러 꺾임각을 `±18°` 이내로 제한해 급회전/정지 시에도 손잡이 이탈 방지.
+  - **결정론적 바퀴 회전**: 프레임 이동 거리(`signedDist / wheelRadius`)로 `WheelLeft`/`WheelRight` 회전(`wheelSpinLocalAxis = (-1,0,0)`), 정지 시 `0°`, 텔레포트/리셋 시 초기화.
+  - **광석·장비 상자 비겹침 동시 표시**: `CargoSocket` 하위 `OreCargoZone`(전방 `+Z = 0.24m`, 5종 광석 `scale 0.44`)과 `CrateCargoZone`(후방 `-Z = -0.18m`, 5종 상자 `scale 0.50`, `stepY 0.24m`, 최대 10층 수직 적재 + 10/10 반짝임/차임 + P1 감쇠 스프링 관성)으로 완전 분리.
+- **양손 IK & 기존 시스템 호환 (`BlacksmithCarryHandIK.cs`, `BlacksmithController.cs`, `ForgeStation.cs`)**:
+  - 기존 Humanoid Avatar 및 골반 Y축 클램프(`lockBodyHeightDuringMotion`) 100% 유지한 채 `LeftHandHandle`/`RightHandHandle` 상시 양손 IK 파지(Idle `0.000m`, Run/Turn `0.000~0.001m` 오차) + 후방 팔꿈치 힌트 적용.
+  - 채광 광석은 구루마 `OreCargoZone`으로 비행, 포지 제작 상자는 `CrateCargoZone`으로 비행, 6시 상점 판매(P3)는 구루마 최상단 상자 좌표에서 카운터로 투척.
+
+---
+
 ## 4. 설정값 및 활성화 방법 (`PrototypeConfig.asset`)
 
 | 구분 | 설정 필드 | 기본값 | 활성화 / 비교 방법 |
 |---|---|---:|---|
+| **Hand Cart Lv.1** | `useHandCartMode` | **`true`** | 상시 구루마 장착 ON (`false`로 전환 시 기존 가슴 운반 레거시 모드 즉시 복구 가능) |
+| **Hand Cart Lv.1** | `cartLv01TargetLength`, `cartPullPitchUpDegrees`, `cartMaxTrailYawDegrees` | `2.00m` / `11.0°` / `18°` | `PrototypeConfig` 인스펙터에서 크기·들림각·최대 꺾임각·화물 스케일(`0.50`/`0.44`) 즉시 조정 |
 | Stage B | `enableFootstepDustAndAudio`, `enableMotionTiltFeedback`, `enableCrateStackFeedback`, `enableWorkPadImpactFeedback` | `true` | 기본 활성화 유지 |
 | Stage C | `enableCompletionDepartureBoost` | `false` | `PrototypeConfig.asset` 인스펙터에서 별도 토글 (+30%, 0.5초) |
 | **Phase 2 (P1)** | `enableEnhancedStackInertia` | `false` | 메뉴 **`BlacksmithDream → Presets → Phase 2 Feedback — Comparison ON`** 또는 인스펙터 개별 체크 |
@@ -89,14 +113,15 @@
 ## 5. 자동 검증 결과, 판매 금액 정합성 근거 & 미실행 항목
 
 ### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드)
-- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)**
-- PlayMode 테스트 **6 / 6 전원 통과 (`FAILED=0`)**:
+- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (구루마 프리팹·계약 앵커·10슬롯·씬 배치 포함)
+- PlayMode 테스트 **7 / 7 전원 통과 (`FAILED=0`)**:
   1. `BuildingVisualsPlayModeTests.VerifyAll4Lv01BuildingsPlacementScaleAndSightlines` — Passed
   2. `CarryRunPlayModeTests.VerifyCarryRunGroundAndPalmUpIK` — Passed (골반 Y축 유지, 양손 IK 접합)
-  3. `MercenaryPlayModeTests.VerifyFullMercenaryOfficeFlowAndChecklist` — Passed
-  4. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — Passed
-  5. `MovementFeedbackPlayModeTests.VerifyStageBMovementFeedbackAndStageCDepartureBoost` — Passed
-  6. **`Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback`** — Passed
+  3. **`HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap`** — Passed (상시 장착, 양손 손잡이 오차 `0.000~0.001m`, 주행 바퀴 회전 `621.8°`/정지 `0°`, 트레일러 꺾임 `≤18.0°`, 광석 5 + 상자 5 비겹침 동시 표시, 상자 10개 수직 적재, `Lv.1→Lv.5→Lv.1` 외형 교체 앵커 유지)
+  4. `MercenaryPlayModeTests.VerifyFullMercenaryOfficeFlowAndChecklist` — Passed
+  5. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — Passed
+  6. `MovementFeedbackPlayModeTests.VerifyStageBMovementFeedbackAndStageCDepartureBoost` — Passed
+  7. `Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback` — Passed (구루마 장착 상태에서도 P0~P3 전 항목 정상 통과)
 
 ### 판매 금액 정합성 및 이탈/재진입 검증 근거 (`Phase2FeedbackPlayModeTests`)
 - **철제 상자 10개 전량 판매**: 실제 골드 정확히 **`150 G`** (`15 G × 10`), 투척 `10회`, 판매음 `10회`(피치 `1.00 → 1.20`), 완료 합계 팝업 `1회("+150 G")`, 최종 인벤토리 `0개` (공중 복제본 미포함).
@@ -127,6 +152,6 @@ cd blacksmithproject
 # 2. 씬 재빌드 & 자동 검증 (P0 상점 배치 및 P3 SaleFeedbackController 포함 100% 재현)
 & "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath "<프로젝트경로>" -executeMethod BlacksmithDream.EditorTools.Stage1Verifier.RunAllVerificationsBatch -logFile verify.log
 
-# 3. PlayMode 전체 테스트 (6종)
+# 3. PlayMode 전체 테스트 (7종)
 & "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -projectPath "<프로젝트경로>" -runTests -testPlatform PlayMode -testResults playmode_results.xml -logFile playmode.log
 ```

@@ -28,6 +28,7 @@ namespace BlacksmithDream.EditorTools
         private const string PrefabsCharactersDir = RootDir + "/Prefabs/Characters";
         private const string PrefabsBuildingsDir = RootDir + "/Prefabs/Buildings";
         private const string PrefabsEnvironmentDir = RootDir + "/Prefabs/Environment";
+        private const string PrefabsVehiclesDir = RootDir + "/Prefabs/Vehicles";
         private const string ResourcesDir = RootDir + "/Resources";
         private const string ScenesDir = RootDir + "/Scenes";
         private const string ConfigAssetPath = ResourcesDir + "/PrototypeConfig.asset";
@@ -171,6 +172,15 @@ namespace BlacksmithDream.EditorTools
         private const string BlacksmithMatPath = MaterialsDir + "/Mat_Blacksmith.mat";
         public const string BlacksmithAnimatorPath = BlacksmithArtDir + "/BlacksmithAnimator.controller";
         public const string BlacksmithPrefabPath = PrefabsCharactersDir + "/Blacksmith.prefab";
+
+        private const string CartLv01ArtDir = RootDir + "/Art/Vehicles/Cart/Lv01";
+        private const string CartLv01FbxPath = CartLv01ArtDir + "/Blacksmith-Cart-Lv01.fbx";
+        private const string CartLv01TexPath = CartLv01ArtDir + "/Blacksmith-Cart-Lv01-BaseColor.png";
+        private const string CartPullIdleFbxPath = CartLv01ArtDir + "/Blacksmith-CartPull-Idle.fbx";
+        private const string CartPullRunFbxPath = CartLv01ArtDir + "/Blacksmith-CartPull-Run.fbx";
+        private const string CartLv01MatPath = MaterialsDir + "/Mat_Cart_Lv01.mat";
+        public const string CartLv01VisualPrefabPath = PrefabsVehiclesDir + "/Cart_Lv01_Visual.prefab";
+        public const string BlacksmithCartPrefabPath = PrefabsVehiclesDir + "/BlacksmithCart.prefab";
 
         private struct BuildingAssetSpec
         {
@@ -316,6 +326,7 @@ namespace BlacksmithDream.EditorTools
             cratePrefabs.TryGetValue(ItemIds.IronCrate, out var ironCratePrefab);
             var visualCatalog = CreateOrUpdateVisualCatalog(orePrefabs, cratePrefabs);
             var blacksmithPrefab = CreateOrUpdateBlacksmithPrefab(config, ironCratePrefab);
+            var cartPrefab = CreateOrUpdateCartPrefabs(config, ironOrePrefab, ironCratePrefab);
             var buildingPrefabs = CreateOrUpdateAllBuildingPrefabs(config);
             buildingPrefabs.TryGetValue("Mine_Lv01", out var mineLv01Prefab);
             buildingPrefabs.TryGetValue("Forge_Lv01", out var forgeLv01Prefab);
@@ -352,6 +363,21 @@ namespace BlacksmithDream.EditorTools
             }
             if (blacksmith == null)
                 blacksmith = BuildBlacksmith(mats);
+
+            // 3b. Trailing Hand Cart (independent sibling prefab, never parented to Animator bones)
+            if (cartPrefab != null)
+            {
+                var cartInst = (GameObject)PrefabUtility.InstantiatePrefab(cartPrefab);
+                cartInst.name = "BlacksmithCart";
+                var cartCtrl = cartInst.GetComponent<BlacksmithCartController>();
+                if (cartCtrl != null)
+                {
+                    SetPrivateField(cartCtrl, "blacksmith", blacksmith);
+                    SetPrivateField(blacksmith, "activeCart", cartCtrl);
+                    cartCtrl.BindAnchorsFromActiveVisual();
+                    cartCtrl.SnapBehindBlacksmith();
+                }
+            }
 
             // 4. Camera (3D Quarter-View Follow)
             BuildCamera(blacksmith.transform, config);
@@ -396,6 +422,7 @@ namespace BlacksmithDream.EditorTools
             Directory.CreateDirectory(PrefabsCharactersDir);
             Directory.CreateDirectory(PrefabsBuildingsDir);
             Directory.CreateDirectory(PrefabsEnvironmentDir);
+            Directory.CreateDirectory(PrefabsVehiclesDir);
             Directory.CreateDirectory(ResourcesDir);
             Directory.CreateDirectory(ScenesDir);
         }
@@ -648,18 +675,25 @@ namespace BlacksmithDream.EditorTools
                 return null;
             }
 
-            // 3. Configure all 5 motion FBXs reusing rigAvatar + Loop & Root Bake settings
+            // 3. Configure all motion FBXs reusing rigAvatar + Loop & Root Bake settings
             var idleClip = ImportHumanoidClip(BlacksmithIdleFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_Idle");
             var runClip = ImportHumanoidClip(BlacksmithRunFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_Run");
             var carryIdleClip = ImportHumanoidClip(BlacksmithCarryIdleFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CarryIdle");
             var carryRunClip = ImportHumanoidClip(BlacksmithCarryRunFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CarryRun");
             var pickupClip = ImportHumanoidClip(BlacksmithPickupFbxPath, rigAvatar, isLoop: false, clipName: "Blacksmith_Pickup");
 
+            // Also import CartPull clips reusing the exact Blacksmith Humanoid Avatar (root motion OFF, heightFromFeet ON)
+            var cartPullIdleClip = ImportHumanoidClip(CartPullIdleFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CartPullIdle");
+            ImportHumanoidClip(CartPullRunFbxPath, rigAvatar, isLoop: true, clipName: "Blacksmith_CartPullRun");
+
+            // Use CartPullIdle (arms hanging down by sides cleanly) when available, else fallback to standard Idle
+            var effectiveIdleClip = cartPullIdleClip != null ? cartPullIdleClip : idleClip;
+
             // 4. Build AnimatorController (Idle / Run / CarryIdle / CarryRun / Pickup)
             var effectiveCarryRunClip = (config != null && config.useCleanRunClipForCarryRun && runClip != null)
                 ? runClip
                 : carryRunClip;
-            var animController = CreateOrRebuildBlacksmithAnimator(idleClip, runClip, carryIdleClip, effectiveCarryRunClip, pickupClip);
+            var animController = CreateOrRebuildBlacksmithAnimator(effectiveIdleClip, runClip, carryIdleClip, effectiveCarryRunClip, pickupClip);
 
             // 5. Create URP Lit material with Blacksmith-BaseColor.png
             var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(BlacksmithTexPath);
@@ -766,6 +800,244 @@ namespace BlacksmithDream.EditorTools
             var savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, BlacksmithPrefabPath);
             Object.DestroyImmediate(root);
             return savedPrefab;
+        }
+
+        public static GameObject CreateOrUpdateCartPrefabs(PrototypeConfig config, GameObject fallbackOrePrefab, GameObject fallbackCratePrefab)
+        {
+            // 1. Configure 2K BaseColor texture (1024px mobile-ready sRGB)
+            var texImporter = AssetImporter.GetAtPath(CartLv01TexPath) as TextureImporter;
+            if (texImporter != null)
+            {
+                bool dirty = false;
+                if (texImporter.textureType != TextureImporterType.Default) { texImporter.textureType = TextureImporterType.Default; dirty = true; }
+                if (!texImporter.sRGBTexture) { texImporter.sRGBTexture = true; dirty = true; }
+                if (texImporter.maxTextureSize != 1024) { texImporter.maxTextureSize = 1024; dirty = true; }
+                if (!texImporter.mipmapEnabled) { texImporter.mipmapEnabled = true; dirty = true; }
+                if (dirty) texImporter.SaveAndReimport();
+            }
+
+            // 2. Configure Cart FBX (static meshes with separated wheels & anchor empties, no animations)
+            var modelImporter = AssetImporter.GetAtPath(CartLv01FbxPath) as ModelImporter;
+            if (modelImporter != null)
+            {
+                bool dirty = false;
+                if (modelImporter.importAnimation) { modelImporter.importAnimation = false; dirty = true; }
+                if (modelImporter.materialImportMode != ModelImporterMaterialImportMode.None)
+                {
+                    modelImporter.materialImportMode = ModelImporterMaterialImportMode.None;
+                    dirty = true;
+                }
+                if (dirty) modelImporter.SaveAndReimport();
+            }
+
+            var fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(CartLv01FbxPath);
+            var texAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(CartLv01TexPath);
+            if (fbxAsset == null || texAsset == null)
+            {
+                Debug.LogWarning($"[BlacksmithSceneBuilder] Cart Lv01 FBX or Texture missing at {CartLv01FbxPath}; skipping cart prefab.");
+                return null;
+            }
+
+            var cartMat = CreateOrUpdateTexturedUrpMat(CartLv01MatPath, texAsset, 0.08f, 0.28f);
+
+            // 3. Build Cart_Lv01_Visual.prefab preserving exact contract (CartBody, WheelLeft, WheelRight, LeftHandHandle, RightHandHandle, CargoSocket)
+            var visRoot = new GameObject("Cart_Lv01_Visual");
+            var modelInst = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+            modelInst.name = "Model";
+            modelInst.transform.SetParent(visRoot.transform, false);
+            modelInst.transform.localPosition = Vector3.zero;
+            modelInst.transform.localRotation = Quaternion.identity;
+            modelInst.transform.localScale = Vector3.one;
+
+            foreach (var col in modelInst.GetComponentsInChildren<Collider>(true))
+                DestroyImmediateSafe(col);
+
+            // Log raw imported hierarchy for exact axis/anchor verification
+            foreach (var t in modelInst.GetComponentsInChildren<Transform>(true))
+                Debug.Log($"[BlacksmithSceneBuilder] CartRaw child='{t.name}' localPos={t.localPosition} localRot={t.localEulerAngles}");
+
+            // Apply URP Lit textured material (white _BaseColor) to all renderers
+            ApplyMaterialAndComputeBounds(modelInst, cartMat, out Bounds rawBounds);
+
+            Transform lHandle = FindChildByNameRecursive(modelInst.transform, "LeftHandHandle");
+            Transform rHandle = FindChildByNameRecursive(modelInst.transform, "RightHandHandle");
+            Transform cartBody = FindChildByNameRecursive(modelInst.transform, "CartBody");
+            Transform wheelL = FindChildByNameRecursive(modelInst.transform, "WheelLeft");
+            Transform wheelR = FindChildByNameRecursive(modelInst.transform, "WheelRight");
+            Transform cargoSock = FindChildByNameRecursive(modelInst.transform, "CargoSocket");
+
+            // Blender Z-up FBX fix: if handles are pointing vertically along +Y (or raw height >> horizontal length),
+            // rotate -90 deg around X then 180 deg around Y so +Z(bed up) -> +Y(up) and +Y(handles) -> +Z(forward).
+            if (lHandle != null && rHandle != null)
+            {
+                Vector3 rawHandleMid = (lHandle.position + rHandle.position) * 0.5f;
+                Vector3 rawDelta = rawHandleMid - rawBounds.center;
+                if (Mathf.Abs(rawDelta.y) > Mathf.Max(Mathf.Abs(rawDelta.x), Mathf.Abs(rawDelta.z)))
+                {
+                    modelInst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
+                    ComputeHierarchyBounds(modelInst, out rawBounds);
+                    Debug.Log($"[BlacksmithSceneBuilder] Applied Blender Z-up -> Unity Y-up fix to Cart_Lv01. New rawSize={rawBounds.size}");
+                }
+            }
+
+            // Ensure wheels are BELOW the cargo bed (never upside-down)
+            if (wheelL != null && cargoSock != null)
+            {
+                var wheelMr = wheelL.GetComponentInChildren<MeshRenderer>(true);
+                float wheelCenterY = wheelMr != null ? wheelMr.bounds.center.y : wheelL.position.y;
+                if (wheelCenterY > cargoSock.position.y)
+                {
+                    modelInst.transform.localRotation = Quaternion.Euler(0f, 0f, 180f) * modelInst.transform.localRotation;
+                    ComputeHierarchyBounds(modelInst, out rawBounds);
+                    Debug.Log("[BlacksmithSceneBuilder] Flipped Cart_Lv01 upright so wheels are beneath CargoSocket.");
+                }
+            }
+
+            // Orient handles straight +Z (toward Blacksmith) using Left/Right handle midpoint relative to CartBody center
+            if (lHandle != null && rHandle != null)
+            {
+                Vector3 handleMid = (lHandle.position + rHandle.position) * 0.5f;
+                Vector3 bodyRef = rawBounds.center;
+                if (cartBody != null)
+                {
+                    var bodyMr = cartBody.GetComponentInChildren<MeshRenderer>(true);
+                    if (bodyMr != null) bodyRef = bodyMr.bounds.center;
+                }
+                Vector3 toHandles = handleMid - bodyRef;
+                toHandles.y = 0f;
+                if (toHandles.sqrMagnitude > 0.00001f)
+                {
+                    float currentHandleAngle = Mathf.Atan2(toHandles.x, toHandles.z) * Mathf.Rad2Deg;
+                    float snapYaw = Mathf.Round(-currentHandleAngle / 90f) * 90f;
+                    if (Mathf.Abs(snapYaw) > 1f)
+                    {
+                        modelInst.transform.localRotation = Quaternion.Euler(0f, snapYaw, 0f) * modelInst.transform.localRotation;
+                        ComputeHierarchyBounds(modelInst, out rawBounds);
+                    }
+                }
+            }
+
+            // Uniformly scale Cart Lv01 along its +Z length to match 1.90m Blacksmith (~2.00m total length including handles)
+            float targetLen = config != null && config.cartLv01TargetLength > 0.5f ? config.cartLv01TargetLength : 2.00f;
+            float rawLen = rawBounds.size.z > 0.0005f ? rawBounds.size.z : Mathf.Max(rawBounds.size.z, rawBounds.size.x);
+            float uniformScale = rawLen > 0.0005f ? (targetLen / rawLen) : 1.9f;
+            modelInst.transform.localScale = Vector3.one * uniformScale;
+
+            // Pitch the 2-wheeled cart slightly nose-up around its X axis (-pitchUp deg in Unity left-handed X)
+            // so the wooden handles lift cleanly into the Blacksmith's hands (~0.70m) while wheels stay flush at Y=0!
+            float pitchUpDeg = config != null ? Mathf.Clamp(config.cartPullPitchUpDegrees, 0f, 25f) : 14.5f;
+            if (pitchUpDeg > 0.1f)
+                modelInst.transform.localRotation = Quaternion.Euler(-pitchUpDeg, 0f, 0f) * modelInst.transform.localRotation;
+
+            // Ground lowest point (wheel bottoms) flush to Y = 0 and center X = 0, Z = 0
+            if (ComputeHierarchyBounds(modelInst, out Bounds scaledBounds))
+            {
+                modelInst.transform.localPosition = new Vector3(
+                    -scaledBounds.center.x,
+                    -scaledBounds.min.y,
+                    -scaledBounds.center.z);
+                ComputeHierarchyBounds(modelInst, out Bounds finalBounds);
+                Debug.Log($"[BlacksmithSceneBuilder] Cart_Lv01 rawSize={rawBounds.size} -> scale={uniformScale:F3}, pitchUp={pitchUpDeg:F1}deg, finalSize={finalBounds.size}, minY={finalBounds.min.y:F3}");
+            }
+
+            // Create clean UNSCALED (1,1,1) contract anchors directly under visRoot at the exact measured positions
+            // of the FBX empties (renaming inner scaled empties to *_Raw so children of CargoSocket never inherit ~120x FBX cm-scale!).
+            Vector3 leftPos = lHandle != null ? lHandle.position : new Vector3(-0.22f, 0.72f, 0.90f);
+            Vector3 rightPos = rHandle != null ? rHandle.position : new Vector3(0.22f, 0.72f, 0.90f);
+            Vector3 cargoPos = cargoSock != null ? cargoSock.position : new Vector3(0f, 0.50f, -0.40f);
+
+            // Guarantee LeftHandHandle is on -X (left) and RightHandHandle on +X (right)
+            if (leftPos.x > rightPos.x)
+            {
+                Vector3 tmp = leftPos;
+                leftPos = rightPos;
+                rightPos = tmp;
+            }
+
+            if (lHandle != null) lHandle.name = "LeftHandHandle_Raw";
+            if (rHandle != null) rHandle.name = "RightHandHandle_Raw";
+            if (cargoSock != null) cargoSock.name = "CargoSocket_Raw";
+
+            var cleanLeftHandle = new GameObject("LeftHandHandle");
+            cleanLeftHandle.transform.SetParent(visRoot.transform, false);
+            cleanLeftHandle.transform.position = leftPos;
+            cleanLeftHandle.transform.localRotation = Quaternion.identity;
+            cleanLeftHandle.transform.localScale = Vector3.one;
+
+            var cleanRightHandle = new GameObject("RightHandHandle");
+            cleanRightHandle.transform.SetParent(visRoot.transform, false);
+            cleanRightHandle.transform.position = rightPos;
+            cleanRightHandle.transform.localRotation = Quaternion.identity;
+            cleanRightHandle.transform.localScale = Vector3.one;
+
+            var cleanCargoSocket = new GameObject("CargoSocket");
+            cleanCargoSocket.transform.SetParent(visRoot.transform, false);
+            cleanCargoSocket.transform.position = cargoPos;
+            // Keep CargoSocket upright (0 deg pitch) so tall 10-crate stacks stand balanced & vertical
+            cleanCargoSocket.transform.localRotation = Quaternion.identity;
+            cleanCargoSocket.transform.localScale = Vector3.one;
+
+            float wheelLPosY = wheelL != null ? wheelL.position.y : -1f;
+            Debug.Log($"[BlacksmithSceneBuilder] Cart_Lv01 clean anchors L={leftPos}, R={rightPos}, Cargo={cargoPos}, wheelL.y={wheelLPosY:F3}");
+
+            // Determine wheel spin axis in WheelLeft's local space (world +X = Vector3.right transformed into wheel local space)
+            Vector3 wheelSpinLocalAxis = Vector3.right;
+            if (wheelL != null)
+            {
+                Vector3 localRight = wheelL.InverseTransformDirection(Vector3.right);
+                if (Mathf.Abs(localRight.x) >= Mathf.Abs(localRight.y) && Mathf.Abs(localRight.x) >= Mathf.Abs(localRight.z))
+                    wheelSpinLocalAxis = localRight.x >= 0f ? Vector3.right : Vector3.left;
+                else if (Mathf.Abs(localRight.y) >= Mathf.Abs(localRight.z))
+                    wheelSpinLocalAxis = localRight.y >= 0f ? Vector3.up : Vector3.down;
+                else
+                    wheelSpinLocalAxis = localRight.z >= 0f ? Vector3.forward : Vector3.back;
+                Debug.Log($"[BlacksmithSceneBuilder] Cart_Lv01 wheelSpinLocalAxis={wheelSpinLocalAxis} (wheelL localRight={localRight})");
+            }
+
+            var visualPrefab = PrefabUtility.SaveAsPrefabAsset(visRoot, CartLv01VisualPrefabPath);
+            Object.DestroyImmediate(visRoot);
+
+            // 4. Build BlacksmithCart.prefab with 10-slot upgradeable Visual mount
+            var cartRoot = new GameObject("BlacksmithCart");
+            var visualMount = new GameObject("Visual");
+            visualMount.transform.SetParent(cartRoot.transform, false);
+            visualMount.transform.localPosition = Vector3.zero;
+            visualMount.transform.localRotation = Quaternion.identity;
+            visualMount.transform.localScale = Vector3.one;
+
+            var visInst = (GameObject)PrefabUtility.InstantiatePrefab(visualPrefab, visualMount.transform);
+            visInst.name = "Cart_Lv01_Visual";
+            visInst.transform.localPosition = Vector3.zero;
+            visInst.transform.localRotation = Quaternion.identity;
+            visInst.transform.localScale = Vector3.one;
+
+            var levelSlots = new GameObject[10];
+            levelSlots[0] = visualPrefab;
+
+            var cartCtrl = cartRoot.AddComponent<BlacksmithCartController>();
+            SetPrivateField(cartCtrl, "visualMount", visualMount.transform);
+            SetPrivateField(cartCtrl, "levelVisualPrefabs", levelSlots);
+            SetPrivateField(cartCtrl, "currentVisualLevel", 1);
+            SetPrivateField(cartCtrl, "wheelSpinLocalAxis", wheelSpinLocalAxis);
+            SetPrivateField(cartCtrl, "fallbackOrePrefab", fallbackOrePrefab);
+            SetPrivateField(cartCtrl, "fallbackCratePrefab", fallbackCratePrefab);
+            cartCtrl.BindAnchorsFromActiveVisual();
+
+            var savedCartPrefab = PrefabUtility.SaveAsPrefabAsset(cartRoot, BlacksmithCartPrefabPath);
+            Object.DestroyImmediate(cartRoot);
+            return savedCartPrefab;
+        }
+
+        private static Transform FindChildByNameRecursive(Transform root, string exactName)
+        {
+            if (root == null) return null;
+            if (root.name == exactName) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var found = FindChildByNameRecursive(root.GetChild(i), exactName);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         public static Dictionary<string, GameObject> CreateOrUpdateAllBuildingPrefabs(PrototypeConfig config)
