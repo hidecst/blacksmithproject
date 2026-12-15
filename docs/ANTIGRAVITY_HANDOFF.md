@@ -22,7 +22,8 @@
 | **`Blacksmith-Movement-Feedback-Prototype.md`** | `17woVUp-jIK_LawZByQzO-6iM0dRpFLCB` | 1차 이동 재미 강화 프로토타입(Stage A~D) 기획 |
 | **`Blacksmith-First-3-Minutes.md`** | `1t9_gvJIx_rQraUgoSHxI3T81heYe0DOj` | 첫 3분 플레이 테스트 관찰 항목 |
 | **`Blacksmith-Cart-Lv01-Unity.zip`** | `1rpP7OWcucQbwIsRmJPUP55ygPXqDa5D4` | 구루마 Lv.1 3D 모델·2K 텍스처·CartPull 클립·README 패키지 (ChatGPT 관리) |
-| **`Blacksmith-Cart-Lv01-Demo.mp4`** | `1Nj2QUoEK5MDX4iKIc9tgQ3Knv531CrNE` | **[구루마 Lv.1] 1배속 상시 장착 코어 루프 시연 영상** (채광→대장간 동시 적재→10상자→6시 판매, 720×1280, 30fps) |
+| **`Blacksmith-Cart-Lv01-WideGrip-Demo.mp4`** | `1zDQ8vLwL3tXoi55uFw1nSWexrZH-VsqN` | **[구루마 Lv.1 확장 손잡이·전방 파지] 1배속 코어 루프 시연 영상** (채광 10개→대장간 10상자 동시 적재→6시 판매 `+150 G`, 720×1280, 30fps, 약 24초, `record/` 폴더) |
+| **`Blacksmith-Cart-Lv01-Demo.mp4`** | `1Nj2QUoEK5MDX4iKIc9tgQ3Knv531CrNE` | [구루마 Lv.1 초기] 1배속 상시 장착 시연 영상 (비교 보존용) |
 | **`Blacksmith-Compare-Before-StageB.mp4`** | `1phqr_fHZi8zi9Wj6XOKgRVn9bY4kSi-b` | **[개선 전] 1배속 정상 플레이 비교 영상** (Stage B ON, Stage C & P1~P3 OFF, 720×1280, 30fps, 약 28초) |
 | **`Blacksmith-Compare-After-Phase2.mp4`** | `1ixf-Nk2cnR2dfDvDufbMxYZWyo-bBW4u` | **[개선 후] 1배속 정상 플레이 비교 영상** (Stage B + P1·P2·P3 ON, Stage C OFF, 720×1280, 30fps, 약 28초) |
 | **`Blacksmith-Movement-Feedback-Demo.mp4`** | `1EyrQ-di-ROSyspawlpt-XltOuODqo4_X` | 1차 Stage B + Stage C 시연 영상 (17초) |
@@ -167,16 +168,18 @@
 
 ## 5. 자동 검증 결과, 판매 금액 정합성 근거 & 미실행 항목
 
-### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드)
-- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (구루마 프리팹·계약 앵커·10슬롯·씬 배치 포함)
+### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드, `7ce3400` 기준 재검증 완료)
+- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (구루마 확장 손잡이 `±0.35m`·`minY=0.000`·계약 앵커·10슬롯·씬 배치 포함)
 - PlayMode 테스트 **7 / 7 전원 통과 (`FAILED=0`)**:
   1. `BuildingVisualsPlayModeTests.VerifyAll4Lv01BuildingsPlacementScaleAndSightlines` — Passed
   2. `CarryRunPlayModeTests.VerifyCarryRunGroundAndPalmUpIK` — Passed (골반 Y축 유지, 양손 IK 접합)
-  3. **`HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap`** — Passed (상시 장착, 양손 손잡이 오차 `0.000~0.001m`, 주행 바퀴 회전 `621.8°`/정지 `0°`, 트레일러 꺾임 `≤18.0°`, 광석 5 + 상자 5 비겹침 동시 표시, 상자 10개 수직 적재, `Lv.1→Lv.5→Lv.1` 외형 교체 앵커 유지)
+  3. **`HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap`** — Passed (상시 장착, 손잡이 `Y=0.745m`·`hipsY=0.756m`, 손목-손잡이 오프셋 유지 `Idle 0.108~0.117m / Run·Turn 0.108~0.109m`, 주행 바퀴 회전 `610.1°`/정지 `0°`, 트레일러 꺾임 `≤10.0°`, 광석 5 + 상자 5 비겹침 동시 표시, 상자 10개 수직 적재, `Lv.1→Lv.5→Lv.1` 외형 교체 앵커 유지)
   4. `MercenaryPlayModeTests.VerifyFullMercenaryOfficeFlowAndChecklist` — Passed
   5. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — Passed
   6. `MovementFeedbackPlayModeTests.VerifyStageBMovementFeedbackAndStageCDepartureBoost` — Passed
-  7. `Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback` — Passed (구루마 장착 상태에서도 P0~P3 전 항목 정상 통과)
+  7. `Phase2FeedbackPlayModeTests.VerifyP0ShopAccessP1InertiaP2SlideAndP3SaleFeedback` — Passed (구루마 확장 손잡이·Prime-Grip 상태에서도 P0~P3 전 항목 정상 통과)
+- **1배속 시연 영상 녹화 검증 (`Blacksmith-Cart-Lv01-WideGrip-Demo.mp4`, Drive ID `1zDQ8vLwL3tXoi55uFw1nSWexrZH-VsqN`)**:
+  - 12시 채광 `10/10` (`9.70초`) → 9시 대장간 제작 `10/10` (`2.73초`, 광석/상자 비겹침 동시 적재) → 6시 상점 전량 판매 `150 G` (`3.20초`, `+150 G` 팝업 및 코인 흡수) 전 과정 정상 확인.
 
 ### 판매 금액 정합성 및 이탈/재진입 검증 근거 (`Phase2FeedbackPlayModeTests`)
 - **철제 상자 10개 전량 판매**: 실제 골드 정확히 **`150 G`** (`15 G × 10`), 투척 `10회`, 판매음 `10회`(피치 `1.00 → 1.20`), 완료 합계 팝업 `1회("+150 G")`, 최종 인벤토리 `0개` (공중 복제본 미포함).
