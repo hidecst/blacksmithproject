@@ -49,7 +49,8 @@
 | `01024e1` | 이동·운반·판매 피드백 2차 프로토타입(P0~P3): P0 6시 상점 발판 광장 쪽 재배치·정북(0°) 회전·직선 흙길, P1 상자 감쇠 스프링 관성, P2 일반 작업 발판 고속 진입 시각 슬라이딩·충격파·고대비 카툰 먼지, P3 판매 상자 풀링 투척·코인 HUD 흡수·상승 피치 판매음·방문 합계 팝업(`+150 G`)·HUD 골드 팝, 비교 프리셋 메뉴 및 `Phase2FeedbackPlayModeTests` 추가 |
 | `0af149d` | **구루마(Hand Cart Lv.1) 상시 장착 시스템 통합**: `Blacksmith-Cart-Lv01` 3D 모델/2K BaseColor/CartPull 애니 적용, 독립 프리팹(`BlacksmithCart.prefab` + 10슬롯 `Cart_Lv01_Visual.prefab`), Z-up 보정·11.0° 손잡이 들림 정렬·`1:1` 무스케일 계약 앵커, 상시 양손 IK 파지(Idle/Run 오차 `0.000m`), 이동 거리 기반 양쪽 바퀴 회전(`WheelLeft`/`WheelRight`), `CargoSocket` 내 광석(전방)/장비 상자(후방) 비겹침 동시 적재, Stage B·P1~P3 호환 및 `HandCartPlayModeTests` 추가 (PlayMode **7/7 통과**) |
 | `d2b0f1a` | **구루마 파지 자세(P0-A) 및 채광 진입 판정(P0-B) 수정** (구 `e33456b` 패치 반영): `CartGripUpperBody` 상체 AvatarMask 레이어(IK Pass ON) 추가, 손목-손바닥 분리 오프셋 및 손바닥 내측 파지 회전 보정, 정밀 버텍스 접지·`±12°` 트레일러 상한, Scene View 파지 Gizmo 추가, `MineWorkPad` 진입 반경 `1.55m`·활성 녹색 링 및 스테이션 점유 방어 동기화 |
-| `fdb56be` | **구루마 Prime-Grip 모션 교체 및 최소 보정 IK·손잡이 접점 정렬**: Blender 팔 자세 보정 FBX 2종(`Blacksmith-CartPull-Idle-Prime-Grip.fbx`, `Blacksmith-CartPull-Run-Prime-Grip.fbx`) 추가(기존 Swift 클립 복구용 보존), Blender cm 스케일 정규화(`CreateFromThisModel` → 기존 28본 Humanoid Avatar 리타게팅), Base Layer `CartPullIdle`/`CartPullRun` + `IsCartMode` 연결, 구루마 손잡이 접점(`width 1.32x`, `pitch 11.5°`, `anchorZ -0.28m`) 및 최소 보정 IK(`Pos=0.88/Rot=0.45/Elbow=0.25`, `Layer1=0.0`) 튜닝 |
+| `fdb56be` | **구루마 Prime-Grip 모션 교체 및 최소 보정 IK·손잡이 접점 정렬**: Blender 팔 자세 보정 FBX 2종(`Blacksmith-CartPull-Idle-Prime-Grip.fbx`, `Blacksmith-CartPull-Run-Prime-Grip.fbx`) 추가(기존 Swift 클립 복구용 보존), Blender cm 스케일 정규화(`CreateFromThisModel` → 기존 28본 Humanoid Avatar 리타게팅), Base Layer `CartPullIdle`/`CartPullRun` + `IsCartMode` 연결 |
+| `7ce3400` | **구루마 손잡이 간격 확장 및 손잡이 사이 배치·전방 측면 파지 보정**: 구루마 길이 `2.15m`·가로폭 배율 `1.56x`(손잡이 `X=±0.35m`, 내부 여유 폭 확보), `cartHandleAnchorLocalOffset = (0, 0, +0.08)`로 대장장이를 두 손잡이 사이에 배치, 팔이 뒤로 젖혀지지 않도록 측면 팔꿈치 힌트 `(±0.42, 0.94, 0.00)` 및 양손 IK(`Pos=1.00/Rot=0.92/Elbow=0.78`)·트레일러 상한 `±10°` 적용, Play Mode 실시간 길이/폭 조정 지원 |
 
 ---
 
@@ -134,8 +135,7 @@
   - Blender 익스포트 스케일(`fileScale=0.01`) 정규화를 위해 각 보정 FBX는 `CreateFromThisModel` Humanoid Avatar로 임포트 후 `Blacksmith.prefab`의 기존 28본 Humanoid Avatar(`Blacksmith-Rig.fbx`)에 리타게팅 적용(발 접지·골반 높이·XZ 무드리프트 유지). 기존 Swift 클립(`Blacksmith-CartPull-Idle.fbx`, `Blacksmith-CartPull-Run.fbx`)은 복구용으로 보존.
 - **Animator & 손잡이·최소 보정 IK 적용값**:
   - `BlacksmithAnimator.controller`: Base Layer에 `CartPullIdle`(기본 상태)·`CartPullRun` 및 `IsCartMode` 파라미터 추가(레거시 가슴 운반 `Idle`/`Run`/`CarryIdle`/`CarryRun` 전환 보존), `CartGripUpperBody` 레이어 기본 가중치 `0.0` (필요 시 인스펙터에서 블렌드 가능).
-  - 구루마 손잡이 정렬: `cartLv01WidthMultiplier = 1.32x`, `cartPullPitchUpDegrees = 11.5°`, `cartHandleAnchorLocalOffset = (0, 0, -0.28)` → `Left/RightHandHandle = (±0.27, 0.68, 0.89)` (손잡이 봉 축 방향 `-11.5°` 회전 정렬, 바퀴 `minY = 0.000`, `CargoSocket` 직립 유지).
-  - 최소 보정 양손 IK: `cartLeft/RightWristLocalOffset = (±0.025, 0.130, -0.030)` (실측 손목-손바닥 분리), `cartLeft/RightHandGripLocalEuler = (78.5, 0, ±92)`, `cartLeft/RightElbowHintLocalPos = (±0.34, 1.00, -0.24)`, 가중치 `Pos=0.88 / Rot=0.45 / Elbow=0.25`.
+  - 구루마 손잡이 확장 및 손잡이 사이 배치 (`7ce3400` 반영): `cartLv01TargetLength = 2.15m`, `cartLv01WidthMultiplier = 1.56x`, `cartPullPitchUpDegrees = 11.5°`, `cartHandleAnchorLocalOffset = (0, 0, +0.08)` → `Left/RightHandHandle = (±0.352, 0.745, 0.983)` (손잡이 봉 축 방향 `-11.5°` 회전 정렬, 바퀴 `minY = 0.000`, `CargoSocket` 직립 유지, 트레일러 최대 꺾임각 `±10°`). 대장장이가 두 손잡이 사이에 서고 팔이 뒤로 젖혀지지 않도록 손목 오프셋 `(±0.018, 0.105, -0.020)`, 파지 회전 `(78.5, 0, ±92)`, 측면 팔꿈치 힌트 `(±0.42, 0.94, 0.00)`, IK 가중치 `Pos=1.00 / Rot=0.92 / Elbow=0.78` 적용 (`BlacksmithCartController`에서 Play Mode 중 길이·폭 실시간 튜닝 지원).
 - **변경 파일**:
   - `Assets/BlacksmithDream/Art/Vehicles/Cart/Lv01/Blacksmith-CartPull-Idle-Prime-Grip.fbx` (+ `.meta`)
   - `Assets/BlacksmithDream/Art/Vehicles/Cart/Lv01/Blacksmith-CartPull-Run-Prime-Grip.fbx` (+ `.meta`)
@@ -155,7 +155,7 @@
 | 구분 | 설정 필드 | 기본값 | 활성화 / 비교 방법 |
 |---|---|---:|---|
 | **Hand Cart Lv.1** | `useHandCartMode` | **`true`** | 상시 구루마 장착 ON (`false`로 전환 시 기존 가슴 운반 레거시 모드 즉시 복구 가능) |
-| **Hand Cart Lv.1** | `cartLv01TargetLength`, `cartLv01WidthMultiplier`, `cartPullPitchUpDegrees`, `cartMaxTrailYawDegrees` | `1.95m` / `1.32x` / `11.5°` / `12°` | `PrototypeConfig` 인스펙터에서 크기·폭·들림각·최대 꺾임각·손목 오프셋·파지 회전·최소 IK 가중치(`0.88/0.45/0.25`)·화물 스케일(`0.50`/`0.44`) 즉시 조정 |
+| **Hand Cart Lv.1** | `cartLv01TargetLength`, `cartLv01WidthMultiplier`, `cartPullPitchUpDegrees`, `cartMaxTrailYawDegrees` | `2.15m` / `1.56x` / `11.5°` / `10°` | `PrototypeConfig` 인스펙터에서 길이·폭(Play Mode 실시간 반영)·들림각·손잡이 오프셋(`Z=+0.08m`)·최대 꺾임각·IK 가중치(`1.00/0.92/0.78`) 즉시 조정 |
 | Stage B | `enableFootstepDustAndAudio`, `enableMotionTiltFeedback`, `enableCrateStackFeedback`, `enableWorkPadImpactFeedback` | `true` | 기본 활성화 유지 |
 | Stage C | `enableCompletionDepartureBoost` | `false` | `PrototypeConfig.asset` 인스펙터에서 별도 토글 (+30%, 0.5초) |
 | **Phase 2 (P1)** | `enableEnhancedStackInertia` | `false` | 메뉴 **`BlacksmithDream → Presets → Phase 2 Feedback — Comparison ON`** 또는 인스펙터 개별 체크 |
