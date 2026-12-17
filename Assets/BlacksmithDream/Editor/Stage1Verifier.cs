@@ -208,6 +208,18 @@ namespace BlacksmithDream.EditorTools
                 "MineStation must have separate MiningPad and shared UpgradePad wired");
             Assert(mine.PickaxeVisual != null && mine.MiningHitAnchor != null && mine.HitFeedback != null,
                 "MineStation must have MiningPickaxeVisual, MiningHitAnchor, and MiningHitFeedback wired");
+            var fxSo = new SerializedObject(mine.HitFeedback);
+            Assert(fxSo.FindProperty("label").objectReferenceValue != null && fxSo.FindProperty("cartLabel").objectReferenceValue != null,
+                "MiningHitFeedback must have both label and cartLabel wired");
+            Assert(fxSo.FindProperty("hit").objectReferenceValue != null &&
+                   fxSo.FindProperty("good").objectReferenceValue != null &&
+                   fxSo.FindProperty("great").objectReferenceValue != null &&
+                   fxSo.FindProperty("perfect").objectReferenceValue != null &&
+                   fxSo.FindProperty("cartPlusOne").objectReferenceValue != null &&
+                   fxSo.FindProperty("cartPlusTwo").objectReferenceValue != null &&
+                   fxSo.FindProperty("cartPlusThree").objectReferenceValue != null &&
+                   fxSo.FindProperty("cartPlusFour").objectReferenceValue != null,
+                "MiningHitFeedback must have all 4 bubble sprites and all 4 cart +1~+4 sprites assigned");
             Assert(mine.MiningHitAnchor.parent == mine.transform && mine.PickaxeVisual.transform.parent == mine.transform,
                 "MiningPickaxeAnchor and MiningHitAnchor must live under MineStation root so facility visual swaps preserve them");
             Assert(mine.UpgradePad.FacilityId == "Mine", $"Mine UpgradePad facilityId must be 'Mine', got '{mine.UpgradePad.FacilityId}'");
@@ -272,6 +284,9 @@ namespace BlacksmithDream.EditorTools
             Assert(cart.WheelLeft != null && cart.WheelRight != null, "Cart missing WheelLeft or WheelRight");
             Assert(cart.LeftHandHandle != null && cart.RightHandHandle != null, "Cart missing LeftHandHandle or RightHandHandle");
             Assert(cart.CargoSocket != null, "Cart missing CargoSocket");
+            var oreGainAnchor = cart.OreGainFxAnchor;
+            Assert(oreGainAnchor != null && !oreGainAnchor.IsChildOf(cart.WheelLeft) && !oreGainAnchor.IsChildOf(cart.WheelRight),
+                "Cart OreGainFxAnchor must exist on cargo bed and never be parented to spinning wheels");
             Assert(cart.LevelVisualPrefabs != null && cart.LevelVisualPrefabs.Length == 10 && cart.LevelVisualPrefabs[0] == cartV2Prefab,
                 "Cart must have 10-slot upgradeable LevelVisualPrefabs with Cart_Lv01_V2 assigned to slot 0");
             var v2Driver = cart.GetComponentInChildren<CartV2DistanceDriver>(true);

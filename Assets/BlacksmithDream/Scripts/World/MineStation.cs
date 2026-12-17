@@ -314,7 +314,7 @@ namespace BlacksmithDream.World
                     if (miningHitFeedback == null)
                         miningHitFeedback = FindAnyObjectByType<MiningHitFeedback>();
                     if (miningHitFeedback != null)
-                        miningHitFeedback.Play(rolledCount, ResolveHitAnchor());
+                        miningHitFeedback.Play(rolledCount, ResolveHitAnchor(), ResolveCartGainAnchor());
 
                     OnMiningHitGranted?.Invoke(drop.itemIdx, rolledCount);
                     SpawnMinedOreVisuals(drop.itemIdx, rolledCount, _occupant.OreSpawnPoint);
@@ -363,6 +363,19 @@ namespace BlacksmithDream.World
             if (pickaxeVisual != null)
                 return pickaxeVisual.transform;
             return oreOriginPoint != null ? oreOriginPoint : transform;
+        }
+
+        private Transform ResolveCartGainAnchor()
+        {
+            if (_occupant != null)
+            {
+                if (_occupant.IsHandCartModeActive && _occupant.ActiveCart != null && _occupant.ActiveCart.OreGainFxAnchor != null)
+                    return _occupant.ActiveCart.OreGainFxAnchor;
+                if (_occupant.OreSpawnPoint != null)
+                    return _occupant.OreSpawnPoint;
+                return _occupant.transform;
+            }
+            return null;
         }
 
         private void SpawnMinedOreVisuals(int oreItemIdx, int count, Transform targetBagPoint)

@@ -589,7 +589,7 @@ namespace BlacksmithDream.EditorTools
             // 7b. BOTTOM-RIGHT CAMERA ZOOM SCROLL/SLIDER WIDGET (100% max = 1.0x down to 20% = 5.0x zoom-out)
             BuildCameraZoomWidget(canvasRect, palette, circleSprite);
 
-            // 7c. MINING HIT FX LAYER (non-raycasting Screen Space FX layer below modals)
+            // 7c. MINING HIT FX LAYER (non-raycasting Screen Space FX layer below modals: Mine bubble + Cart +1~+4 badge)
             var hitFxLayer = CreateEmptyRect("MiningHitFxLayer", canvasRect, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             var hitFxLabelGo = new GameObject("MiningHitLabel");
             hitFxLabelGo.transform.SetParent(hitFxLayer, false);
@@ -602,10 +602,26 @@ namespace BlacksmithDream.EditorTools
             hitFxLabelImg.raycastTarget = false;
             hitFxLabelImg.enabled = false;
 
-            var hitSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Hit.png");
-            var goodSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Good.png");
-            var greatSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Great.png");
-            var perfectSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Perfect.png");
+            var cartGainLabelGo = new GameObject("MiningCartGainLabel");
+            cartGainLabelGo.transform.SetParent(hitFxLayer, false);
+            var cartGainLabelRt = cartGainLabelGo.AddComponent<RectTransform>();
+            cartGainLabelRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cartGainLabelRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cartGainLabelRt.pivot = new Vector2(0.5f, 0.5f);
+            cartGainLabelRt.sizeDelta = new Vector2(64f, 44f);
+            var cartGainLabelImg = cartGainLabelGo.AddComponent<Image>();
+            cartGainLabelImg.raycastTarget = false;
+            cartGainLabelImg.enabled = false;
+
+            var hitSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Hit_Bubble.png");
+            var goodSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Good_Bubble.png");
+            var greatSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Great_Bubble.png");
+            var perfectSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Perfect_Bubble.png");
+
+            var cartPlus1 = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Cart_Plus1.png");
+            var cartPlus2 = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Cart_Plus2.png");
+            var cartPlus3 = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Cart_Plus3.png");
+            var cartPlus4 = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Cart_Plus4.png");
 
             var miningHitFx = hitFxLayer.gameObject.AddComponent<MiningHitFeedback>();
             SetPrivateField(miningHitFx, "label", hitFxLabelImg);
@@ -615,6 +631,12 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(miningHitFx, "good", goodSprite);
             SetPrivateField(miningHitFx, "great", greatSprite);
             SetPrivateField(miningHitFx, "perfect", perfectSprite);
+            SetPrivateField(miningHitFx, "cartLabel", cartGainLabelImg);
+            SetPrivateField(miningHitFx, "cartPlusOne", cartPlus1);
+            SetPrivateField(miningHitFx, "cartPlusTwo", cartPlus2);
+            SetPrivateField(miningHitFx, "cartPlusThree", cartPlus3);
+            SetPrivateField(miningHitFx, "cartPlusFour", cartPlus4);
+            SetPrivateField(miningHitFx, "cartHeight", 44f);
             SetPrivateField(miningHitFx, "baseHeight", 46f);
             SetPrivateField(miningHitFx, "duration", 0.46f);
             SetPrivateField(miningHitFx, "rise", 34f);

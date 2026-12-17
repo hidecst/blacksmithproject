@@ -23,10 +23,12 @@
 | **`Blacksmith-First-3-Minutes.md`** | `1t9_gvJIx_rQraUgoSHxI3T81heYe0DOj` | 첫 3분 플레이 테스트 관찰 항목 |
 | **`Blacksmith-Cart-Lv01-Unity.zip`** | `1rpP7OWcucQbwIsRmJPUP55ygPXqDa5D4` | 구루마 Lv.1 3D 모델·2K 텍스처·CartPull 클립·README 패키지 (ChatGPT 관리) |
 | **`Blacksmith-Cart-V2-Unity.zip`** | `10LwyRJB_ClYwdVTlgh4oR4Nl_70MQs89` | 구루마 V2 사이드 그립 수레·고정 장갑 대장장이·`CartV2Builder`·`CartV2DistanceDriver` 패키지 |
-| **`Blacksmith-Mining-Hit-FX-Antigravity.md`** | `1ZH6rX_K7zRNI69G8NbHt956M9ASI38ZN` | 채광 타격 UI 4종(`Hit!`/`Good!`/`Great!`/`Perfect!`) 및 테스트·녹화 인수인계 문서 |
-| **`Blacksmith-Mining-Hit-FX.zip`** | `1m8S0JXlQggJZ0quLAnJY16xRVDo50Fng` | 타격 문구 투명 PNG 4종(`Mining_Hit/Good/Great/Perfect.png`), `MiningHitFeedback.cs`, 모션 GIF 패키지 |
+| **`Blacksmith-Mining-Hit-FX-Antigravity.md`** | `1ZH6rX_K7zRNI69G8NbHt956M9ASI38ZN` | 채광 타격 UI V3(광산 말풍선 4종 + 구루마 `+1~+4` 배지) 및 테스트·녹화 인수인계 문서 |
+| **`Blacksmith-Mining-Hit-FX-V3.zip`** | `1h-Hlql4fVWhjVyZrs6Ap8Al_x66QSveV` | V3 말풍선 4종(`Mining_*_Bubble.png`) + 구루마 적재 배지 4종(`Mining_Cart_Plus1~4.png`) + 3인자 `MiningHitFeedback.cs` 패키지 |
+| **`Blacksmith-Mining-Hit-FX-V3-Demo.mp4`** | `1g_-wVG4-R6KWdaIdr78WZFWi2XokvVz5` | **[채광 타격 UI V3] 1배속 시연 영상** (광산 말풍선 4종 + 구루마 `+1/+2/+3/+4` 배지 4쌍, 틱 중간 이탈 중단, Lv.10 `29/30 → 33/30 FULL` `Perfect! + +4` 및 정지, 720×1280, 30fps, 11.13초, `record/` 폴더) |
+| **`Blacksmith-Mining-Hit-FX.zip`** | `1m8S0JXlQggJZ0quLAnJY16xRVDo50Fng` | 초기 타격 문구 PNG 4종 패키지 (V3 이전 버전) |
 | **`Blacksmith-Mining-V2-Unity.zip`** | `17LcVWFSoezTArkLDNwIK2LOXviM_IR-s` | 채광 V2(0.5초 고정 틱, `MiningYield` 수량 확률/용량, `MiningPickaxeVisual`, 마지막 틱 초과 적재) 패키지 |
-| **`Blacksmith-Mining-Hit-FX-Demo.mp4`** | `1qZ9DYgic6Zo-8lhyXcJozMu3bzD-4q30` | **[채광 V2 + 타격 UI] 1배속 시연 영상** (4종 타격 효과 `Hit!→Good!→Great!→Perfect!`, 틱 중간 이탈 중단, Lv.10 `29/30 → 33/30 FULL` 초과 적재 및 정지, 720×1280, 30fps, 11.13초, `record/` 폴더) |
+| **`Blacksmith-Mining-Hit-FX-Demo.mp4`** | `1qZ9DYgic6Zo-8lhyXcJozMu3bzD-4q30` | [채광 타격 UI 초기] 1배속 시연 영상 (비교 보존용, `record/` 폴더) |
 | **`Blacksmith-Cart-V2-Demo.mp4`** | `1iaE_UmV-Gbw2WFHJHKv8hug64l1YLJvA` | **[구루마 V2] 1배속 코어 루프 시연 영상** (연장·확장 손잡이, 장갑 파지, 이동 거리 동기화 달리기, 채광10→제작10→판매 `+150 G`, 720×1280, 30fps, 약 24초, `record/` 폴더) |
 | **`Blacksmith-Cart-Lv01-WideGrip-Demo.mp4`** | `1zDQ8vLwL3tXoi55uFw1nSWexrZH-VsqN` | [구루마 V1 확장 손잡이] 1배속 코어 루프 시연 영상 (비교 보존용) |
 | **`Blacksmith-Cart-Lv01-Demo.mp4`** | `1Nj2QUoEK5MDX4iKIc9tgQ3Knv531CrNE` | [구루마 Lv.1 초기] 1배속 상시 장착 시연 영상 (비교 보존용) |
@@ -60,7 +62,8 @@
 | `7ce3400` | **구루마 손잡이 간격 확장 및 손잡이 사이 배치·전방 측면 파지 보정**: V1 구루마 길이 `2.15m`·가로폭 배율 `1.56x`, 손잡이 사이 배치 및 측면 팔꿈치 힌트·Play Mode 실시간 조정 지원 |
 | `a817c16` | **구루마 V2 통합 (`Cart_Lv01_V2.prefab`, 장갑 파지, 거리 기반 달리기 동기화)**: `CartV2/`(`Cart_Lv01_SideGrip.fbx`, `Smith_CartV2.fbx`, `CartV2Builder.cs`, `CartV2DistanceDriver.cs`) 적용 및 `BlacksmithCart.prefab` 슬롯 0 연결(V1 보존), `RiderOrigin`(플레이어 발밑 + 수평 제동 1회 오프셋)·플레이어 수평 회전 일치·`+0.020m` 기준 정렬, `Bind`/`Unbind`/`ResetDistance` 라이프사이클 연동, V2 활성 시 기존 `CartGripUpperBody` 가중치 0 및 `BlacksmithCarryHandIK` 수레 IK 스킵, 바퀴 회전축 자동 판별(`+X`), `SetVisualLevel` 지연 파괴 보정 및 `MineStation` 진입 프레임 동기화 (`Stage1Verifier` + PlayMode **7/7 통과**) |
 | `02c125c` | **우측 하단 카메라 줌 스크롤/슬라이더 UI 추가 (`100%` 최대 ~ `20%` 5배 줌아웃)**: `QuarterViewCameraFollow` 1.0x~5.0x 부드러운 줌·마우스 휠 동기화·줌아웃 비례 안개/클립(`farClipPlane` 260m+) 자동 보정, `CameraZoomUiWidget` + `FantasyUiBuilder` 우측 하단(`BottomRight_ExpeditionWidget` 상단, 비겹침) 네이비/골드 세로 슬라이더 및 퍼센트 수치 표시, `Stage1Verifier` 및 `CameraZoomPlayModeTests` 추가 |
-| **2026-12-17** | **채광 V2(0.5초 틱·`MiningYield` 수량 확률·곡괭이 스윙·마지막 틱 초과 적재) 및 채광 타격 UI 4종(`Hit!`/`Good!`/`Great!`/`Perfect!`) 통합**: `GameTables.json` `MiningConfig.TickCnt=0.5`·`MineLevel`·`MiningYield`(10레벨, 확률 합 100000 검증) 동기화, `InventoryManager.TryAddMinedOreAllowingFinalOverflow` 및 비절단 저장/복원(`SaveSystem` 격리 테스트 슬롯 포함), 구루마 광물 비주얼 12칸 축약 분리, 광산 루트 직속 `MiningPickaxeAnchor`/`MiningHitAnchor` 배치, `GameHUDCanvas/MiningHitFxLayer` + `MiningHitFeedback`(PNG 4종 Full Rect Sprite) 연동, `MineUpgradePopupUI` 광물 용량·수량 확률 변화 표시 갱신, `MiningHitFxPlayModeTests` 및 1배속 시연 영상(`Blacksmith-Mining-Hit-FX-Demo.mp4`) 검증 완료 |
+| `2f345d7` | **채광 V2(0.5초 틱·`MiningYield` 수량 확률·곡괭이 스윙·마지막 틱 초과 적재) 및 채광 타격 UI 4종(`Hit!`/`Good!`/`Great!`/`Perfect!`) 통합**: `GameTables.json` `MiningConfig.TickCnt=0.5`·`MineLevel`·`MiningYield`(10레벨, 확률 합 100000 검증) 동기화, `InventoryManager.TryAddMinedOreAllowingFinalOverflow` 및 비절단 저장/복원(`SaveSystem` 격리 테스트 슬롯 포함), 구루마 광물 비주얼 12칸 축약 분리, 광산 루트 직속 `MiningPickaxeAnchor`/`MiningHitAnchor` 배치, `GameHUDCanvas/MiningHitFxLayer` + `MiningHitFeedback` 연동, `MineUpgradePopupUI` 광물 용량·수량 확률 변화 표시 갱신 |
+| **2026-12-17 V3** | **채광 타격 UI V3(광산 말풍선 4종 + 구루마 `+1~+4` 적재 배지) 개정 통합**: `MiningHitFeedback.cs` 동일 경로 GUID 보존 덮어쓰기, V3 투명 PNG 8종(`Mining_*_Bubble.png`, `Mining_Cart_Plus1~4.png`, Single/Full Rect/Alpha Is Transparency) 적용, `GameHUDCanvas/MiningHitFxLayer`에 `MiningCartGainLabel`(`raycastTarget=false`) 추가, `BlacksmithCartController.OreGainFxAnchor`(짐칸 기준·외형 교체 시 재바인딩) 및 `MineStation` 3인자 `Play(grantedOreCount, miningHitAnchor, oreGainFxAnchor)` 연동, V3 PlayMode 검증 및 1배속 시연 영상(`Blacksmith-Mining-Hit-FX-V3-Demo.mp4`) 완료 |
 
 ---
 
@@ -177,19 +180,18 @@
 
 ## 5. 자동 검증 결과, 판매 금액 정합성 근거 & 미실행 항목
 
-### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드, 2026-12-17 채광 V2 + 타격 UI 통합 기준)
-- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (`MiningConfig.TickCnt=0.5`, `MineLevel`/`MiningYield` 10레벨 검증, `29/30 + 4 → 33/30` 마지막 틱 초과 적재·포지 제작 검증, `MiningPickaxeVisual`/`MiningHitAnchor`/`MiningHitFeedback` 씬 연결 포함)
-- PlayMode 테스트 (**9종 중 채광·인벤토리·구루마 관련 핵심 테스트 전체 재실행 통과, `FAILED=0`**):
-  1. `MiningHitFxPlayModeTests.VerifyMiningV2PickaxeHitFxAndOverflow` — **Passed** (격리 저장 슬롯 `blacksmith_save_test_mining_v2.json`·결정론 큐 `[1,2,3,4]` 및 `[4]` 사용; 4종 스프라이트·기준 높이 `46/57.5/69/80.5`·흔들림/도장 스탬프·반동, 틱 중간 0.22초 이탈 즉시 중단, Lv.10 `29/30 → 33/30 FULL`·발판 대기 1.2초 무중복·저장 복원 33개 보존·포지 제작 후 재채광 검증)
-  2. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — **Passed** (Lv.1→Lv.2 `10→12개`, `78/16/5/1% → 75/18/6/1%`, Lv.10 `30개`·0.50초 고정 검증)
-  3. `HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap` — **Passed** (구루마 V2 파지·바퀴 회전·광물/상자 비겹침 적재 회귀 확인)
-  4. 기존 6종 (`BuildingVisuals`, `CarryRun`, `Mercenary`, `MovementFeedback`, `Phase2Feedback`, `CameraZoom`) — 직전 커밋 기준 통과 유지
-- **1배속 채광 타격 UI 시연 영상 (`Blacksmith-Mining-Hit-FX-Demo.mp4`, Drive ID `1qZ9DYgic6Zo-8lhyXcJozMu3bzD-4q30`, 720×1280, 30fps, 11.13초, `4.87 MB`, 격리 슬롯 `blacksmith_save_demo_mining_v2.json`)**:
-  - `00:00 ~ 00:01` Lv.1 `0/10` 채광 발판 진입
-  - `00:01.17` 1타 `Hit!` (1개, `1/10`) · `00:01.67` 2타 `Good!` (2개, `3/10`) · `00:02.17` 3타 `Great!` (3개, `6/10`) · `00:02.67` 4타 `Perfect!` (4개, `10/10 FULL`) — 결정론 테스트 큐 `[1,2,3,4]` 적용, 0.50초 틱 동기화
-  - `00:04.90 ~ 00:05.13` 틱 중간(0.23초) 이탈 시 곡괭이 즉시 숨김 및 후속 지급·문구 미발생 확인
-  - `00:06.27 ~ 00:07.67` Lv.10 `29/30` 세팅 후 결정론 테스트 큐 `[4]` 진입 → `00:07.67` `Perfect!` 도장 연출 및 HUD `33 / 30 FULL`
-  - `00:07.67 ~ 00:11.13` 발판 위 3.46초 대기 동안 추가 타격·지급·중복 문구 없이 완전 정지 확인
+### 자동 검증 실행 결과 (Windows Unity `6000.7.0f1` 배치 모드, 2026-12-17 채광 타격 UI V3 기준)
+- `Stage1Verifier.RunAllVerificationsBatch`: **통과 (`EXIT=0`)** (`MiningHitFeedback` 말풍선 4종 + 구루마 `+1~+4` 4종 + `label`/`cartLabel` 연결 및 `BlacksmithCartController.OreGainFxAnchor` 짐칸 바인딩 검증 포함)
+- PlayMode 테스트 (**채광·인벤토리·구루마 핵심 3종 + V3 녹화 1종 전체 통과, `FAILED=0`**):
+  1. `MiningHitFxPlayModeTests.VerifyMiningV2PickaxeHitFxAndOverflow` — **Passed** (격리 저장 슬롯 `blacksmith_save_test_mining_v3.json`·결정론 큐 `[1,2,3,4]` 및 `[4]` 사용; 광산 말풍선 `Mining_{Hit,Good,Great,Perfect}_Bubble` 46/57.5/69/80.5 + 구루마 `Mining_Cart_Plus1~4` 44px 및 0.055초 지연 표시, `SetVisualLevel` 외형 교체 시 `OreGainFxAnchor` 재바인딩, 틱 중간 0.22초 이탈 즉시 중단, Lv.10 `29/30 → 33/30 FULL` `Perfect! + +4`·발판 대기 1.2초 무중복·33개 비절단 저장/복원·포지 제작 후 재채광 검증)
+  2. `MineUpgradePlayModeTests.VerifyDualMinePadsUpgradePopupAndProgression` — **Passed**
+  3. `HandCartPlayModeTests.VerifyHandCartAlwaysEquippedWheelsIKCargoAndSwap` — **Passed**
+- **1배속 채광 타격 UI V3 시연 영상 (`Blacksmith-Mining-Hit-FX-V3-Demo.mp4`, Drive ID `1g_-wVG4-R6KWdaIdr78WZFWi2XokvVz5`, 720×1280, 30fps, 11.13초, `4.94 MB`, 격리 슬롯 `blacksmith_save_demo_mining_v3.json`)**:
+  - `00:00.00 ~ 00:01.00` Lv.1 `0/10` 채광 발판 진입
+  - `00:01.17 ~ 00:03.20` 4쌍 연속 시연 *(결정론 큐 `[1,2,3,4]`, 0.50초 틱)*: `00:01.17` `Hit! + +1` (`1/10`) → `00:01.67` `Good! + +2` (`3/10`) → `00:02.17` `Great! + +3` (`6/10`) → `00:02.67` `Perfect! + +4` (`10/10 FULL`)
+  - `00:04.90 ~ 00:05.13` 틱 중간(0.23초) 이탈 시 곡괭이 즉시 숨김 및 후속 지급·양쪽 라벨 미발생 확인
+  - `00:06.27 ~ 00:07.67` Lv.10 `29/30` 세팅 후 결정론 큐 `[4]` 진입 → `00:07.67` `Perfect!` 파열형 말풍선 + 구루마 `+4` 배지 + HUD `33 / 30 FULL`
+  - `00:07.67 ~ 00:11.13` 발판 위 `3.46초` 대기 동안 추가 타격·지급·중복 표시 없이 완전 정지 확인
 
 ### 판매 금액 정합성 및 이탈/재진입 검증 근거 (`Phase2FeedbackPlayModeTests`)
 - **철제 상자 10개 전량 판매**: 실제 골드 정확히 **`150 G`** (`15 G × 10`), 투척 `10회`, 판매음 `10회`(피치 `1.00 → 1.20`), 완료 합계 팝업 `1회("+150 G")`, 최종 인벤토리 `0개` (공중 복제본 미포함).

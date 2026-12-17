@@ -33,6 +33,7 @@ namespace BlacksmithDream.Player
         [SerializeField] private Transform leftHandHandle;
         [SerializeField] private Transform rightHandHandle;
         [SerializeField] private Transform cargoSocket;
+        [SerializeField] private Transform oreGainFxAnchor;
         [SerializeField] private Vector3 wheelSpinLocalAxis = Vector3.right;
         [SerializeField] private float measuredWheelRadius = 0.34f;
         [SerializeField] private Vector3 handleMidpointLocalXZ = new Vector3(0f, 0f, 0.98f);
@@ -53,6 +54,7 @@ namespace BlacksmithDream.Player
         public Transform CargoSocket => cargoSocket;
         public Transform OreZoneTransform => _oreZoneRoot != null ? _oreZoneRoot : cargoSocket;
         public Transform CrateZoneTransform => _crateZoneRoot != null ? _crateZoneRoot : cargoSocket;
+        public Transform OreGainFxAnchor => EnsureOreGainFxAnchor();
 
         // Public read-only inspectors for PlayMode verification
         public bool IsCartActive => gameObject.activeInHierarchy && visualMount != null && visualMount.gameObject.activeSelf;
@@ -246,6 +248,7 @@ namespace BlacksmithDream.Player
 
             _oreZoneRoot = null;
             _crateZoneRoot = null;
+            oreGainFxAnchor = null;
             _bakedVisualCaptured = false;
             _appliedLength = -1f;
             _appliedWidthMult = -1f;
@@ -286,6 +289,7 @@ namespace BlacksmithDream.Player
             leftHandHandle = FindChildRecursive(visualMount, "LeftHandHandle") ?? leftHandHandle;
             rightHandHandle = FindChildRecursive(visualMount, "RightHandHandle") ?? rightHandHandle;
             cargoSocket = FindChildRecursive(visualMount, "CargoSocket") ?? cargoSocket;
+            oreGainFxAnchor = FindChildRecursive(visualMount, "OreGainFxAnchor");
 
             if (_v2Driver != null)
             {
@@ -432,6 +436,39 @@ namespace BlacksmithDream.Player
                     _crateZoneRoot = go.transform;
                 }
             }
+
+            EnsureOreGainFxAnchor();
+        }
+
+        private Transform EnsureOreGainFxAnchor()
+        {
+            if (oreGainFxAnchor != null && visualMount != null && oreGainFxAnchor.IsChildOf(visualMount))
+                return oreGainFxAnchor;
+
+            if (cargoSocket == null)
+                BindAnchorsFromActiveVisual();
+            if (cargoSocket == null)
+                return visualMount != null ? visualMount : transform;
+
+            bool useUnscaledParent = visualMount != null && cargoSocket.lossyScale.x > 1.5f;
+            Transform zoneParent = useUnscaledParent ? visualMount : cargoSocket;
+            Vector3 baseLocalPos = useUnscaledParent ? visualMount.InverseTransformPoint(cargoSocket.position) : Vector3.zero;
+
+            var existing = FindChildRecursive(visualMount != null ? visualMount : zoneParent, "OreGainFxAnchor");
+            if (existing != null)
+            {
+                oreGainFxAnchor = existing;
+                return oreGainFxAnchor;
+            }
+
+            var go = new GameObject("OreGainFxAnchor");
+            go.transform.SetParent(zoneParent, false);
+            // Mounted above the cart cargo bed (moves with bed, never wheels), slightly toward rear/camera-near side for clean quarter-view separation from Mine bubble
+            go.transform.localPosition = baseLocalPos + new Vector3(0f, 0.72f, -0.05f);
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            oreGainFxAnchor = go.transform;
+            return oreGainFxAnchor;
         }
 
         public void SnapBehindBlacksmith()
