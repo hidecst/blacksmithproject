@@ -1,14 +1,30 @@
 # Antigravity 개발 인수인계 문서 — 대장장이의 꿈 (BlacksmithDream)
 
-> **다른 PC의 Antigravity에서 이어서 작업할 때:**
-> Google Drive의 **`ANTIGRAVITY_HANDOFF.md`**(이 파일)와 **`GEMINI_HANDOFF.md`**를 먼저 읽고, GitHub 저장소(`https://github.com/hidecst/blacksmithproject.git`)를 클론/풀해 작업을 이어가면 됩니다.
+> **새 Antigravity 대화 또는 다른 PC에서 바로 이어서 작업할 때:**
+> 로컬 [`docs/ANTIGRAVITY_HANDOFF.md`](file:///D:/blacksmithproject/docs/ANTIGRAVITY_HANDOFF.md) (또는 Google Drive `md/ANTIGRAVITY_HANDOFF.md`, ID `12efjK-nA5zOztEGIjQmLEW9kqBxfbGOW`)의 **0번 빠른 컨텍스트**만 먼저 읽고 `git pull` 후 바로 작업을 시작하면 토큰을 크게 절약할 수 있습니다.
 
-- **최종 갱신일**: 2026-12-17 (KST)
-- **Git 원격 저장소**: `https://github.com/hidecst/blacksmithproject.git` (`main` 브랜치)
-- **Unity 버전 / 파이프라인**: Unity 6 (`6000.7.0f1`) URP, 세로 화면 `720×1280` (모바일 포트레이트)
-- **협업 구조**:
-  - 기획 / 아트 / 데이터 테이블: 사용자 + ChatGPT (Google Drive 폴더 & Google Sheets 관리)
-  - Unity 개발 / 씬 빌더 / 자동 검증 / Git 관리: Antigravity (로컬 작업 후 `origin/main` 푸시; 사용자 요청 없이 ChatGPT 작성 Drive 문서 임의 덮어쓰기 금지)
+## 0. 새 대화 빠른 컨텍스트 (환경 · 경로 · 필수 규칙)
+
+- **최종 갱신일 / 최신 기준 커밋**: `2026-12-17` (KST) / `14e2f83` (`origin/main` 푸시 완료)
+- **로컬 프로젝트 경로**: `D:\blacksmithproject`
+- **Git 원격 / 실행 경로**: `https://github.com/hidecst/blacksmithproject.git` (`main`), 실행기 `D:\Program Files\Git\cmd\git.exe` (`$env:GIT_TERMINAL_PROMPT="0"; $env:GCM_INTERACTIVE="never"` 권장)
+- **Unity 실행 경로 / 파이프라인**: `C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe` (Unity 6 URP, 세로 `720×1280`)
+  - Windows PowerShell 5.1에서 Unity 배치 실행 시 반드시 `Start-Process -FilePath $unity -ArgumentList @(...) -Wait -PassThru -NoNewWindow` 사용 (`& $unity`는 비동기 즉시 반환됨)
+  - 씬 재빌드·정적 검증: `-executeMethod BlacksmithDream.EditorTools.Stage1Verifier.RunAllVerificationsBatch` (`EditorTools` 네임스페이스 주의)
+  - 배치 PlayMode 녹화/캡처: `-nographics` 제외, `GameHUDCanvas`를 임시 `ScreenSpaceCamera`(`worldCamera=Camera.main`, `planeDistance=1f`) + `Camera.targetTexture=rt(720×1280)`로 고정 후 `UnityEditor.Media.MediaEncoder`로 1배속(`Time.captureFramerate=30`) 인코딩
+  - `BlacksmithDream.PlayModeTests.asmdef`는 `Assembly-CSharp`를 직접 참조하지 않으므로 `Type.GetType("..., Assembly-CSharp")` 리플렉션 사용
+- **Google Drive 폴더 ID (`gdrive` CLI, `hidecst87@gmail.com`)**:
+  - 프로젝트 루트: `18rCI0KKmhatslrNMYSUlD0BQENqtJ7oc`
+  - `md/` (모든 인수인계 `.md`): `1yDH2wrsDPesm6CKO1zQycFcT5ugaAzaa` (`ANTIGRAVITY_HANDOFF.md` = `12efjK-nA5zOztEGIjQmLEW9kqBxfbGOW`)
+  - `record/` (모든 시연 MP4): `148vP-2rCxaOMMOixBmtjWBvTK5KljBhz`
+  - `ArtResource/`: `1Tp0f2UnmdfPDupQJ73bygigc-nIJsM9V` · `TableData/`: `1RR4wpC23vs6XydBr5g3X1xZ0E27AVtB2`
+  - *주의*: 공용 Drive API 분당 한도(403 `RATE_LIMIT_EXCEEDED`)가 종종 발생하므로 단건 호출·간격 확보, ChatGPT 관리 문서(`GEMINI_HANDOFF.md` 등)는 명시 요청 없이 덮어쓰지 않음
+- **현재 구현 완료 핵심 시스템 (반드시 보존)**:
+  - **12시 광산 V2 + 타격 UI V3**: `MiningConfig.TickCnt=0.5s` 고정, `MiningYield` 10레벨 수량 확률(합 `100000`) 및 용량(`10→30`), 마지막 틱 초과 적재(`29/30 + 4 → 33/30 FULL`, `SaveSystem` 비절단 저장/복원 + 격리 테스트 슬롯), `MiningPickaxeVisual` 스윙, `MiningHitFeedback` V3(광산 말풍선 4종 `Hit!/Good!/Great!/Perfect!` + 구루마 `+1~+4` 배지, `BlacksmithCartController.OreGainFxAnchor`), 12시 이중 발판(`MineWorkPad` + 공용 `MineUpgradePad`), `MineUpgradePopupUI`(광물 용량·수량 확률 변화·5광물 확률)
+  - **구루마 V2 상시 장착 (`useHandCartMode=true`)**: `Cart_Lv01_V2.prefab` 슬롯 0(V1 보존), `CartV2DistanceDriver` 거리 기반 달리기·고정 장갑, 광석(전방, 최대 12칸 축약 표시) + 장비 상자(후방, 최대 10층) 비겹침 적재
+  - **9시 대장간 · 6시 상점(P0 정북 배치) · 3시 용병소(6단계 원정)** · **우하단 카메라 줌 슬라이더(`100%~20%`)** · **Stage B(기본 ON) / Stage C & Phase 2 P1~P3(프리셋 토글)** · **Figma 캐주얼 판타지 UI (`720×1280`)**
+- **작업 스타일 / 토큰 절약 원칙**:
+  - 로컬 파일 우선 참조(중복 Drive 조회 최소화), 요청된 범위의 PlayMode 테스트만 선별 실행, 3D/UI/이펙트 변경 시 반드시 렌더 프레임 육안 검수 후 완료 보고, 한국어 간결 답변 + 클릭 가능 `file:///` 링크 제공.
 
 ---
 
@@ -63,7 +79,7 @@
 | `a817c16` | **구루마 V2 통합 (`Cart_Lv01_V2.prefab`, 장갑 파지, 거리 기반 달리기 동기화)**: `CartV2/`(`Cart_Lv01_SideGrip.fbx`, `Smith_CartV2.fbx`, `CartV2Builder.cs`, `CartV2DistanceDriver.cs`) 적용 및 `BlacksmithCart.prefab` 슬롯 0 연결(V1 보존), `RiderOrigin`(플레이어 발밑 + 수평 제동 1회 오프셋)·플레이어 수평 회전 일치·`+0.020m` 기준 정렬, `Bind`/`Unbind`/`ResetDistance` 라이프사이클 연동, V2 활성 시 기존 `CartGripUpperBody` 가중치 0 및 `BlacksmithCarryHandIK` 수레 IK 스킵, 바퀴 회전축 자동 판별(`+X`), `SetVisualLevel` 지연 파괴 보정 및 `MineStation` 진입 프레임 동기화 (`Stage1Verifier` + PlayMode **7/7 통과**) |
 | `02c125c` | **우측 하단 카메라 줌 스크롤/슬라이더 UI 추가 (`100%` 최대 ~ `20%` 5배 줌아웃)**: `QuarterViewCameraFollow` 1.0x~5.0x 부드러운 줌·마우스 휠 동기화·줌아웃 비례 안개/클립(`farClipPlane` 260m+) 자동 보정, `CameraZoomUiWidget` + `FantasyUiBuilder` 우측 하단(`BottomRight_ExpeditionWidget` 상단, 비겹침) 네이비/골드 세로 슬라이더 및 퍼센트 수치 표시, `Stage1Verifier` 및 `CameraZoomPlayModeTests` 추가 |
 | `2f345d7` | **채광 V2(0.5초 틱·`MiningYield` 수량 확률·곡괭이 스윙·마지막 틱 초과 적재) 및 채광 타격 UI 4종(`Hit!`/`Good!`/`Great!`/`Perfect!`) 통합**: `GameTables.json` `MiningConfig.TickCnt=0.5`·`MineLevel`·`MiningYield`(10레벨, 확률 합 100000 검증) 동기화, `InventoryManager.TryAddMinedOreAllowingFinalOverflow` 및 비절단 저장/복원(`SaveSystem` 격리 테스트 슬롯 포함), 구루마 광물 비주얼 12칸 축약 분리, 광산 루트 직속 `MiningPickaxeAnchor`/`MiningHitAnchor` 배치, `GameHUDCanvas/MiningHitFxLayer` + `MiningHitFeedback` 연동, `MineUpgradePopupUI` 광물 용량·수량 확률 변화 표시 갱신 |
-| **2026-12-17 V3** | **채광 타격 UI V3(광산 말풍선 4종 + 구루마 `+1~+4` 적재 배지) 개정 통합**: `MiningHitFeedback.cs` 동일 경로 GUID 보존 덮어쓰기, V3 투명 PNG 8종(`Mining_*_Bubble.png`, `Mining_Cart_Plus1~4.png`, Single/Full Rect/Alpha Is Transparency) 적용, `GameHUDCanvas/MiningHitFxLayer`에 `MiningCartGainLabel`(`raycastTarget=false`) 추가, `BlacksmithCartController.OreGainFxAnchor`(짐칸 기준·외형 교체 시 재바인딩) 및 `MineStation` 3인자 `Play(grantedOreCount, miningHitAnchor, oreGainFxAnchor)` 연동, V3 PlayMode 검증 및 1배속 시연 영상(`Blacksmith-Mining-Hit-FX-V3-Demo.mp4`) 완료 |
+| `14e2f83` | **채광 타격 UI V3(광산 말풍선 4종 + 구루마 `+1~+4` 적재 배지) 개정 통합**: `MiningHitFeedback.cs` 동일 경로 GUID 보존 덮어쓰기, V3 투명 PNG 8종(`Mining_*_Bubble.png`, `Mining_Cart_Plus1~4.png`, Single/Full Rect/Alpha Is Transparency) 적용, `GameHUDCanvas/MiningHitFxLayer`에 `MiningCartGainLabel`(`raycastTarget=false`) 추가, `BlacksmithCartController.OreGainFxAnchor`(짐칸 기준·외형 교체 시 재바인딩) 및 `MineStation` 3인자 `Play(grantedOreCount, miningHitAnchor, oreGainFxAnchor)` 연동, V3 PlayMode 검증 및 1배속 시연 영상(`Blacksmith-Mining-Hit-FX-V3-Demo.mp4`) 완료 |
 
 ---
 
@@ -222,6 +238,6 @@ cd blacksmithproject
 # 2. 씬 재빌드 & 자동 검증 (P0 상점 배치 및 P3 SaleFeedbackController 포함 100% 재현)
 & "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath "<프로젝트경로>" -executeMethod BlacksmithDream.EditorTools.Stage1Verifier.RunAllVerificationsBatch -logFile verify.log
 
-# 3. PlayMode 전체 테스트 (8종)
-& "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -projectPath "<프로젝트경로>" -runTests -testPlatform PlayMode -testResults playmode_results.xml -logFile playmode.log
+# 3. PlayMode 전체 테스트 (9종) — 토큰/시간 절약 시 -testFilter로 관련 테스트만 선별 실행
+Start-Process -FilePath "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -ArgumentList @("-batchmode","-projectPath","D:\blacksmithproject","-runTests","-testPlatform","PlayMode","-testResults","playmode_results.xml","-logFile","playmode.log") -Wait -PassThru -NoNewWindow
 ```
