@@ -14,19 +14,31 @@
   ],
   "miningConfig": {
     "key": 1,
-    "tickCnt": 1.0
+    "tickCnt": 0.5
   },
   "mineLevelRows": [
-    { "key": 1, "levelIdx": 1, "nextLevel": 2, "needGold": 0, "tickCnt": 1.0, "oreCapacity": 10, "levelGroupIdx": 1 },
-    { "key": 2, "levelIdx": 2, "nextLevel": 3, "needGold": 300, "tickCnt": 0.95, "oreCapacity": 11, "levelGroupIdx": 2 },
-    { "key": 3, "levelIdx": 3, "nextLevel": 4, "needGold": 600, "tickCnt": 0.90, "oreCapacity": 12, "levelGroupIdx": 3 },
-    { "key": 4, "levelIdx": 4, "nextLevel": 5, "needGold": 900, "tickCnt": 0.85, "oreCapacity": 13, "levelGroupIdx": 4 },
-    { "key": 5, "levelIdx": 5, "nextLevel": 6, "needGold": 1200, "tickCnt": 0.80, "oreCapacity": 14, "levelGroupIdx": 5 },
-    { "key": 6, "levelIdx": 6, "nextLevel": 7, "needGold": 1500, "tickCnt": 0.75, "oreCapacity": 15, "levelGroupIdx": 6 },
-    { "key": 7, "levelIdx": 7, "nextLevel": 8, "needGold": 1800, "tickCnt": 0.70, "oreCapacity": 16, "levelGroupIdx": 7 },
-    { "key": 8, "levelIdx": 8, "nextLevel": 9, "needGold": 2100, "tickCnt": 0.65, "oreCapacity": 17, "levelGroupIdx": 8 },
-    { "key": 9, "levelIdx": 9, "nextLevel": 10, "needGold": 2400, "tickCnt": 0.60, "oreCapacity": 18, "levelGroupIdx": 9 },
-    { "key": 10, "levelIdx": 10, "nextLevel": -1, "needGold": 2700, "tickCnt": 0.55, "oreCapacity": 19, "levelGroupIdx": 10 }
+    { "key": 1, "levelIdx": 1, "nextLevel": 2, "needGold": 0, "tickCnt": 0.5, "oreCapacity": 10, "levelGroupIdx": 1 },
+    { "key": 2, "levelIdx": 2, "nextLevel": 3, "needGold": 300, "tickCnt": 0.5, "oreCapacity": 12, "levelGroupIdx": 2 },
+    { "key": 3, "levelIdx": 3, "nextLevel": 4, "needGold": 600, "tickCnt": 0.5, "oreCapacity": 14, "levelGroupIdx": 3 },
+    { "key": 4, "levelIdx": 4, "nextLevel": 5, "needGold": 900, "tickCnt": 0.5, "oreCapacity": 16, "levelGroupIdx": 4 },
+    { "key": 5, "levelIdx": 5, "nextLevel": 6, "needGold": 1200, "tickCnt": 0.5, "oreCapacity": 18, "levelGroupIdx": 5 },
+    { "key": 6, "levelIdx": 6, "nextLevel": 7, "needGold": 1500, "tickCnt": 0.5, "oreCapacity": 20, "levelGroupIdx": 6 },
+    { "key": 7, "levelIdx": 7, "nextLevel": 8, "needGold": 1800, "tickCnt": 0.5, "oreCapacity": 22, "levelGroupIdx": 7 },
+    { "key": 8, "levelIdx": 8, "nextLevel": 9, "needGold": 2100, "tickCnt": 0.5, "oreCapacity": 24, "levelGroupIdx": 8 },
+    { "key": 9, "levelIdx": 9, "nextLevel": 10, "needGold": 2400, "tickCnt": 0.5, "oreCapacity": 27, "levelGroupIdx": 9 },
+    { "key": 10, "levelIdx": 10, "nextLevel": -1, "needGold": 2700, "tickCnt": 0.5, "oreCapacity": 30, "levelGroupIdx": 10 }
+  ],
+  "miningYieldRows": [
+    { "Key": 1, "LevelIdx": 1, "OreCapacity": 10, "OneOreChance": 78000, "TwoOreChance": 16000, "ThreeOreChance": 5000, "FourOreChance": 1000 },
+    { "Key": 2, "LevelIdx": 2, "OreCapacity": 12, "OneOreChance": 75000, "TwoOreChance": 18000, "ThreeOreChance": 6000, "FourOreChance": 1000 },
+    { "Key": 3, "LevelIdx": 3, "OreCapacity": 14, "OneOreChance": 72000, "TwoOreChance": 20000, "ThreeOreChance": 7000, "FourOreChance": 1000 },
+    { "Key": 4, "LevelIdx": 4, "OreCapacity": 16, "OneOreChance": 69000, "TwoOreChance": 21000, "ThreeOreChance": 8000, "FourOreChance": 2000 },
+    { "Key": 5, "LevelIdx": 5, "OreCapacity": 18, "OneOreChance": 66000, "TwoOreChance": 23000, "ThreeOreChance": 9000, "FourOreChance": 2000 },
+    { "Key": 6, "LevelIdx": 6, "OreCapacity": 20, "OneOreChance": 63000, "TwoOreChance": 24000, "ThreeOreChance": 10000, "FourOreChance": 3000 },
+    { "Key": 7, "LevelIdx": 7, "OreCapacity": 22, "OneOreChance": 60000, "TwoOreChance": 26000, "ThreeOreChance": 11000, "FourOreChance": 3000 },
+    { "Key": 8, "LevelIdx": 8, "OreCapacity": 24, "OneOreChance": 57000, "TwoOreChance": 27000, "ThreeOreChance": 12000, "FourOreChance": 4000 },
+    { "Key": 9, "LevelIdx": 9, "OreCapacity": 27, "OneOreChance": 54000, "TwoOreChance": 28000, "ThreeOreChance": 14000, "FourOreChance": 4000 },
+    { "Key": 10, "LevelIdx": 10, "OreCapacity": 30, "OneOreChance": 51000, "TwoOreChance": 29000, "ThreeOreChance": 15000, "FourOreChance": 5000 }
   ],
   "miningRows": [
     { "key": 1, "levelGroupIdx": 1, "itemIdx": 101001001, "chance": 100000, "cnt": 1 },

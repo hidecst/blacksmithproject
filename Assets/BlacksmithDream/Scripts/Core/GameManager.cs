@@ -58,7 +58,7 @@ namespace BlacksmithDream.Core
             {
                 var r = DataRepo.Root;
                 loadedTablesSummary =
-                    $"Item:{r.itemList.Count} | MineLevel:{r.mineLevelRows.Count} | Mining:{r.miningRows.Count}(BaseTick {DataRepo.MiningTickSeconds}s) | " +
+                    $"Item:{r.itemList.Count} | MineLevel:{r.mineLevelRows.Count} | MiningYield:{r.miningYieldRows.Count} | Mining:{r.miningRows.Count}(BaseTick {DataRepo.MiningTickSeconds}s) | " +
                     $"Craft:{r.craftRows.Count} | SellPrice:{r.sellPrices.Count} | DonateList:{r.donateList.Count}/Chance:{r.donateChances.Count}/Reward:{r.donateRewards.Count}";
                 Debug.Log($"[GameManager] Loaded Drive TableData -> {loadedTablesSummary}");
             }
@@ -70,6 +70,16 @@ namespace BlacksmithDream.Core
             MineLevelData = new MineLevel(DataRepo, restoredMineLevel);
 
             Inventory = new InventoryManager(MineLevelData.CurrentOreCapacity, config.crateCapacity, save.gold);
+
+            if (save.savedOres != null)
+            {
+                for (int i = 0; i < save.savedOres.Count; i++)
+                {
+                    var entry = save.savedOres[i];
+                    if (entry != null && entry.count > 0)
+                        Inventory.RestoreOreCountWithoutClamping(entry.itemIdx, entry.count, notify: false);
+                }
+            }
 
             Inventory.OnInventoryChanged += HandleInventoryChanged;
             Inventory.OnGoldChanged += _ => PersistState();
@@ -97,6 +107,7 @@ namespace BlacksmithDream.Core
 
         private void HandleInventoryChanged()
         {
+            PersistState();
             if (!_stage1GoalNotified && IsStage1GoalReached)
             {
                 _stage1GoalNotified = true;
@@ -202,7 +213,8 @@ namespace BlacksmithDream.Core
             SaveSystem.Save(new BlacksmithSaveData
             {
                 gold = Inventory.Gold,
-                mineLevel = MineLevelData.CurrentLevel
+                mineLevel = MineLevelData.CurrentLevel,
+                savedOres = Inventory.CreateSavedOreSnapshot()
             });
         }
 

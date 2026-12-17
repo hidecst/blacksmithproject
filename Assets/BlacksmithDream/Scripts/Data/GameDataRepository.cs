@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BlacksmithDream.MiningV2;
 using UnityEngine;
 
 namespace BlacksmithDream.Data
@@ -21,6 +22,7 @@ namespace BlacksmithDream.Data
 
         private readonly Dictionary<int, ItemRow> _itemsById = new Dictionary<int, ItemRow>();
         private readonly Dictionary<int, MineLevelRow> _mineLevelsById = new Dictionary<int, MineLevelRow>();
+        private readonly Dictionary<int, MiningYieldRow> _miningYieldByLevel = new Dictionary<int, MiningYieldRow>();
         private readonly Dictionary<int, List<MiningRow>> _miningByLevel = new Dictionary<int, List<MiningRow>>();
         private readonly Dictionary<int, CraftRow> _craftByNeedItem = new Dictionary<int, CraftRow>();
         private readonly Dictionary<int, SellPriceRow> _sellPriceByItem = new Dictionary<int, SellPriceRow>();
@@ -29,7 +31,7 @@ namespace BlacksmithDream.Data
 
         public float MiningTickSeconds => Root?.miningConfig != null && Root.miningConfig.tickCnt > 0f
             ? Root.miningConfig.tickCnt
-            : 1.0f;
+            : 0.5f;
 
         public DonateConfigRow DonateConfig => Root?.donateConfig ?? new DonateConfigRow();
 
@@ -50,6 +52,38 @@ namespace BlacksmithDream.Data
             }
 
             BuildIndexes();
+            if (!ValidateMiningYieldRows())
+                return false;
+            return true;
+        }
+
+        private bool ValidateMiningYieldRows()
+        {
+            if (_miningYieldByLevel.Count == 0)
+            {
+                Debug.LogError("[GameDataRepository] Missing MiningYield rows in GameTables.json");
+                return false;
+            }
+
+            for (int lv = 1; lv <= 10; lv++)
+            {
+                if (!_miningYieldByLevel.TryGetValue(lv, out var row) || row == null)
+                {
+                    Debug.LogError($"[GameDataRepository] Missing MiningYield row for mine level {lv}.");
+                    return false;
+                }
+
+                try
+                {
+                    row.Validate();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[GameDataRepository] {ex.Message}");
+                    return false;
+                }
+            }
+
             return true;
         }
 
@@ -64,6 +98,16 @@ namespace BlacksmithDream.Data
             {
                 foreach (var row in Root.mineLevelRows)
                     _mineLevelsById[row.levelIdx] = row;
+            }
+
+            _miningYieldByLevel.Clear();
+            if (Root.miningYieldRows != null)
+            {
+                foreach (var row in Root.miningYieldRows)
+                {
+                    if (row != null)
+                        _miningYieldByLevel[row.LevelIdx] = row;
+                }
             }
 
             _miningByLevel.Clear();
@@ -119,6 +163,24 @@ namespace BlacksmithDream.Data
         }
 
         public IReadOnlyList<MineLevelRow> GetAllMineLevels() => Root.mineLevelRows;
+
+        public MiningYieldRow GetMiningYieldRow(int mineLevel)
+        {
+            _miningYieldByLevel.TryGetValue(mineLevel, out var row);
+            return row;
+        }
+
+        public IReadOnlyList<MiningYieldRow> GetAllMiningYields() => Root.miningYieldRows;
+
+        public int RollMiningYieldCount(int mineLevel)
+        {
+            var row = GetMiningYieldRow(mineLevel) ?? GetMiningYieldRow(1);
+            if (row == null)
+                return 1;
+
+            int roll = UnityEngine.Random.Range(0, MiningYieldRow.ChanceTotal);
+            return row.ResolveOreCount(roll);
+        }
 
         public IReadOnlyList<MiningRow> GetMiningRowsByGroup(int levelGroupIdx)
         {

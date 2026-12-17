@@ -1,5 +1,6 @@
 using System;
 using BlacksmithDream.Data;
+using BlacksmithDream.MiningV2;
 
 namespace BlacksmithDream.Core
 {
@@ -19,15 +20,17 @@ namespace BlacksmithDream.Core
         public int MaxLevel { get; private set; } = DefaultMaxLevel;
         public MineLevelRow CurrentRow { get; private set; }
         public MineLevelRow NextRow { get; private set; }
+        public MiningYieldRow CurrentYieldRow { get; private set; }
+        public MiningYieldRow NextYieldRow { get; private set; }
 
         public bool IsMaxLevel => CurrentRow == null || CurrentRow.nextLevel == -1 || NextRow == null;
         public int UpgradeCostGold => IsMaxLevel ? 0 : Math.Max(0, NextRow.needGold);
-        public float CurrentTickSeconds => CurrentRow != null && CurrentRow.tickCnt > 0f
-            ? CurrentRow.tickCnt
-            : (_repo != null ? _repo.MiningTickSeconds : 1.0f);
-        public int CurrentOreCapacity => CurrentRow != null && CurrentRow.oreCapacity > 0
-            ? CurrentRow.oreCapacity
-            : 10;
+        public float CurrentTickSeconds => _repo != null
+            ? _repo.MiningTickSeconds
+            : (CurrentRow != null && CurrentRow.tickCnt > 0f ? CurrentRow.tickCnt : 0.5f);
+        public int CurrentOreCapacity => CurrentYieldRow != null && CurrentYieldRow.OreCapacity > 0
+            ? CurrentYieldRow.OreCapacity
+            : (CurrentRow != null && CurrentRow.oreCapacity > 0 ? CurrentRow.oreCapacity : 10);
         public int CurrentLevelGroupIdx => CurrentRow != null && CurrentRow.levelGroupIdx > 0
             ? CurrentRow.levelGroupIdx
             : CurrentLevel;
@@ -107,6 +110,10 @@ namespace BlacksmithDream.Core
                 NextRow = (CurrentRow != null && CurrentRow.nextLevel > 0)
                     ? _repo.GetMineLevelRow(CurrentRow.nextLevel)
                     : null;
+                CurrentYieldRow = _repo.GetMiningYieldRow(CurrentLevel) ?? _repo.GetMiningYieldRow(MinLevel);
+                NextYieldRow = NextRow != null
+                    ? _repo.GetMiningYieldRow(NextRow.levelIdx)
+                    : null;
             }
             else
             {
@@ -116,8 +123,8 @@ namespace BlacksmithDream.Core
                     levelIdx = clamped,
                     nextLevel = clamped >= MaxLevel ? -1 : clamped + 1,
                     needGold = clamped <= 1 ? 0 : (clamped - 1) * 300,
-                    tickCnt = Math.Max(0.55f, 1.0f - (clamped - 1) * 0.05f),
-                    oreCapacity = 10 + (clamped - 1),
+                    tickCnt = 0.5f,
+                    oreCapacity = 10 + (clamped - 1) * 2,
                     levelGroupIdx = clamped
                 };
                 NextRow = clamped >= MaxLevel
@@ -128,10 +135,12 @@ namespace BlacksmithDream.Core
                         levelIdx = clamped + 1,
                         nextLevel = (clamped + 1) >= MaxLevel ? -1 : clamped + 2,
                         needGold = clamped * 300,
-                        tickCnt = Math.Max(0.55f, 1.0f - clamped * 0.05f),
-                        oreCapacity = 10 + clamped,
+                        tickCnt = 0.5f,
+                        oreCapacity = 10 + clamped * 2,
                         levelGroupIdx = clamped + 1
                     };
+                CurrentYieldRow = null;
+                NextYieldRow = null;
             }
 
             if (notify)

@@ -1,4 +1,5 @@
 using System.IO;
+using BlacksmithDream.MiningV2;
 using BlacksmithDream.Player;
 using BlacksmithDream.UI;
 using BlacksmithDream.World;
@@ -22,6 +23,7 @@ namespace BlacksmithDream.EditorTools
         private const string RootDir = "Assets/BlacksmithDream";
         private const string FontsDir = RootDir + "/Fonts";
         private const string UiSpritesDir = RootDir + "/Sprites/UI";
+        private const string MiningHitFxSpritesDir = UiSpritesDir + "/MiningHitFX";
         private const string UiMaterialsDir = RootDir + "/Materials/UI/Text";
         private const string UiPrefabsDir = RootDir + "/Prefabs/UI";
         private const string ResourcesDir = RootDir + "/Resources";
@@ -47,7 +49,7 @@ namespace BlacksmithDream.EditorTools
             "대장장이의꿈레벨업최대골드광산포지대장간판매소장비상점용병사무소보통용병단" +
             "원정성공률필요철제상자개후원하기닫기확인중결과대기재정비초획득실패소박중박대박" +
             "광석주머니자동채굴채광생산판매가능테스트초기화달성파티목록발판구리은금미스릴" +
-            "업그레이드간격보유량광물확률비용부족도달해금현재다음";
+            "업그레이드간격보유량광물확률비용부족도달해금현재다음수용량기본고정";
 
         public static UiStylePalette CreateOrUpdateUiStylePalette()
         {
@@ -293,6 +295,48 @@ namespace BlacksmithDream.EditorTools
                 if (importer.filterMode != FilterMode.Bilinear) { importer.filterMode = FilterMode.Bilinear; dirty = true; }
                 if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
                 if (dirty) importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+        }
+
+        /// <summary>
+        /// Imports or reconfigures a transparent PNG as a Sprite (2D and UI), Single, Full Rect, Alpha Is Transparency.
+        /// </summary>
+        public static Sprite LoadOrConfigureFullRectSprite(string assetPath, float pixelsPerUnit = 100f)
+        {
+            if (string.IsNullOrEmpty(assetPath))
+                return null;
+
+            var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer == null)
+            {
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+                importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            }
+
+            if (importer != null)
+            {
+                bool dirty = false;
+                if (importer.textureType != TextureImporterType.Sprite) { importer.textureType = TextureImporterType.Sprite; dirty = true; }
+                if (importer.spriteImportMode != SpriteImportMode.Single) { importer.spriteImportMode = SpriteImportMode.Single; dirty = true; }
+                if (!Mathf.Approximately(importer.spritePixelsPerUnit, pixelsPerUnit)) { importer.spritePixelsPerUnit = pixelsPerUnit; dirty = true; }
+                if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; dirty = true; }
+                if (importer.mipmapEnabled) { importer.mipmapEnabled = false; dirty = true; }
+                if (importer.filterMode != FilterMode.Bilinear) { importer.filterMode = FilterMode.Bilinear; dirty = true; }
+                if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
+
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                if (settings.spriteMeshType != SpriteMeshType.FullRect)
+                {
+                    settings.spriteMeshType = SpriteMeshType.FullRect;
+                    importer.SetTextureSettings(settings);
+                    dirty = true;
+                }
+
+                if (dirty)
+                    importer.SaveAndReimport();
             }
 
             return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
@@ -544,6 +588,39 @@ namespace BlacksmithDream.EditorTools
 
             // 7b. BOTTOM-RIGHT CAMERA ZOOM SCROLL/SLIDER WIDGET (100% max = 1.0x down to 20% = 5.0x zoom-out)
             BuildCameraZoomWidget(canvasRect, palette, circleSprite);
+
+            // 7c. MINING HIT FX LAYER (non-raycasting Screen Space FX layer below modals)
+            var hitFxLayer = CreateEmptyRect("MiningHitFxLayer", canvasRect, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            var hitFxLabelGo = new GameObject("MiningHitLabel");
+            hitFxLabelGo.transform.SetParent(hitFxLayer, false);
+            var hitFxLabelRt = hitFxLabelGo.AddComponent<RectTransform>();
+            hitFxLabelRt.anchorMin = new Vector2(0.5f, 0.5f);
+            hitFxLabelRt.anchorMax = new Vector2(0.5f, 0.5f);
+            hitFxLabelRt.pivot = new Vector2(0.5f, 0.5f);
+            hitFxLabelRt.sizeDelta = new Vector2(80f, 46f);
+            var hitFxLabelImg = hitFxLabelGo.AddComponent<Image>();
+            hitFxLabelImg.raycastTarget = false;
+            hitFxLabelImg.enabled = false;
+
+            var hitSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Hit.png");
+            var goodSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Good.png");
+            var greatSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Great.png");
+            var perfectSprite = LoadOrConfigureFullRectSprite(MiningHitFxSpritesDir + "/Mining_Perfect.png");
+
+            var miningHitFx = hitFxLayer.gameObject.AddComponent<MiningHitFeedback>();
+            SetPrivateField(miningHitFx, "label", hitFxLabelImg);
+            SetPrivateField(miningHitFx, "canvas", canvas);
+            SetPrivateField(miningHitFx, "worldCamera", Camera.main);
+            SetPrivateField(miningHitFx, "hit", hitSprite);
+            SetPrivateField(miningHitFx, "good", goodSprite);
+            SetPrivateField(miningHitFx, "great", greatSprite);
+            SetPrivateField(miningHitFx, "perfect", perfectSprite);
+            SetPrivateField(miningHitFx, "baseHeight", 46f);
+            SetPrivateField(miningHitFx, "duration", 0.46f);
+            SetPrivateField(miningHitFx, "rise", 34f);
+
+            if (mine != null)
+                SetPrivateField(mine, "miningHitFeedback", miningHitFx);
 
             // 8. FULLSCREEN MERCENARY OFFICE MODAL UI (Figma 12:85 / 12:198 / 12:228..347)
             BuildMercenaryOfficeModalUi(canvasGo, canvasRect, mercenary, palette, whiteRectSprite);
@@ -932,9 +1009,15 @@ namespace BlacksmithDream.EditorTools
             var nextLevelText = CreateTmpText("NextLevelText", nextBorder.rectTransform, "Lv. 2", 40f, TextAlignmentOptions.Center, Color.white, palette.fontBold, palette.tmpOutlineMediumLight);
             StretchInset(nextLevelText.rectTransform, 6f, 0f, 6f, 0f);
 
-            // Core Stat Comparison Rows (Cream Cards matching Figma OfferPanel)
-            var speedVal = CreateCompactCreamInfoRow(modalContent, "Row_MiningSpeed", "채광 간격", "1.00초 → 0.95초 (-0.05)", Hex("#1F6B3B"), -218f, palette);
-            var capacityVal = CreateCompactCreamInfoRow(modalContent, "Row_OreCapacity", "광석 보유량", "10개 → 11개 (+1)", Hex("#1D528C"), -296f, palette);
+            // Core Stat Comparison Rows (Cream Cards matching Figma OfferPanel — Mining V2 Capacity + Yield Probabilities)
+            var capacityVal = CreateCompactCreamInfoRow(modalContent, "Row_OreCapacity", "광물 용량", "10개 → 12개 (+2)", Hex("#1D528C"), -218f, palette);
+            var speedVal = CreateCompactCreamInfoRow(modalContent, "Row_YieldChance", "수량 확률(1~4)", "78/16/5/1% → 75/18/6/1%", Hex("#1F6B3B"), -296f, palette);
+            if (speedVal != null)
+            {
+                speedVal.enableAutoSizing = true;
+                speedVal.fontSizeMin = 15f;
+                speedVal.fontSizeMax = 21f;
+            }
 
             // 5-Ore Drop Probability Panel (Dark Navy Inset Card)
             var probOuter = CreateSlicedImage("OreProbabilityPanel", modalContent, Hex("#5285B5"), palette.rounded12Sprite);

@@ -79,8 +79,8 @@ namespace BlacksmithDream.Tests
             Assert.IsFalse((bool)upgradeUiType.GetProperty("IsUpgradeButtonInteractable").GetValue(upgradeUi), "Upgrade button must be disabled with 0 G");
             Assert.AreEqual("Lv. 1", (string)upgradeUiType.GetProperty("CurrentLevelDisplay").GetValue(upgradeUi));
             Assert.AreEqual("Lv. 2", (string)upgradeUiType.GetProperty("NextLevelDisplay").GetValue(upgradeUi));
-            StringAssert.Contains("1.00초 → 0.95초", (string)upgradeUiType.GetProperty("SpeedDisplay").GetValue(upgradeUi));
-            StringAssert.Contains("10개 → 11개", (string)upgradeUiType.GetProperty("CapacityDisplay").GetValue(upgradeUi));
+            StringAssert.Contains("78/16/5/1% → 75/18/6/1%", (string)upgradeUiType.GetProperty("YieldChanceDisplay").GetValue(upgradeUi));
+            StringAssert.Contains("10개 → 12개", (string)upgradeUiType.GetProperty("CapacityDisplay").GetValue(upgradeUi));
             var getChance = upgradeUiType.GetMethod("GetOreChanceDisplay");
             StringAssert.Contains("100% → 80%", (string)getChance.Invoke(upgradeUi, new object[] { 0 }));
             StringAssert.Contains("0% → 20%", (string)getChance.Invoke(upgradeUi, new object[] { 1 }));
@@ -115,8 +115,8 @@ namespace BlacksmithDream.Tests
 
             Assert.AreEqual(2, (int)gmType.GetProperty("MineLevel").GetValue(gm));
             Assert.AreEqual(0, (int)inv.GetType().GetProperty("Gold").GetValue(inv), "300 G must be deducted exactly once");
-            Assert.AreEqual(0.95f, (float)gmType.GetMethod("GetEffectiveMiningTickSeconds").Invoke(gm, null), 0.001f);
-            Assert.AreEqual(11, (int)inv.GetType().GetProperty("OreBagCapacity").GetValue(inv));
+            Assert.AreEqual(0.50f, (float)gmType.GetMethod("GetEffectiveMiningTickSeconds").Invoke(gm, null), 0.001f);
+            Assert.AreEqual(12, (int)inv.GetType().GetProperty("OreBagCapacity").GetValue(inv));
             Assert.AreEqual(2, (int)visualCtrl.GetType().GetProperty("CurrentVisualLevel").GetValue(visualCtrl));
             Assert.AreEqual("Lv. 2", (string)upgradeUiType.GetProperty("CurrentLevelDisplay").GetValue(upgradeUi));
             Assert.AreEqual("Lv. 3", (string)upgradeUiType.GetProperty("NextLevelDisplay").GetValue(upgradeUi));
@@ -127,7 +127,7 @@ namespace BlacksmithDream.Tests
             Assert.AreEqual(2, (int)loadedSave.GetType().GetField("mineLevel").GetValue(loadedSave), "Persisted mineLevel must be 2");
             Assert.AreEqual(0, (int)loadedSave.GetType().GetField("gold").GetValue(loadedSave), "Persisted gold must be 0");
 
-            // 5. Close popup & test MiningPad at Lv.2 (0.95s tick, 11 bag cap, Copper Ore unlock!)
+            // 5. Close popup & test MiningPad at Lv.2 (0.50s tick, 12 bag cap, Copper Ore unlock!)
             upgradeUiType.GetMethod("ClosePopup").Invoke(upgradeUi, null);
             yield return null;
 
@@ -136,9 +136,9 @@ namespace BlacksmithDream.Tests
             Assert.IsFalse((bool)upgradeUiType.GetProperty("IsOpen").GetValue(upgradeUi), "MiningPad must NOT open UpgradePopup");
             Assert.IsTrue((bool)mineType.GetProperty("IsMining").GetValue(mine), "MiningPad must mine ores");
 
-            yield return new WaitForSeconds(1.15f);
+            yield return new WaitForSeconds(0.65f);
             int minedCount = (int)inv.GetType().GetMethod("GetTotalOreCount").Invoke(inv, null);
-            Assert.GreaterOrEqual(minedCount, 1, "At least 1 ore should be mined after 1.15s at Lv.2 (0.95s tick)");
+            Assert.GreaterOrEqual(minedCount, 1, "At least 1 ore should be mined after 0.65s at Lv.2 (0.50s tick)");
 
             // Verify Copper Ore drops in Lv.2 probability table
             bool sawCopper = false;
@@ -168,8 +168,8 @@ namespace BlacksmithDream.Tests
             yield return null;
 
             Assert.AreEqual(10, (int)gmType.GetProperty("MineLevel").GetValue(gm));
-            Assert.AreEqual(0.55f, (float)gmType.GetMethod("GetEffectiveMiningTickSeconds").Invoke(gm, null), 0.001f);
-            Assert.AreEqual(19, (int)inv.GetType().GetProperty("OreBagCapacity").GetValue(inv));
+            Assert.AreEqual(0.50f, (float)gmType.GetMethod("GetEffectiveMiningTickSeconds").Invoke(gm, null), 0.001f);
+            Assert.AreEqual(30, (int)inv.GetType().GetProperty("OreBagCapacity").GetValue(inv));
             Assert.AreEqual("MAX", (string)upgradeUiType.GetProperty("NextLevelDisplay").GetValue(upgradeUi));
             Assert.IsFalse((bool)upgradeUiType.GetProperty("IsUpgradeButtonInteractable").GetValue(upgradeUi), "Upgrade button must be disabled at Lv.10 MAX");
             Assert.IsFalse((bool)upgradeUiType.GetMethod("TryUpgradeFromUi").Invoke(upgradeUi, null), "Upgrade must reject at Lv.10 MAX");

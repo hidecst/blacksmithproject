@@ -2,6 +2,7 @@ using System;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
 using BlacksmithDream.Effects;
+using BlacksmithDream.MiningV2;
 using BlacksmithDream.Player;
 using BlacksmithDream.SideGrip;
 using BlacksmithDream.UI;
@@ -26,20 +27,32 @@ namespace BlacksmithDream.EditorTools
             var repo = new GameDataRepository();
             Assert(repo.Load(), "GameDataRepository failed to load GameTables.json");
             Assert(repo.Root.itemList.Count == 11, $"Expected 11 ItemList rows, got {repo.Root.itemList.Count}");
-            Assert(Mathf.Approximately(repo.MiningTickSeconds, 1.0f), $"Expected MiningTickSeconds=1.0, got {repo.MiningTickSeconds}");
+            Assert(Mathf.Approximately(repo.MiningTickSeconds, 0.5f), $"Expected MiningTickSeconds=0.5, got {repo.MiningTickSeconds}");
             Assert(repo.Root.miningRows.Count == 50, $"Expected 50 Mining rows (10 levels x 5 ores), got {repo.Root.miningRows.Count}");
+            Assert(repo.GetAllMiningYields() != null && repo.GetAllMiningYields().Count == 10,
+                $"Expected 10 MiningYield rows, got {(repo.GetAllMiningYields() != null ? repo.GetAllMiningYields().Count : 0)}");
 
             var allMineLevels = repo.GetAllMineLevels();
             Assert(allMineLevels != null && allMineLevels.Count == 10, $"Expected 10 MineLevel rows, got {(allMineLevels != null ? allMineLevels.Count : 0)}");
             var lv1 = repo.GetMineLevelRow(1);
             var lv2 = repo.GetMineLevelRow(2);
             var lv10 = repo.GetMineLevelRow(10);
-            Assert(lv1 != null && lv1.needGold == 0 && Mathf.Approximately(lv1.tickCnt, 1.00f) && lv1.oreCapacity == 10 && lv1.levelGroupIdx == 1 && lv1.nextLevel == 2,
+            Assert(lv1 != null && lv1.needGold == 0 && Mathf.Approximately(lv1.tickCnt, 0.50f) && lv1.oreCapacity == 10 && lv1.levelGroupIdx == 1 && lv1.nextLevel == 2,
                 "MineLevel Lv.1 mismatch");
-            Assert(lv2 != null && lv2.needGold == 300 && Mathf.Approximately(lv2.tickCnt, 0.95f) && lv2.oreCapacity == 11 && lv2.levelGroupIdx == 2 && lv2.nextLevel == 3,
+            Assert(lv2 != null && lv2.needGold == 300 && Mathf.Approximately(lv2.tickCnt, 0.50f) && lv2.oreCapacity == 12 && lv2.levelGroupIdx == 2 && lv2.nextLevel == 3,
                 "MineLevel Lv.2 mismatch");
-            Assert(lv10 != null && lv10.needGold == 2700 && Mathf.Approximately(lv10.tickCnt, 0.55f) && lv10.oreCapacity == 19 && lv10.levelGroupIdx == 10 && lv10.nextLevel == -1,
+            Assert(lv10 != null && lv10.needGold == 2700 && Mathf.Approximately(lv10.tickCnt, 0.50f) && lv10.oreCapacity == 30 && lv10.levelGroupIdx == 10 && lv10.nextLevel == -1,
                 "MineLevel Lv.10 MAX mismatch");
+
+            var y1 = repo.GetMiningYieldRow(1);
+            var y2 = repo.GetMiningYieldRow(2);
+            var y10 = repo.GetMiningYieldRow(10);
+            Assert(y1 != null && y1.OreCapacity == 10 && y1.OneOreChance == 78000 && y1.TwoOreChance == 16000 && y1.ThreeOreChance == 5000 && y1.FourOreChance == 1000,
+                "MiningYield Lv.1 mismatch");
+            Assert(y2 != null && y2.OreCapacity == 12 && y2.OneOreChance == 75000 && y2.TwoOreChance == 18000 && y2.ThreeOreChance == 6000 && y2.FourOreChance == 1000,
+                "MiningYield Lv.2 mismatch");
+            Assert(y10 != null && y10.OreCapacity == 30 && y10.OneOreChance == 51000 && y10.TwoOreChance == 29000 && y10.ThreeOreChance == 15000 && y10.FourOreChance == 5000,
+                "MiningYield Lv.10 mismatch");
 
             // Verify SellPrice table matches BlackSmith.SellPrice
             Assert(repo.GetSellPrice(ItemIds.IronCrate) == 15, "IronCrate SellPrice must be 15");
@@ -109,11 +122,11 @@ namespace BlacksmithDream.EditorTools
                 "Upgrade must reject 299 G without deducting gold");
             inv.AddGold(1); // total 300 G
             Assert(mineLevel.CanUpgrade(inv) && mineLevel.TryUpgrade(inv), "Upgrade Lv.1 -> Lv.2 must succeed at 300 G");
-            Assert(inv.Gold == 0 && mineLevel.CurrentLevel == 2 && Mathf.Approximately(mineLevel.CurrentTickSeconds, 0.95f) && inv.OreBagCapacity == 11,
+            Assert(inv.Gold == 0 && mineLevel.CurrentLevel == 2 && Mathf.Approximately(mineLevel.CurrentTickSeconds, 0.50f) && inv.OreBagCapacity == 12,
                 "Post-upgrade Lv.2 state mismatch");
-            for (int i = 0; i < 11; i++)
+            for (int i = 0; i < 12; i++)
                 Assert(inv.TryAddOre(ItemIds.IronOre, 1), $"Lv.2 bag must accept ore #{i + 1}");
-            Assert(!inv.TryAddOre(ItemIds.IronOre, 1), "12th ore must be rejected at Mine Lv.2");
+            Assert(!inv.TryAddOre(ItemIds.IronOre, 1), "13th ore must be rejected at Mine Lv.2");
 
             inv.AddGold(20000);
             int upgradesToMax = 0;
@@ -124,10 +137,22 @@ namespace BlacksmithDream.EditorTools
                 Assert(upgradesToMax <= 10, "Infinite upgrade loop detected");
             }
             Assert(mineLevel.CurrentLevel == 10 && mineLevel.IsMaxLevel &&
-                   Mathf.Approximately(mineLevel.CurrentTickSeconds, 0.55f) &&
-                   mineLevel.CurrentOreCapacity == 19 && inv.OreBagCapacity == 19,
+                   Mathf.Approximately(mineLevel.CurrentTickSeconds, 0.50f) &&
+                   mineLevel.CurrentOreCapacity == 30 && inv.OreBagCapacity == 30,
                 "Mine Lv.10 MAX state mismatch");
             Assert(!mineLevel.CanUpgrade(inv) && !mineLevel.TryUpgrade(inv), "Upgrade must be disabled at Lv.10 MAX");
+
+            // 5b. Verify Mining V2 Final-Hit Overflow (29/30 + 4 -> 33/30, then blocked, and craftable)
+            inv.ResetItemsForTesting(0);
+            for (int i = 0; i < 29; i++)
+                Assert(inv.TryAddOre(ItemIds.IronOre, 1), $"Failed seeding ore #{i + 1} for Lv.10 overflow test");
+            Assert(inv.GetTotalOreCount() == 29 && !inv.IsOreBagFull, "Expected 29/30 before final overflow hit");
+            Assert(inv.TryAddMinedOreAllowingFinalOverflow(ItemIds.IronOre, 4, y10), "Final valid hit at 29/30 must credit all 4 ores");
+            Assert(inv.GetTotalOreCount() == 33 && inv.IsOreBagFull, $"Expected 33/30 FULL after overflow hit, got {inv.GetTotalOreCount()}");
+            Assert(!inv.TryAddMinedOreAllowingFinalOverflow(ItemIds.IronOre, 1, y10), "Additional mining hit at 33/30 must be rejected");
+            var overflowRecipe = inv.FindNextCraftableRecipe(repo.GetAllCraftRows());
+            Assert(overflowRecipe != null && inv.TryConsumeAndCraft(overflowRecipe), "Overflow ore at 33/30 must be craftable at Forge");
+            Assert(inv.GetTotalOreCount() == 32, "Total ore must decrement cleanly from 33 to 32 after crafting 1 crate");
 
             // 6. Verify ALL 5 Ore Prefabs (101001001..101005001) & ItemVisualCatalog
             var visualCatalog = AssetDatabase.LoadAssetAtPath<ItemVisualCatalog>(BlacksmithSceneBuilder.VisualCatalogAssetPath);
@@ -181,6 +206,10 @@ namespace BlacksmithDream.EditorTools
             var mercenary = UnityEngine.Object.FindAnyObjectByType<MercenaryOfficeStation>();
             Assert(mine != null && mine.MiningPad != null && mine.UpgradePad != null && mine.UpgradePad.Pad != null,
                 "MineStation must have separate MiningPad and shared UpgradePad wired");
+            Assert(mine.PickaxeVisual != null && mine.MiningHitAnchor != null && mine.HitFeedback != null,
+                "MineStation must have MiningPickaxeVisual, MiningHitAnchor, and MiningHitFeedback wired");
+            Assert(mine.MiningHitAnchor.parent == mine.transform && mine.PickaxeVisual.transform.parent == mine.transform,
+                "MiningPickaxeAnchor and MiningHitAnchor must live under MineStation root so facility visual swaps preserve them");
             Assert(mine.UpgradePad.FacilityId == "Mine", $"Mine UpgradePad facilityId must be 'Mine', got '{mine.UpgradePad.FacilityId}'");
 
             float padGap = Vector3.Distance(mine.MiningPad.transform.position, mine.UpgradePad.transform.position);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BlacksmithDream.MiningV2;
 
 namespace BlacksmithDream.Data
 {
@@ -29,6 +30,7 @@ namespace BlacksmithDream.Data
         public List<ItemRow> itemList = new List<ItemRow>();
         public MiningConfigRow miningConfig = new MiningConfigRow();
         public List<MineLevelRow> mineLevelRows = new List<MineLevelRow>();
+        public List<MiningYieldRow> miningYieldRows = new List<MiningYieldRow>();
         public List<MiningRow> miningRows = new List<MiningRow>();
         public List<LevelRow> levelRows = new List<LevelRow>();
         public List<ActionConfigRow> actionConfigs = new List<ActionConfigRow>();
@@ -55,7 +57,7 @@ namespace BlacksmithDream.Data
     public class MiningConfigRow
     {
         public int key;
-        public float tickCnt = 1.0f;
+        public float tickCnt = 0.5f;
     }
 
     [Serializable]
@@ -65,7 +67,7 @@ namespace BlacksmithDream.Data
         public int levelIdx;
         public int nextLevel;
         public int needGold;
-        public float tickCnt = 1.0f;
+        public float tickCnt = 0.5f;
         public int oreCapacity = 10;
         public int levelGroupIdx = 1;
     }

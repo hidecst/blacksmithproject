@@ -591,20 +591,89 @@ namespace BlacksmithDream.Player
             UpdateCrateCargoVisuals(gm, cfg, stackSpringPos, turnRateDegPerSec, isMoving);
         }
 
+        private const int MaxCartOreVisualSlots = 12;
+
         private void UpdateOreCargoVisuals(GameManager gm, PrototypeConfig cfg)
         {
             if (_oreZoneRoot == null)
                 return;
 
-            // Collect exact inventory ore list (ordered by grade, capped visually to current OreBagCapacity)
-            var desiredOres = new List<int>(20);
-            int maxOreVis = Mathf.Max(10, gm.Inventory.OreBagCapacity);
-            for (int g = 0; g < OrderedOreIds.Length; g++)
+            // Separate real inventory ore count (up to Lv.10 overflow 33/30) from visual cart bed pile slots (max 12 neat chunks).
+            // Up to 12 total ores display 1:1; above 12, abbreviate proportionally across held ore types without altering inventory.
+            var desiredOres = new List<int>(MaxCartOreVisualSlots);
+            int totalOres = gm.Inventory.GetTotalOreCount();
+            if (totalOres <= MaxCartOreVisualSlots)
             {
-                int oreId = OrderedOreIds[g];
-                int count = gm.Inventory.GetCount(oreId);
-                for (int k = 0; k < count && desiredOres.Count < maxOreVis; k++)
-                    desiredOres.Add(oreId);
+                for (int g = 0; g < OrderedOreIds.Length; g++)
+                {
+                    int oreId = OrderedOreIds[g];
+                    int count = gm.Inventory.GetCount(oreId);
+                    for (int k = 0; k < count && desiredOres.Count < MaxCartOreVisualSlots; k++)
+                        desiredOres.Add(oreId);
+                }
+            }
+            else
+            {
+                int remainingSlots = MaxCartOreVisualSlots;
+                int[] ownedCounts = new int[OrderedOreIds.Length];
+                int[] visualCounts = new int[OrderedOreIds.Length];
+
+                // Ensure every currently owned ore type gets at least 1 visible chunk
+                for (int g = 0; g < OrderedOreIds.Length; g++)
+                {
+                    ownedCounts[g] = gm.Inventory.GetCount(OrderedOreIds[g]);
+                    if (ownedCounts[g] > 0 && remainingSlots > 0)
+                    {
+                        visualCounts[g] = 1;
+                        remainingSlots--;
+                    }
+                }
+
+                // Distribute remaining visual slots proportionally to real counts
+                if (remainingSlots > 0)
+                {
+                    int extraTotal = 0;
+                    for (int g = 0; g < OrderedOreIds.Length; g++)
+                        extraTotal += Mathf.Max(0, ownedCounts[g] - visualCounts[g]);
+
+                    if (extraTotal > 0)
+                    {
+                        int assigned = 0;
+                        for (int g = 0; g < OrderedOreIds.Length; g++)
+                        {
+                            int extraOwned = Mathf.Max(0, ownedCounts[g] - visualCounts[g]);
+                            if (extraOwned <= 0) continue;
+                            int add = Mathf.FloorToInt(remainingSlots * (extraOwned / (float)extraTotal));
+                            visualCounts[g] += add;
+                            assigned += add;
+                        }
+
+                        // Fill any rounding remainder into the most abundant ore type
+                        while (assigned < remainingSlots)
+                        {
+                            int bestIdx = -1;
+                            int bestExcess = -1;
+                            for (int g = 0; g < OrderedOreIds.Length; g++)
+                            {
+                                int excess = ownedCounts[g] - visualCounts[g];
+                                if (excess > bestExcess)
+                                {
+                                    bestExcess = excess;
+                                    bestIdx = g;
+                                }
+                            }
+                            if (bestIdx < 0) break;
+                            visualCounts[bestIdx]++;
+                            assigned++;
+                        }
+                    }
+                }
+
+                for (int g = 0; g < OrderedOreIds.Length; g++)
+                {
+                    for (int k = 0; k < visualCounts[g] && desiredOres.Count < MaxCartOreVisualSlots; k++)
+                        desiredOres.Add(OrderedOreIds[g]);
+                }
             }
 
             float oreScale = cfg != null ? Mathf.Clamp(cfg.cartOreScale, 0.2f, 0.9f) : 0.44f;

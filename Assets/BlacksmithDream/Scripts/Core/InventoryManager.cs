@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BlacksmithDream.Data;
+using BlacksmithDream.MiningV2;
 
 namespace BlacksmithDream.Core
 {
@@ -71,6 +72,52 @@ namespace BlacksmithDream.Core
             _itemCounts[oreItemIdx] = GetCount(oreItemIdx) + amount;
             OnInventoryChanged?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// Atomic Mining V2 ore credit: checks CanMine (totalOre &lt; capacity) immediately before adding
+        /// and credits the full rolled amount in one step so the final valid hit can overflow capacity
+        /// (e.g. 29/30 + 4 -> 33/30) without relaxing non-mining bag limits.
+        /// </summary>
+        public bool TryAddMinedOreAllowingFinalOverflow(int oreItemIdx, int amount, MiningYieldRow yieldRow = null)
+        {
+            if (!ItemIds.IsOre(oreItemIdx) || amount <= 0)
+                return false;
+
+            int totalOre = GetTotalOreCount();
+            bool canMine = yieldRow != null
+                ? yieldRow.CanMine(totalOre)
+                : totalOre >= 0 && totalOre < OreBagCapacity;
+            if (!canMine)
+                return false;
+
+            _itemCounts[oreItemIdx] = GetCount(oreItemIdx) + amount;
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Restores saved ore counts without clamping overflow amounts above OreBagCapacity.
+        /// </summary>
+        public void RestoreOreCountWithoutClamping(int oreItemIdx, int count, bool notify = false)
+        {
+            if (!ItemIds.IsOre(oreItemIdx) || count <= 0)
+                return;
+
+            _itemCounts[oreItemIdx] = count;
+            if (notify)
+                OnInventoryChanged?.Invoke();
+        }
+
+        public List<SavedItemCount> CreateSavedOreSnapshot()
+        {
+            var list = new List<SavedItemCount>();
+            foreach (var kv in _itemCounts)
+            {
+                if (ItemIds.IsOre(kv.Key) && kv.Value > 0)
+                    list.Add(new SavedItemCount { itemIdx = kv.Key, count = kv.Value });
+            }
+            return list;
         }
 
         /// <summary>

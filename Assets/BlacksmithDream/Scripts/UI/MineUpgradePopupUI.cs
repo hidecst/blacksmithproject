@@ -1,6 +1,7 @@
 using System.Text;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
+using BlacksmithDream.MiningV2;
 using BlacksmithDream.World;
 using TMPro;
 using UnityEngine;
@@ -85,6 +86,7 @@ namespace BlacksmithDream.UI
         public string CurrentLevelDisplay => currentLevelText != null ? currentLevelText.text : string.Empty;
         public string NextLevelDisplay => nextLevelText != null ? nextLevelText.text : string.Empty;
         public string SpeedDisplay => speedValueText != null ? speedValueText.text : string.Empty;
+        public string YieldChanceDisplay => speedValueText != null ? speedValueText.text : string.Empty;
         public string CapacityDisplay => capacityValueText != null ? capacityValueText.text : string.Empty;
         public string CostDisplay => costStatusText != null ? costStatusText.text : string.Empty;
 
@@ -274,34 +276,40 @@ namespace BlacksmithDream.UI
                     nextLevelGradient.SetGradient(NextBlueTop, NextBlueBottom);
             }
 
-            // 2) Core Stat Comparison Rows (Speed & Capacity)
-            if (speedValueText != null)
-            {
-                if (isMax || nextRow == null)
-                {
-                    speedValueText.text = $"{mine.CurrentTickSeconds:0.00}초 (최대)";
-                }
-                else
-                {
-                    float delta = mine.CurrentTickSeconds - nextRow.tickCnt;
-                    speedValueText.text = delta > 0.001f
-                        ? $"{mine.CurrentTickSeconds:0.00}초 → {nextRow.tickCnt:0.00}초 (-{delta:0.00})"
-                        : $"{mine.CurrentTickSeconds:0.00}초 → {nextRow.tickCnt:0.00}초";
-                }
-            }
+            // 2) Core Stat Comparison Rows (Ore Capacity & Yield Quantity Probability Change — Mining V2)
+            var curYield = mine.CurrentYieldRow;
+            var nextYield = mine.NextYieldRow;
 
             if (capacityValueText != null)
             {
+                int curCap = mine.CurrentOreCapacity;
                 if (isMax || nextRow == null)
                 {
-                    capacityValueText.text = $"{mine.CurrentOreCapacity}개 (최대)";
+                    capacityValueText.text = $"{curCap}개 (최대)";
                 }
                 else
                 {
-                    int deltaCap = nextRow.oreCapacity - mine.CurrentOreCapacity;
+                    int nextCap = nextYield != null ? nextYield.OreCapacity : nextRow.oreCapacity;
+                    int deltaCap = nextCap - curCap;
                     capacityValueText.text = deltaCap > 0
-                        ? $"{mine.CurrentOreCapacity}개 → {nextRow.oreCapacity}개 (+{deltaCap})"
-                        : $"{mine.CurrentOreCapacity}개 → {nextRow.oreCapacity}개";
+                        ? $"{curCap}개 → {nextCap}개 (+{deltaCap})"
+                        : $"{curCap}개 → {nextCap}개";
+                }
+            }
+
+            if (speedValueText != null)
+            {
+                if (curYield != null)
+                {
+                    string curSummary = FormatYieldSummary(curYield);
+                    if (isMax || nextYield == null)
+                        speedValueText.text = $"{curSummary} (최대)";
+                    else
+                        speedValueText.text = $"{curSummary} → {FormatYieldSummary(nextYield)}";
+                }
+                else
+                {
+                    speedValueText.text = $"{mine.CurrentTickSeconds:0.00}초 고정";
                 }
             }
 
@@ -383,6 +391,16 @@ namespace BlacksmithDream.UI
                 upgradeButton.SetLabel(isMax ? "최대 레벨" : "업그레이드");
                 upgradeButton.SetInteractable(canUpgrade);
             }
+        }
+
+        private static string FormatYieldSummary(MiningYieldRow row)
+        {
+            if (row == null) return string.Empty;
+            int p1 = Mathf.RoundToInt(row.OneOreChance * 100f / MiningYieldRow.ChanceTotal);
+            int p2 = Mathf.RoundToInt(row.TwoOreChance * 100f / MiningYieldRow.ChanceTotal);
+            int p3 = Mathf.RoundToInt(row.ThreeOreChance * 100f / MiningYieldRow.ChanceTotal);
+            int p4 = Mathf.RoundToInt(row.FourOreChance * 100f / MiningYieldRow.ChanceTotal);
+            return $"{p1}/{p2}/{p3}/{p4}%";
         }
 
         private static string FormatPercent(float pct)

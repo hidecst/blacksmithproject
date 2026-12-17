@@ -3,6 +3,7 @@ using System.IO;
 using BlacksmithDream.Core;
 using BlacksmithDream.Data;
 using BlacksmithDream.Effects;
+using BlacksmithDream.MiningV2;
 using BlacksmithDream.Player;
 using BlacksmithDream.UI;
 using BlacksmithDream.World;
@@ -2270,6 +2271,40 @@ namespace BlacksmithDream.EditorTools
             oreOrigin.transform.SetParent(stationGo.transform, false);
             oreOrigin.transform.localPosition = new Vector3(0f, 1.0f, -1.35f);
 
+            // Mining V2 Pickaxe Visual & Hit Feedback Anchor placed under station root so Lv.1~10 visual swaps preserve anchors
+            var pickaxeAnchorGo = new GameObject("MiningPickaxeAnchor");
+            pickaxeAnchorGo.transform.SetParent(stationGo.transform, false);
+            pickaxeAnchorGo.transform.localPosition = new Vector3(-0.95f, 1.85f, -1.65f);
+            pickaxeAnchorGo.transform.localRotation = Quaternion.Euler(24f, 0f, 0f);
+            pickaxeAnchorGo.transform.localScale = Vector3.one;
+
+            var swingPivotGo = new GameObject("SwingPivot");
+            swingPivotGo.transform.SetParent(pickaxeAnchorGo.transform, false);
+            swingPivotGo.transform.localPosition = Vector3.zero;
+            swingPivotGo.transform.localRotation = Quaternion.identity;
+            swingPivotGo.transform.localScale = Vector3.one;
+
+            var pickaxeSprite = FantasyUiBuilder.LoadOrConfigureFullRectSprite(PadsArtDir + "/MiningPad-Icon.png", 100f);
+            var pickaxeSpriteGo = new GameObject("PickaxeIcon");
+            pickaxeSpriteGo.transform.SetParent(swingPivotGo.transform, false);
+            pickaxeSpriteGo.transform.localPosition = new Vector3(0.23f, 0.33f, 0f);
+            pickaxeSpriteGo.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+            pickaxeSpriteGo.transform.localScale = Vector3.one * 0.25f;
+            var pickaxeSr = pickaxeSpriteGo.AddComponent<SpriteRenderer>();
+            pickaxeSr.sprite = pickaxeSprite;
+            pickaxeSr.sortingOrder = 2;
+
+            var pickaxeVisual = pickaxeAnchorGo.AddComponent<MiningPickaxeVisual>();
+            SetPrivateField(pickaxeVisual, "swingPivot", swingPivotGo.transform);
+            SetPrivateField(pickaxeVisual, "localSwingAxis", Vector3.forward);
+            SetPrivateField(pickaxeVisual, "liftAngle", 68f);
+
+            var hitAnchorGo = new GameObject("MiningHitAnchor");
+            hitAnchorGo.transform.SetParent(stationGo.transform, false);
+            hitAnchorGo.transform.localPosition = new Vector3(-0.75f, 2.75f, -1.65f);
+            hitAnchorGo.transform.localRotation = Quaternion.identity;
+            hitAnchorGo.transform.localScale = Vector3.one;
+
             // 1) Left Pad: Dedicated MiningPad (golden pickaxe FBX, auto-mining only)
             var miningPadGo = new GameObject("MineWorkPad");
             miningPadGo.transform.SetParent(stationGo.transform, false);
@@ -2352,6 +2387,8 @@ namespace BlacksmithDream.EditorTools
             SetPrivateField(mine, "oreOriginPoint", oreOrigin.transform);
             SetPrivateField(mine, "ironOrePrefab", ironOrePrefab);
             SetPrivateField(mine, "oreChunkMaterial", mats.IronMetal);
+            SetPrivateField(mine, "pickaxeVisual", pickaxeVisual);
+            SetPrivateField(mine, "miningHitAnchor", hitAnchorGo.transform);
 
             return mine;
         }
